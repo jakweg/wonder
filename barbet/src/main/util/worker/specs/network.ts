@@ -1,25 +1,30 @@
-import { spawnNew as genericSpawnNew, WorkerSpecification } from '@utils/worker/worker-instance'
+import {
+  bind as genericBind,
+  call,
+  emit,
+  spawnNew as genericSpawnNew,
+  WorkerSpecification,
+} from '@utils/worker/worker-instance'
 import { Operation } from '../../../game-session'
 import { TickQueueAction } from '../../../network/tick-queue-action'
-import { bind as genericBind } from '../worker-instance'
 
 const spec = {
   scriptName: 'network-worker',
   to: {
-    connect: {} as { argument: { address: string }; result: { success: boolean } },
-    joinRoom: {} as { argument: { roomId: string }; result: { ok: true; roomId: string } | { ok: false } },
-    setPreventJoins: {} as { argument: { prevent: boolean } },
-    setLatencyMilliseconds: {} as { argument: { ms: number } },
-    broadcastGameState: {} as { argument: { serializedState: string } },
-    broadcastMyActions: {} as { argument: { tick: number; actions: TickQueueAction[] } },
-    broadcastOperation: {} as { argument: Operation },
+    connect: call<{ address: string }, { success: boolean }>(),
+    joinRoom: call<{ roomId: string }, { ok: true; roomId: string } | { ok: false }>(),
+    setPreventJoins: emit<{ prevent: boolean }>(),
+    setLatencyMilliseconds: emit<{ ms: number }>(),
+    broadcastGameState: emit<{ serializedState: string }>(),
+    broadcastMyActions: emit<{ tick: number; actions: TickQueueAction[] }>(),
+    broadcastOperation: emit<Operation>(),
   },
   from: {
-    onStateUpload: {} as { argument: any },
-    onConnectionDropped: {} as { argument: null },
-    onGameState: {} as { argument: { serializedState: string } },
-    onPlayerActions: {} as { argument: { from: string; tick: number; actions: TickQueueAction[] } },
-    onGotOperation: {} as { argument: Operation },
+    onStateUpload: emit<any>(),
+    onConnectionDropped: emit<null>(),
+    onGameState: emit<{ serializedState: string }>(),
+    onPlayerActions: emit<{ from: string; tick: number; actions: TickQueueAction[] }>(),
+    onGotOperation: emit<Operation>(),
   },
 } as const satisfies WorkerSpecification<any, any>
 

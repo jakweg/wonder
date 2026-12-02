@@ -41,7 +41,7 @@ export const bind = async (args: ConnectArguments): Promise<EnvironmentConnectio
       updateDebugStatus(data) {
         if (firstTimeUpdateDebugStatus) updateDebugStats.replaceFromArray(data)
         firstTimeUpdateDebugStatus = false
-        renderWorker.functions.setUpdateTimesBuffer({
+        renderWorker.rpc.setUpdateTimesBuffer({
           buffer: updateDebugStats.get(StatField.UpdateTimes) as any as SharedArrayBuffer,
         })
       },
@@ -50,17 +50,17 @@ export const bind = async (args: ConnectArguments): Promise<EnvironmentConnectio
   renderWorker = workers[0]
   updateWorker = workers[1]
 
-  renderWorker.functions.setGameMutex(mutex.pass())
-  updateWorker.functions.setGameMutex(mutex.pass())
+  renderWorker.rpc.setGameMutex(mutex.pass())
+  updateWorker.rpc.setGameMutex(mutex.pass())
 
   CONFIG.observeEverything(snapshot => {
-    updateWorker.functions.setNewSettings(snapshot)
-    renderWorker.functions.setNewSettings(snapshot)
+    updateWorker.rpc.setNewSettings(snapshot)
+    renderWorker.rpc.setNewSettings(snapshot)
   })
 
   const terminate = (args: TerminateGameArguments) => {
-    renderWorker.functions.terminateGame(args)
-    updateWorker.functions.terminateGame(args)
+    renderWorker.rpc.terminateGame(args)
+    updateWorker.rpc.terminateGame(args)
     updater = listeners = null
 
     if (args.terminateEverything) {
@@ -74,7 +74,7 @@ export const bind = async (args: ConnectArguments): Promise<EnvironmentConnectio
     async createNewGame(gameArgs, renderArgs) {
       if (updater !== null) terminate({})
 
-      const data = await updateWorker.functions.createGame(gameArgs)
+      const data = await updateWorker.rpc.createGame(gameArgs)
 
       updater = createStateUpdaterControllerFromReceived(data.updater)
 
@@ -82,7 +82,7 @@ export const bind = async (args: ConnectArguments): Promise<EnvironmentConnectio
         ...renderArgs.canvas,
         element: renderArgs.canvas.element.transferControlToOffscreen() as any as HTMLCanvasElement,
       } satisfies UICanvas
-      renderWorker.functions.startRenderingSession(
+      renderWorker.rpc.startRenderingSession(
         {
           cameraBuffer: args.camera,
           passedMutex: mutex.pass(),
@@ -98,10 +98,10 @@ export const bind = async (args: ConnectArguments): Promise<EnvironmentConnectio
         updateDebugStats,
         updater,
         setActionsCallback(forTick: number, playerId: string, actions: TickQueueAction[]) {
-          updateWorker.functions.appendToTickQueue({ forTick, playerId, actions })
+          updateWorker.rpc.appendToTickQueue({ forTick, playerId, actions })
         },
         setPlayerIdsCallback(ids) {
-          updateWorker.functions.setPlayerIds({ playerIds: ids })
+          updateWorker.rpc.setPlayerIds({ playerIds: ids })
         },
         setGameListeners(l) {
           listeners = l
@@ -110,7 +110,7 @@ export const bind = async (args: ConnectArguments): Promise<EnvironmentConnectio
     },
     async saveGame(args: SaveGameArguments): Promise<SaveGameResult<any>> {
       if (updateWorker) {
-        const result = await updateWorker.functions.saveGame(args)
+        const result = await updateWorker.rpc.saveGame(args)
         if (result !== false) return result
       }
       throw new Error('save failed')

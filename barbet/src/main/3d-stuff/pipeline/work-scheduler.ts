@@ -43,7 +43,7 @@ class WorkerImplementation implements RenderHelperWorkScheduler {
     const workers = await Promise['all'](
       createArray(count, async () => {
         const worker = await spawnNew({})
-        await worker.functions.setInitials({ mutex: mutex.pass(), id: i++ })
+        await worker.rpc.setInitials({ mutex: mutex.pass(), id: i++ })
         return worker
       }),
     )
@@ -52,7 +52,7 @@ class WorkerImplementation implements RenderHelperWorkScheduler {
   }
 
   public setWorld(world: any): void {
-    this.workers.forEach(e => e.functions.setWorld(world))
+    this.workers.forEach(e => e.rpc.setWorld(world))
   }
 
   public scheduleTask(task: Task): Promise<TaskResult> {
@@ -79,7 +79,7 @@ class WorkerImplementation implements RenderHelperWorkScheduler {
     }
 
     // we have both worker and task
-    worker.functions.executeTask(task.task).then(result => {
+    worker.rpc.executeTask(task.task).then(result => {
       this.idleWorkers.push(worker)
       this.considerExecutingNextJob()
 

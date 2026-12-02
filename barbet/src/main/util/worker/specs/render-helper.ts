@@ -1,14 +1,18 @@
 import { Task, TaskResult } from '@3d/pipeline/work-scheduler'
-import { bind as genericBind } from '../worker-instance'
-
-import { spawnNew as genericSpawnNew, WorkerSpecification } from '@utils/worker/worker-instance'
+import {
+  bind as genericBind,
+  call,
+  emit,
+  spawnNew as genericSpawnNew,
+  WorkerSpecification,
+} from '@utils/worker/worker-instance'
 
 const spec = {
   scriptName: 'render-helper-worker',
   to: {
-    executeTask: {} as { argument: Task; result: TaskResult },
-    setInitials: {} as { argument: { mutex: any; id: number } },
-    setWorld: {} as { argument: any },
+    executeTask: call<Task, TaskResult>(),
+    setInitials: call<{ mutex: any; id: number }>(),
+    setWorld: emit<any>(),
   },
   from: {},
 } as const satisfies WorkerSpecification<any, any>

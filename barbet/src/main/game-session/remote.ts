@@ -2,8 +2,8 @@ import { CreateGameArguments } from '@entry/feature-environments/loader'
 import { Status } from '@game/state-updater'
 import { SaveMethod } from '@game/world/world-saver'
 import { can, MemberPermissions } from '@seampan/room-snapshot'
-import { spawnNew } from '@utils/worker/specs/network'
 import IndexedState from '@utils/state/indexed-state'
+import { spawnNew } from '@utils/worker/specs/network'
 import { UICanvas } from 'src/main/ui/canvas-background'
 import { Operation } from '.'
 import ActionsBroadcastHelper from '../network/actions-broadcast-helper'
@@ -68,7 +68,7 @@ const loadWebsocket = async (holder: SessionHolder) => {
 
 const loadGenericSession = async (props: Props, holder: SessionHolder) => {
   const sendActionsCallback: ConstructorParameters<typeof ActionsBroadcastHelper>[0] = (tick, actions) => {
-    void holder.ws?.functions.broadcastMyActions({ tick, actions })
+    void holder.ws?.rpc.broadcastMyActions({ tick, actions })
   }
 
   const generic = await createGenericSession({
@@ -91,7 +91,7 @@ export const createRemoteSession = async (props: Props) => {
   state.observe(NetworkStateField.LatencyMilliseconds, ticks => generic.setLatencyMilliseconds(ticks))
 
   const broadcastOperation = (operation: Operation): void => {
-    void ws.functions.broadcastOperation(operation)
+    void ws.rpc.broadcastOperation(operation)
   }
 
   return {
@@ -102,12 +102,12 @@ export const createRemoteSession = async (props: Props) => {
       if (connectionStatus !== ConnectionStatus.Disconnected && connectionStatus !== ConnectionStatus.Error)
         throw new Error('Already connected')
 
-      if (!(await ws.functions.connect({ address: to })).success) throw new Error('failed to establish connection')
+      if (!(await ws.rpc.connect({ address: to })).success) throw new Error('failed to establish connection')
     },
     async joinRoom(id: string): Promise<void> {
       if (state.get(NetworkStateField.ConnectionStatus) !== ConnectionStatus.Connected) throw new Error('not connected')
 
-      if (!(await ws.functions.joinRoom({ roomId: id })).ok) throw new Error('failed to join room')
+      if (!(await ws.rpc.joinRoom({ roomId: id })).ok) throw new Error('failed to join room')
     },
     async createNewGame(args: CreateGameArguments): Promise<void> {
       await generic.createNewGame(args)
@@ -118,13 +118,13 @@ export const createRemoteSession = async (props: Props) => {
     },
     async lockRoom(lock: boolean) {
       if (state.get(NetworkStateField.ConnectionStatus) !== ConnectionStatus.Connected) throw new Error('not connected')
-      await ws.functions.setPreventJoins({ prevent: !!lock })
+      ws.rpc.setPreventJoins({ prevent: !!lock })
     },
     async broadcastGameToOthers() {
       const result = await generic.getEnvironment().saveGame({ method: SaveMethod.ToString2 })
 
       if (result.method !== SaveMethod.ToString2) throw new Error()
-      await ws.functions.broadcastGameState({ serializedState: result.serializedState })
+      ws.rpc.broadcastGameState({ serializedState: result.serializedState })
     },
     resume(tps: number) {
       broadcastOperation({ type: 'start', tps })
@@ -137,7 +137,7 @@ export const createRemoteSession = async (props: Props) => {
       return previousStatus === Status.Running
     },
     setRoomLatencyMilliseconds(ticks: number) {
-      void ws.functions.setLatencyMilliseconds({ ms: ticks })
+      void ws.rpc.setLatencyMilliseconds({ ms: ticks })
     },
     async listenForOperations() {
       while (state.get(NetworkStateField.ConnectionStatus) === ConnectionStatus.Connected) {
