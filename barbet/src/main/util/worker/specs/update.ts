@@ -1,10 +1,6 @@
 import { CreateGameArguments, TerminateGameArguments } from '@entry/feature-environments/loader'
 import { SaveGameArguments, SaveGameResult } from '@game/world/world-saver'
-import {
-  bind as genericBind,
-  spawnNew as genericSpawnNew,
-  WorkerSpecification,
-} from '@utils/new-worker/worker-instance'
+import { bind as genericBind, spawnNew as genericSpawnNew, WorkerSpecification } from '@utils/worker/worker-instance'
 import { TickQueueAction, UpdaterAction } from '../../../network/tick-queue-action'
 
 const spec = {

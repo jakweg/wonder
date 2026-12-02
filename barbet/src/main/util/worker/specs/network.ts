@@ -1,4 +1,4 @@
-import { spawnNew as genericSpawnNew, WorkerSpecification } from '@utils/new-worker/worker-instance'
+import { spawnNew as genericSpawnNew, WorkerSpecification } from '@utils/worker/worker-instance'
 import { Operation } from '../../../game-session'
 import { TickQueueAction } from '../../../network/tick-queue-action'
 import { bind as genericBind } from '../worker-instance'

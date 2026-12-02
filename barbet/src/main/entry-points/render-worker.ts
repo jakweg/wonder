@@ -1,6 +1,6 @@
 import { createRenderingSession } from '@3d/new-render-context'
 import { GameMutex, gameMutexFrom } from '@utils/game-mutex'
-import { bind } from '@utils/new-worker/specs/render'
+import { bind } from '@utils/worker/specs/render'
 import CONFIG from '@utils/persistence/observable-settings'
 
 let mutex: GameMutex

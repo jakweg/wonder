@@ -1,7 +1,7 @@
 import { Task, TaskResult } from '@3d/pipeline/work-scheduler'
 import { bind as genericBind } from '../worker-instance'
 
-import { spawnNew as genericSpawnNew, WorkerSpecification } from '@utils/new-worker/worker-instance'
+import { spawnNew as genericSpawnNew, WorkerSpecification } from '@utils/worker/worker-instance'
 
 const spec = {
   scriptName: 'render-helper-worker',

@@ -1,9 +1,5 @@
 import { TerminateGameArguments } from '@entry/feature-environments/loader'
-import {
-  bind as genericBind,
-  spawnNew as genericSpawnNew,
-  WorkerSpecification,
-} from '@utils/new-worker/worker-instance'
+import { bind as genericBind, spawnNew as genericSpawnNew, WorkerSpecification } from '@utils/worker/worker-instance'
 
 import { RenderingSessionStartArgs } from '@3d/new-render-context'
 import { ScheduledAction } from '@game/scheduled-actions'

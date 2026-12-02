@@ -1,7 +1,7 @@
 import { ClientToServer, ServerToClient } from '@seampan/packet-types'
 import { abortAfterTimeout } from '@seampan/util'
 import { attachPingHandling, WrappedWebsocket, wrapWebsocket } from '@seampan/ws-communication'
-import { bind } from '@utils/new-worker/specs/network'
+import { bind } from '@utils/worker/specs/network'
 import IndexedState from '@utils/state/indexed-state'
 import { ConnectionStatus, defaults, NetworkStateField } from '../network/state'
 
