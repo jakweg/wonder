@@ -2,8 +2,8 @@ import { CreateGameArguments } from '@entry/feature-environments/loader'
 import { Status } from '@game/state-updater'
 import { SaveMethod } from '@game/world/world-saver'
 import { can, MemberPermissions } from '@seampan/room-snapshot'
+import { spawnNew } from '@utils/new-worker/specs/network'
 import IndexedState from '@utils/state/indexed-state'
-import { FromWorker, spawnNew, ToWorker } from '@utils/worker/message-types/network'
 import { UICanvas } from 'src/main/ui/canvas-background'
 import { Operation } from '.'
 import ActionsBroadcastHelper from '../network/actions-broadcast-helper'
@@ -14,22 +14,62 @@ interface Props {
   canvasProvider: () => UICanvas
 }
 
-export type RemoteSession = Awaited<ReturnType<typeof createRemoteSession>>
+type NetworkWorker = Awaited<ReturnType<typeof spawnNew>>
+type GenericSession = Awaited<ReturnType<typeof createGenericSession>>
 
-const loadWebsocket = async (holder: any) => {
-  const state = IndexedState.fromObject(defaults)
-  const ws = await spawnNew()
-  ws.receive.on(FromWorker.StateUpdate, data => state.replaceFromArray(data))
-  ws.receive.on(FromWorker.GotPlayerActions, ({ tick, from, actions }) => {
-    holder.generic.forwardPlayerActions(tick, from, actions)
-  })
-
-  return { ws, state }
+interface SessionHolder {
+  ws: NetworkWorker | null
+  generic: GenericSession | null
 }
 
-const loadGenericSession = async (props: Props, holder: any) => {
-  const sendActionsCallback: ConstructorParameters<typeof ActionsBroadcastHelper>[0] = (tick, actions) =>
-    holder.ws.send.send(ToWorker.BroadcastMyActions, { tick, actions })
+const createAsyncQueue = <T>() => {
+  const buffered: T[] = []
+  const waiters: ((value: T) => void)[] = []
+  return {
+    push(value: T) {
+      const waiter = waiters.shift()
+      if (waiter) waiter(value)
+      else buffered.push(value)
+    },
+    next(): Promise<T> {
+      if (buffered.length > 0) return Promise.resolve(buffered.shift()!)
+      return new Promise<T>(resolve => waiters.push(resolve))
+    },
+  }
+}
+
+export type RemoteSession = Awaited<ReturnType<typeof createRemoteSession>>
+
+const loadWebsocket = async (holder: SessionHolder) => {
+  const state = IndexedState.fromObject(defaults)
+  const gameStates = createAsyncQueue<string>()
+  const operations = createAsyncQueue<Operation | null>()
+
+  const ws = await spawnNew({
+    onStateUpload(data) {
+      state.replaceFromArray(data)
+    },
+    onConnectionDropped() {
+      operations.push(null)
+    },
+    onGameState({ serializedState }) {
+      gameStates.push(serializedState)
+    },
+    onPlayerActions({ tick, from, actions }) {
+      holder.generic?.forwardPlayerActions(tick, from, actions)
+    },
+    onGotOperation(operation) {
+      operations.push(operation)
+    },
+  })
+
+  return { ws, state, gameStates, operations }
+}
+
+const loadGenericSession = async (props: Props, holder: SessionHolder) => {
+  const sendActionsCallback: ConstructorParameters<typeof ActionsBroadcastHelper>[0] = (tick, actions) => {
+    void holder.ws?.functions.broadcastMyActions({ tick, actions })
+  }
 
   const generic = await createGenericSession({
     canvasProvider: props.canvasProvider,
@@ -40,15 +80,18 @@ const loadGenericSession = async (props: Props, holder: any) => {
 }
 
 export const createRemoteSession = async (props: Props) => {
-  const holder: any = { ws: null, generic: null }
-  const [{ ws, state }, generic] = await Promise['all']([loadWebsocket(holder), loadGenericSession(props, holder)])
+  const holder: SessionHolder = { ws: null, generic: null }
+  const [{ ws, state, gameStates, operations }, generic] = await Promise['all']([
+    loadWebsocket(holder),
+    loadGenericSession(props, holder),
+  ])
   holder.ws = ws
   holder.generic = generic
 
   state.observe(NetworkStateField.LatencyMilliseconds, ticks => generic.setLatencyMilliseconds(ticks))
 
   const broadcastOperation = (operation: Operation): void => {
-    ws.send.sendAndForget(ToWorker.BroadcastOperation, operation)
+    void ws.functions.broadcastOperation(operation)
   }
 
   return {
@@ -59,34 +102,29 @@ export const createRemoteSession = async (props: Props) => {
       if (connectionStatus !== ConnectionStatus.Disconnected && connectionStatus !== ConnectionStatus.Error)
         throw new Error('Already connected')
 
-      ws.send.sendAndForget(ToWorker.Connect, { address: to })
-
-      if (!(await ws.receive.await(FromWorker.ConnectionMade)).success)
-        throw new Error('failed to establish connection')
+      if (!(await ws.functions.connect({ address: to })).success) throw new Error('failed to establish connection')
     },
     async joinRoom(id: string): Promise<void> {
       if (state.get(NetworkStateField.ConnectionStatus) !== ConnectionStatus.Connected) throw new Error('not connected')
 
-      ws.send.sendAndForget(ToWorker.JoinRoom, { roomId: id })
-
-      if (!(await ws.receive.await(FromWorker.JoinedRoom)).ok) throw new Error('failed to join room')
+      if (!(await ws.functions.joinRoom({ roomId: id })).ok) throw new Error('failed to join room')
     },
     async createNewGame(args: CreateGameArguments): Promise<void> {
-      generic.createNewGame(args)
+      await generic.createNewGame(args)
     },
     async waitForGameFromNetwork(): Promise<void> {
-      const { serializedState } = await ws.receive.await(FromWorker.GotGameState)
-      generic.createNewGame({ stringToRead: serializedState })
+      const serializedState = await gameStates.next()
+      await generic.createNewGame({ stringToRead: serializedState })
     },
     async lockRoom(lock: boolean) {
       if (state.get(NetworkStateField.ConnectionStatus) !== ConnectionStatus.Connected) throw new Error('not connected')
-      ws.send.sendAndForget(ToWorker.SetPreventJoins, { prevent: !!lock })
+      await ws.functions.setPreventJoins({ prevent: !!lock })
     },
     async broadcastGameToOthers() {
       const result = await generic.getEnvironment().saveGame({ method: SaveMethod.ToString2 })
 
       if (result.method !== SaveMethod.ToString2) throw new Error()
-      ws.send.sendAndForget(ToWorker.BroadcastGameState, { serializedState: result.serializedState })
+      await ws.functions.broadcastGameState({ serializedState: result.serializedState })
     },
     resume(tps: number) {
       broadcastOperation({ type: 'start', tps })
@@ -99,11 +137,12 @@ export const createRemoteSession = async (props: Props) => {
       return previousStatus === Status.Running
     },
     setRoomLatencyMilliseconds(ticks: number) {
-      ws.send.sendAndForget(ToWorker.SetLatencyMilliseconds, { ms: ticks })
+      void ws.functions.setLatencyMilliseconds({ ms: ticks })
     },
     async listenForOperations() {
       while (state.get(NetworkStateField.ConnectionStatus) === ConnectionStatus.Connected) {
-        const operation = await ws.receive.await(FromWorker.GotOperation)
+        const operation = await operations.next()
+        if (!operation) break
 
         switch (operation.type) {
           case 'start':
