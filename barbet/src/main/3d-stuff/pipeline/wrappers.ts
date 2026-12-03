@@ -1,11 +1,11 @@
 import { AsyncEntityIdReader } from '@3d/pipeline/async-entity-id-reader'
-import { createNewMouseInterpreter } from '@3d/pipeline/mouse-interpreter'
 import { TextureSlot } from '@3d/texture-slot-counter'
 import { TerrainHeightReader } from '@3d/world-terrain-snapshot'
 import { DEBUG } from '@build'
 import { sleep } from '@seampan/util'
 import { AdditionalFrontedFlags, FrontendVariable } from '@utils/frontend-variables'
 import CONFIG, { AntialiasMode, observeSetting } from '@utils/persistence/observable-settings'
+import { createNewCameraUpdater } from 'src/main/3d-stuff/pipeline/camera-updater'
 import { UICanvas } from 'src/main/ui/canvas-background'
 import { Camera } from '../camera'
 
@@ -416,7 +416,7 @@ export const newContextWrapper = async ({ element: canvas, frontendVariables }: 
   const gl = obtainWebGl2ContextFromCanvas(canvas)
   const state = initializeRendering(gl)
   const entityIdReader = new AsyncEntityIdReader(gl)
-  const mouse = createNewMouseInterpreter()
+  const mouse = createNewCameraUpdater()
 
   let lastWidth = -1
   let lastHeight = -1

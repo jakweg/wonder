@@ -89,8 +89,12 @@ const handlePointerEvents = (canvas: HTMLCanvasElement, frontendVariables: Int32
       const isAltPressed = event['altKey']
 
       dragMode = null
-      if (isMetaPressed && !isAltPressed) dragMode = 'pan'
-      if (!isMetaPressed && isAltPressed) dragMode = 'orbit'
+      const BUTTON_RIGHT = 1 << 1
+      const BUTTON_MIDDLE = 4
+      if ((isMetaPressed && !isAltPressed) || event['buttons'] === BUTTON_RIGHT) dragMode = 'pan'
+      if ((!isMetaPressed && isAltPressed) || event['buttons'] === BUTTON_MIDDLE) {
+        dragMode = 'orbit'
+      }
 
       const devicePixelRatio = window['devicePixelRatio']
       lastX = downStartX = event['offsetX'] * devicePixelRatio
@@ -131,6 +135,7 @@ const handlePointerEvents = (canvas: HTMLCanvasElement, frontendVariables: Int32
         return
       }
       if (pointerId !== dragPointerId) return
+      updateMousePosition(x, y)
 
       const threshold = DRAG_THRESHOLD_PX * devicePixelRatio
       dragCloseEnoughForClick &&= (downStartX - x) ** 2 + (downStartY - y) ** 2 < threshold ** 2

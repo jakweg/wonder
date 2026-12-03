@@ -80,7 +80,7 @@ const calculateSolidBlockLookingAt = (
   return temporaryVectorForBlockTest
 }
 
-export const createNewMouseInterpreter = () => {
+export const createNewCameraUpdater = () => {
   const delta: CameraDelta = {
     distance: 0,
     forward: 0,
