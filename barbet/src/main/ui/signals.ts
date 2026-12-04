@@ -1,6 +1,6 @@
 import State from '@utils/state'
 import IndexedState from '@utils/state/indexed-state'
-import { onDispose, RoSignal, Variable } from 'src/main/ui2/framework'
+import { onDispose, RoSignal, Variable } from 'src/main/ui/framework'
 
 export const observeField = <S, K extends keyof S>(
   state: State<S> | IndexedState<S>,

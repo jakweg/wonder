@@ -1,4 +1,4 @@
-import { MountNode } from 'src/main/ui2/framework'
+import { MountNode } from 'src/main/ui/framework'
 
 export default (paths: string[]): SVGElement => {
   const svg = document['createElementNS']('http://www.w3.org/2000/svg', 'svg')

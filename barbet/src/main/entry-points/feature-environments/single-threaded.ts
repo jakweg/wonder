@@ -7,7 +7,6 @@ import { performGameSave, SaveGameArguments, SaveGameResult } from '@game/world/
 import { createNewGameMutex } from '@utils/game-mutex'
 import CONFIG from '@utils/persistence/observable-settings'
 import { setCameraBuffer } from '@utils/persistence/serializable-settings'
-import { observeField, reduce } from '@utils/state/subject'
 import { FramesMeter } from '@utils/worker/debug-stats/frames-meter'
 import { newStatsObject as newRenderStatsObject } from '@utils/worker/debug-stats/render'
 import TimeMeter from '@utils/worker/debug-stats/time-meter'
@@ -90,11 +89,11 @@ export const bind = (args: ConnectArguments): EnvironmentConnection => {
         }
       })
 
-      reduce(
-        [observeField(CONFIG, 'debug/show-info'), observeField(CONFIG, 'debug/show-graphs')],
-        (v, a) => a || v,
-        false,
-      ).on(v => stats.timeMeter.setEnabled(!!v))
+      const updateTimeMeterEnabled = () => {
+        stats.timeMeter.setEnabled(CONFIG.get('debug/show-info') || CONFIG.get('debug/show-graphs'))
+      }
+      CONFIG.observe('debug/show-info', updateTimeMeterEnabled)
+      CONFIG.observe('debug/show-graphs', updateTimeMeterEnabled, false)
 
       updater = createStateUpdaterControllerFromReceived(updaterInstance.pass())
       return {

@@ -1,7 +1,7 @@
 import { FrontendVariable } from '@utils/frontend-variables'
 import { bindFrontendVariablesToCanvas } from '@utils/frontend-variables-updaters'
 import { createNewBuffer } from '@utils/shared-memory'
-import { Element, onDispose } from 'src/main/ui2/framework'
+import { Element, onDispose } from 'src/main/ui/framework'
 
 export interface UICanvas {
   element: HTMLCanvasElement

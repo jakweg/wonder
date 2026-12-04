@@ -1,4 +1,4 @@
-import { RoSignal, SideEffect } from 'src/main/ui2/framework'
+import { RoSignal, SideEffect } from 'src/main/ui/framework'
 
 const ANIMATION_DURATION = 300
 

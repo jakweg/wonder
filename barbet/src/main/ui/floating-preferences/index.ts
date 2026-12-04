@@ -1,6 +1,6 @@
 import { STANDARD_GAME_TICK_RATE } from '@game/state-updater'
 import CONFIG from '@utils/persistence/observable-settings'
-import { Button, Div, Element, onDispose, RoSignal, ToString } from 'src/main/ui2/framework'
+import { Button, Div, Element, onDispose, RoSignal, ToString } from 'src/main/ui/framework'
 import { RestartIcon, SettingsIcon, TpsIcon } from '../icons'
 import { observeField } from '../signals'
 import { Callback } from '../utils'

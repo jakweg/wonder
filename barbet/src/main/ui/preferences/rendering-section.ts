@@ -1,6 +1,6 @@
 import { Environment } from '@entry/feature-environments/loader'
 import CONFIG, { AntialiasMode } from '@utils/persistence/observable-settings'
-import { Element, Transform } from 'src/main/ui2/framework'
+import { Element, Transform } from 'src/main/ui/framework'
 import { observeField } from '../signals'
 import { Header } from './'
 import { BooleanSwitch, Button, Range } from './helper-components'

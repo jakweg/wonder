@@ -1,5 +1,5 @@
 import CONFIG from '@utils/persistence/observable-settings'
-import { Button as UiButton, Div, MaybeSignal, RoSignal, Transform } from 'src/main/ui2/framework'
+import { Button as UiButton, Div, MaybeSignal, RoSignal, Transform } from 'src/main/ui/framework'
 import { observeField } from '../signals'
 import { Callback } from '../utils'
 

@@ -1,5 +1,5 @@
 import KeyboardController from '@utils/keyboard-controller'
-import { Div, Element, MaybeSignal, RoSignal, SideEffect } from 'src/main/ui2/framework'
+import { Div, Element, MaybeSignal, RoSignal, SideEffect } from 'src/main/ui/framework'
 import { Callback } from '../utils'
 import AnimatedVisibility from './animated-visibility'
 import BuildInfoSection from './build-info-section'

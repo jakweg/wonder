@@ -1,4 +1,4 @@
-import { initRoot, Variable } from 'src/main/ui2/framework'
+import { initRoot, Variable } from 'src/main/ui/framework'
 import CanvasBackground from './canvas-background'
 import DebugInfo from './debug-info'
 import EntityDetails from './entity-details'

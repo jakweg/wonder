@@ -1,7 +1,7 @@
 import { DrawPhase } from '@utils/worker/debug-stats/draw-phase'
 import { newStatsObject, StatField } from '@utils/worker/debug-stats/render'
 import { REQUESTED_MEASUREMENTS } from '@utils/worker/debug-stats/requsted-measurements'
-import { ToString } from 'src/main/ui2/framework'
+import { ToString } from 'src/main/ui/framework'
 import { observeField } from '../signals'
 import { KeyValueText, TimesTable } from '.'
 

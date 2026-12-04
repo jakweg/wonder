@@ -1,5 +1,5 @@
 import CONFIG from '@utils/persistence/observable-settings'
-import { Element, Transform } from 'src/main/ui2/framework'
+import { Element, Transform } from 'src/main/ui/framework'
 import { observeField } from '../signals'
 import { BooleanSwitch, Range } from './helper-components'
 import { Header } from './index'

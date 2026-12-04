@@ -1,4 +1,4 @@
-import { Div, RoSignal, Transform } from 'src/main/ui2/framework'
+import { Div, RoSignal, Transform } from 'src/main/ui/framework'
 import AnimatedVisibility from './preferences/animated-visibility'
 import { Callback } from './utils'
 

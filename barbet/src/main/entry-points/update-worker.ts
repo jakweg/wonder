@@ -6,7 +6,6 @@ import { performGameSave } from '@game/world/world-saver'
 import { GameMutex, gameMutexFrom } from '@utils/game-mutex'
 import { bind } from '@utils/worker/specs/update'
 import CONFIG from '@utils/persistence/observable-settings'
-import { observeField, reduce } from '@utils/state/subject'
 import { FramesMeter } from '@utils/worker/debug-stats/frames-meter'
 import TimeMeter from '@utils/worker/debug-stats/time-meter'
 import { UpdateDebugDataCollector } from '@utils/worker/debug-stats/update'
@@ -78,8 +77,8 @@ CONFIG.observe('debug/show-info', show => {
 })
 CONFIG.set('debug/show-info', previous)
 
-reduce(
-  [observeField(CONFIG, 'debug/show-info'), observeField(CONFIG, 'debug/show-graphs')],
-  (v, a) => a || v,
-  false,
-).on(v => stats.timeMeter.setEnabled(!!v))
+const updateTimeMeterEnabled = () => {
+  stats.timeMeter.setEnabled(CONFIG.get('debug/show-info') || CONFIG.get('debug/show-graphs'))
+}
+CONFIG.observe('debug/show-info', updateTimeMeterEnabled)
+CONFIG.observe('debug/show-graphs', updateTimeMeterEnabled, false)

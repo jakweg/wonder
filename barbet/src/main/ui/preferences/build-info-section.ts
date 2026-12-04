@@ -1,6 +1,6 @@
 import { CODE_STATS_LINES_COUNT, COMMIT_HASH, DEBUG } from '@build'
 import { sharedMemoryIsAvailable } from '@utils/shared-memory'
-import { Element, MountNode } from 'src/main/ui2/framework'
+import { Element, MountNode } from 'src/main/ui/framework'
 
 export default () => {
   const firstLine = `Build ${COMMIT_HASH} (${DEBUG ? 'debug' : 'production'}) • Lines of code: ${CODE_STATS_LINES_COUNT}`

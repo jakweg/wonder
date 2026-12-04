@@ -1,7 +1,7 @@
 import { REQUESTED_MEASUREMENTS } from '@utils/worker/debug-stats/requsted-measurements'
 import { newStatsObject, StatField } from '@utils/worker/debug-stats/update'
 import { UpdatePhase } from '@utils/worker/debug-stats/update-phase'
-import { Transform } from 'src/main/ui2/framework'
+import { Transform } from 'src/main/ui/framework'
 import { observeField } from '../signals'
 import { KeyValueText, TimesTable } from '.'
 

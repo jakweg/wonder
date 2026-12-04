@@ -6,7 +6,7 @@ import {
 } from 'src/main/game-state/new-entities/id'
 import { getEntityKindName } from 'src/main/game-state/new-entities/kind'
 import CanvasBackground from 'src/main/ui/canvas-background'
-import { Div, Span, Transform } from 'src/main/ui2/framework'
+import { Div, Span, Transform } from 'src/main/ui/framework'
 import { decodeHoveredEntityIdOrBlock, FrontendVariable, HoveredTargetType } from 'src/main/util/frontend-variables'
 import { intervalSignal } from '../signals'
 
