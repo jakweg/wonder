@@ -1,6 +1,6 @@
 import KeyboardController from '@utils/keyboard-controller'
-import { constant, Subject } from '@utils/state/subject'
-import { Callback, createElement } from '../utils'
+import { Div, Element, MaybeSignal, RoSignal, SideEffect } from 'src/main/ui2/framework'
+import { Callback } from '../utils'
 import AnimatedVisibility from './animated-visibility'
 import BuildInfoSection from './build-info-section'
 import DebugSection from './debug-section'
@@ -8,32 +8,30 @@ import { Button } from './helper-components'
 import OnBlurBehaviourSection from './on-blur-section'
 import RenderingSection from './rendering-section'
 
-export default (parent: HTMLElement, opened: Subject<boolean>, doneClicked: Callback) => {
-  opened.on(opened => {
-    KeyboardController.INSTANCE?.setMaskEnabled(opened)
+export default (opened: RoSignal<boolean>, doneClicked: Callback) => {
+  SideEffect(() => {
+    KeyboardController.INSTANCE?.setMaskEnabled(opened.get())
   })
 
-  const [root] = AnimatedVisibility(createElement('div', parent, '_css_settings'), opened, [
-    '_css_opacity',
-    '_css_translate-y',
-  ])
-
-  Header(root, constant('Game preferences'), false)
-  RenderingSection(root)
-  OnBlurBehaviourSection(root)
-  DebugSection(root)
-  BuildInfoSection(root)
-
-  Footer(root, doneClicked)
+  const root = Div({ className: '_css_settings' }, () => {
+    Header('Game preferences', false)
+    RenderingSection()
+    OnBlurBehaviourSection()
+    DebugSection()
+    BuildInfoSection()
+    Footer(doneClicked)
+  })
+  AnimatedVisibility(root, opened, ['_css_opacity', '_css_translate-y'])
 }
 
-export const Header = (root: HTMLElement, title: Subject<string>, subHeader: boolean) => {
-  const header = createElement('header', root, subHeader ? '_css_sub-header' : '')
-  const p = createElement('p', header)
-  title.on(title => (p['innerText'] = title))
+export const Header = (title: MaybeSignal<string>, subHeader: boolean) => {
+  Element('header', { className: subHeader ? '_css_sub-header' : undefined }, () => {
+    Element('p', { textContent: title })
+  })
 }
 
-const Footer = (root: HTMLElement, doneClicked: () => void) => {
-  const footer = createElement('footer', root)
-  Button(footer, constant('Done'), doneClicked)
+const Footer = (doneClicked: () => void) => {
+  Element('footer', undefined, () => {
+    Button('Done', doneClicked)
+  })
 }

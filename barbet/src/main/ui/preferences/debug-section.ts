@@ -1,39 +1,39 @@
 import CONFIG from '@utils/persistence/observable-settings'
-import { constant, map, observeField } from '@utils/state/subject'
+import { Element, Transform } from 'src/main/ui2/framework'
 import { Header } from '.'
-import { createElement } from '../utils'
+import { observeField } from '../signals'
 import { BooleanSwitch, Range } from './helper-components'
 
-export default (root: HTMLElement) => {
-  Header(root, constant('Developer'), true)
-  const main = createElement('main', root)
-
-  BooleanSwitch(main, 'debug/debug-world', v => `Debug world: ${v ? 'ON' : 'OFF'}`)
-  BooleanSwitch(main, 'debug/disable-culling', v => `Culling: ${v ? 'OFF' : 'ON'}`)
-  BooleanSwitch(main, 'debug/show-info', v => `Floating info: ${v ? 'ON' : 'OFF'}`)
-  BooleanSwitch(main, 'debug/show-graphs', v => `Graphs: ${v ? 'ON' : 'OFF'}`)
-  TerrainMultiplierSetting(main)
-  MultiplayerLatency(main)
+export default () => {
+  Header('Developer', true)
+  Element('main', undefined, () => {
+    BooleanSwitch('debug/debug-world', v => `Debug world: ${v ? 'ON' : 'OFF'}`)
+    BooleanSwitch('debug/disable-culling', v => `Culling: ${v ? 'OFF' : 'ON'}`)
+    BooleanSwitch('debug/show-info', v => `Floating info: ${v ? 'ON' : 'OFF'}`)
+    BooleanSwitch('debug/show-graphs', v => `Graphs: ${v ? 'ON' : 'OFF'}`)
+    TerrainMultiplierSetting()
+    MultiplayerLatency()
+  })
 }
 
-const TerrainMultiplierSetting = (main: HTMLElement) => {
+const TerrainMultiplierSetting = () => {
   const value = observeField(CONFIG, 'rendering/terrain-height')
-  const mapTitle = (v: number) => `Terrain height: ${v.toFixed(2)}`
-  const mapValue = (v: number) => (v * 100) | 0
-  Range(main, map(value, mapTitle), [0, 200], 1, map(value, mapValue), value =>
-    CONFIG.set('rendering/terrain-height', value / 100),
+  Range(
+    Transform(() => `Terrain height: ${value.get().toFixed(2)}`),
+    [0, 200],
+    1,
+    Transform(() => (value.get() * 100) | 0),
+    v => CONFIG.set('rendering/terrain-height', v / 100),
   )
 }
 
-const MultiplayerLatency = (main: HTMLElement) => {
+const MultiplayerLatency = () => {
   const value = observeField(CONFIG, 'multiplayer/latency')
-  const mapTitle = (v: number) => `Expected latency: ${v}ms.`
   Range(
-    main,
-    map(value, mapTitle),
+    Transform(() => `Expected latency: ${value.get()}ms.`),
     [20, 800],
     10,
-    map(value, (v: number) => v | 0),
-    value => CONFIG.set('multiplayer/latency', value),
+    Transform(() => value.get() | 0),
+    v => CONFIG.set('multiplayer/latency', v),
   )
 }

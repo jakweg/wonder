@@ -1,4 +1,4 @@
-import { intervalProducer, newSubject } from '@utils/state/subject'
+import { initRoot, Variable } from 'src/main/ui2/framework'
 import CanvasBackground from './canvas-background'
 import DebugInfo from './debug-info'
 import EntityDetails from './entity-details'
@@ -6,7 +6,7 @@ import FloatingPreferences from './floating-preferences'
 import Overlay from './overlay'
 import PauseIndicator from './pause-indicator'
 import PreferencesRoot from './preferences'
-import { createElement } from './utils'
+import { intervalSignal } from './signals'
 
 interface Props {
   root: HTMLElement
@@ -19,24 +19,33 @@ interface Props {
 }
 
 export const createUi = (props: Props) => {
-  const root = createElement('div', props.root, '_css_root')
+  let debug!: ReturnType<typeof DebugInfo>
+  let canvas!: ReturnType<typeof CanvasBackground>
 
-  const isPaused = intervalProducer(props.isPaused, 300)
-  const [settingsOpened, setSettingsOpened] = newSubject(false)
+  const root = initRoot(() => {
+    const isPaused = intervalSignal(props.isPaused, 300)
+    const settingsOpened = Variable(false)
 
-  const canvas = CanvasBackground(root)
+    canvas = CanvasBackground()
 
-  Overlay(root, [isPaused, settingsOpened], () => setSettingsOpened(() => false))
+    Overlay([isPaused, settingsOpened], () => settingsOpened.set(false))
 
-  FloatingPreferences(root, () => setSettingsOpened(v => !v), props.onPauseRequested, props.onResumeRequested)
+    FloatingPreferences(
+      () => settingsOpened.set(!settingsOpened.get()),
+      props.onPauseRequested,
+      props.onResumeRequested,
+    )
 
-  EntityDetails(root, canvas)
+    EntityDetails(canvas)
 
-  const debug = DebugInfo(root)
+    debug = DebugInfo()
 
-  PauseIndicator(root, isPaused)
+    PauseIndicator(isPaused)
 
-  PreferencesRoot(root, settingsOpened, () => setSettingsOpened(() => false))
+    PreferencesRoot(settingsOpened, () => settingsOpened.set(false))
+  }, '_css_root')
+
+  props.root['appendChild'](root)
 
   return {
     debug,

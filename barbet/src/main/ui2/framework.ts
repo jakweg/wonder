@@ -176,12 +176,23 @@ const createSignalTracker = (subscriber: Subscriber) => {
   }
 }
 
-export const SideEffect = (func: () => void) => {
+export const SideEffect = (func: () => void | (() => void)) => {
   const ctx = requireSetupContext()
   let disposed = false
+  let cleanup: (() => void) | undefined
+
+  const runCleanup = () => {
+    if (cleanup) {
+      cleanup()
+      cleanup = undefined
+    }
+  }
 
   const update = () => {
-    if (!disposed) tracker.track(func)
+    if (disposed) return
+    runCleanup()
+    const result = tracker.track(func)
+    cleanup = typeof result === 'function' ? result : undefined
   }
 
   const subscriber: Subscriber = {
@@ -196,6 +207,7 @@ export const SideEffect = (func: () => void) => {
   const tracker = createSignalTracker(subscriber)
   ctx.onDispose(() => {
     disposed = true
+    runCleanup()
     tracker.dispose()
   })
   subscriber.onDirty()
@@ -332,10 +344,11 @@ export const Variable = <T>(defaultValue: T): Signal<T> => {
   }
 }
 
-export const initRoot = (init: () => void): HTMLDivElement => {
+export const initRoot = (init: () => void, className?: string): HTMLDivElement => {
   if (DEBUG && rootContext) throw new Error('root already initialized')
 
   const htmlElement = document.createElement('div')
+  if (className) htmlElement['className'] = className
   rootContext = createContext(htmlElement, null, 0)
 
   phase = Phase.DOMSetup
@@ -394,6 +407,7 @@ export interface DomElementOptions {
   readonly className?: MaybeSignal<string>
   readonly textContent?: MaybeSignal<string>
   readonly attributes?: Readonly<Record<string, MaybeSignal<DomAttributeValue> | undefined>>
+  readonly style?: Readonly<Record<string, MaybeSignal<string | null> | undefined>>
   readonly on?: DomEventHandlers
 }
 
@@ -414,8 +428,13 @@ const applyAttribute = (htmlElement: HTMLElement, name: string, value: DomAttrib
 }
 
 const bind = <T>(value: MaybeSignal<T>, apply: (v: T) => void) => {
-  if (isSignal(value)) SideEffect(() => apply(value.get()))
-  else apply(value)
+  if (isSignal(value)) {
+    SideEffect(() => {
+      apply(value.get())
+    })
+  } else {
+    apply(value)
+  }
 }
 
 export const Element = <K extends keyof HTMLElementTagNameMap>(
@@ -456,6 +475,17 @@ export const Element = <K extends keyof HTMLElementTagNameMap>(
   if (options.attributes) {
     for (const [name, value] of Object.entries(options.attributes)) {
       if (value !== undefined) bind(value, v => applyAttribute(htmlElement, name, v))
+    }
+  }
+
+  if (options.style) {
+    for (const [name, value] of Object.entries(options.style)) {
+      if (value !== undefined) {
+        bind(value, v => {
+          if (v === null) htmlElement['style']['removeProperty'](name)
+          else htmlElement['style']['setProperty'](name, v)
+        })
+      }
     }
   }
 

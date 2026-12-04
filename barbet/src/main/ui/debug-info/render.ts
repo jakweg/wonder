@@ -1,28 +1,20 @@
-import { map, observeField } from '@utils/state/subject'
 import { DrawPhase } from '@utils/worker/debug-stats/draw-phase'
 import { newStatsObject, StatField } from '@utils/worker/debug-stats/render'
 import { REQUESTED_MEASUREMENTS } from '@utils/worker/debug-stats/requsted-measurements'
+import { ToString } from 'src/main/ui2/framework'
+import { observeField } from '../signals'
 import { KeyValueText, TimesTable } from '.'
 
-export default (root: HTMLElement) => {
+export default () => {
   const stats = newStatsObject()
 
-  KeyValueText(root, `Renderer`, observeField(stats, StatField.RendererName))
-  KeyValueText(
-    root,
-    `Visible chunks`,
-    map(observeField(stats, StatField.VisibleChunksCount), e => `${e}`),
-  )
-  KeyValueText(
-    root,
-    `Draw calls`,
-    map(observeField(stats, StatField.DrawCallsCount), e => `${e}`),
-  )
+  KeyValueText('Renderer', observeField(stats, StatField.RendererName))
+  KeyValueText('Visible chunks', ToString(observeField(stats, StatField.VisibleChunksCount)))
+  KeyValueText('Draw calls', ToString(observeField(stats, StatField.DrawCallsCount)))
 
-  const names = [`HandleInputs`, `LockMutex`, `UpdateWorld`, `PrepareRender`, `GPUUpload`, `Draw`, `DrawForMousePicker`]
+  const names = ['HandleInputs', 'LockMutex', 'UpdateWorld', 'PrepareRender', 'GPUUpload', 'Draw', 'DrawForMousePicker']
 
   TimesTable(
-    root,
     'Render phase',
     'FPS',
     REQUESTED_MEASUREMENTS,

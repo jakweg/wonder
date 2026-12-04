@@ -1,17 +1,23 @@
 import { FrontendVariable } from '@utils/frontend-variables'
 import { bindFrontendVariablesToCanvas } from '@utils/frontend-variables-updaters'
 import { createNewBuffer } from '@utils/shared-memory'
-import { createElement } from './utils'
+import { Element, onDispose } from 'src/main/ui2/framework'
 
 export interface UICanvas {
   element: HTMLCanvasElement
   frontendVariables: Int32Array
 }
 
-export default (parent: HTMLElement) => {
-  let element = createElement('canvas', parent) as HTMLCanvasElement
+export default () => {
+  let element = Element('canvas')
+  const parent = element['parentNode'] as HTMLElement
   let cancelListenersCallback = () => {}
   let frontendVariables = new Int32Array(createNewBuffer(Int32Array.BYTES_PER_ELEMENT * FrontendVariable.SIZE))
+
+  onDispose(() => {
+    cancelListenersCallback()
+  })
+
   return {
     getFrontendVariables() {
       return frontendVariables

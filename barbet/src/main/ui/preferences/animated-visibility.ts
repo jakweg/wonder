@@ -1,4 +1,4 @@
-import { Subject } from '@utils/state/subject'
+import { RoSignal, SideEffect } from 'src/main/ui2/framework'
 
 const ANIMATION_DURATION = 300
 
@@ -6,17 +6,16 @@ type Style = '_css_opacity' | '_css_translate-y'
 
 export default <T extends HTMLElement>(
   element: T,
-  visible: Subject<boolean>,
+  visible: RoSignal<boolean>,
   styles: Style[] = ['_css_opacity', '_css_translate-y'],
-): [T, () => void] => {
+): T => {
   element['classList']['add']('_css_animated-visibility', ...styles)
   element['style']['setProperty']('--_css_duration', `${ANIMATION_DURATION}ms`)
-  let timeoutId = 0
-  let frameId = 0
-  const cancel = visible.on(visible => {
-    clearTimeout(timeoutId)
-    cancelAnimationFrame(frameId)
-    if (visible) {
+
+  SideEffect(() => {
+    let timeoutId = 0
+    let frameId = 0
+    if (visible.get()) {
       if (element['classList']['contains']('_css_gone')) {
         element['classList']['remove']('_css_gone')
         frameId = requestAnimationFrame(() => {
@@ -34,6 +33,12 @@ export default <T extends HTMLElement>(
       element['classList']['remove']('_css_fully-visible')
       timeoutId = setTimeout(() => element['classList']['add']('_css_gone'), ANIMATION_DURATION)
     }
+
+    return () => {
+      clearTimeout(timeoutId)
+      cancelAnimationFrame(frameId)
+    }
   })
-  return [element, cancel]
+
+  return element
 }

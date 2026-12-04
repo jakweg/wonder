@@ -1,25 +1,29 @@
 import { COMMIT_HASH } from '@build'
 import CONFIG from '@utils/persistence/observable-settings'
-import { constant, observeField, Subject } from '@utils/state/subject'
-import animatedVisibility from '../preferences/animated-visibility'
-import { createElement } from '../utils'
+import { MeasurementType } from '@utils/worker/debug-stats/requsted-measurements'
+import { HeaderFields } from '@utils/worker/debug-stats/time-meter'
+import { Div, Element, MaybeSignal, onDispose, SideEffect, Span } from 'src/main/ui2/framework'
+import AnimatedVisibility from '../preferences/animated-visibility'
+import { observeField } from '../signals'
 import Render from './render'
 import Update from './update'
 
-import { MeasurementType } from '@utils/worker/debug-stats/requsted-measurements'
-import { HeaderFields } from '@utils/worker/debug-stats/time-meter'
-
-export default (parent: HTMLElement) => {
+export default () => {
   const visible = observeField(CONFIG, 'debug/show-info')
-  const [root] = animatedVisibility(createElement('div', parent, '_css_debug-info _css_debug-info-gone'), visible, [])
-  setTimeout(() => {
+  let renderStats!: ReturnType<typeof Render>
+  let updateStats!: ReturnType<typeof Update>
+
+  const root = Div({ className: '_css_debug-info _css_debug-info-gone' }, () => {
+    KeyValueText('Next wonder', `#${COMMIT_HASH}`)
+    renderStats = Render()
+    updateStats = Update()
+  })
+  AnimatedVisibility(root, visible, [])
+
+  const initialTimerId = setTimeout(() => {
     root['classList']['remove']('_css_debug-info-gone')
   }, 500)
-
-  KeyValueText(root, `Next wonder`, constant(`#${COMMIT_HASH}`))
-
-  const renderStats = Render(root)
-  const updateStats = Update(root)
+  onDispose(() => clearTimeout(initialTimerId))
 
   return {
     updateRenderValues(values: any) {
@@ -31,16 +35,14 @@ export default (parent: HTMLElement) => {
   }
 }
 
-export const KeyValueText = (div: HTMLElement, keyText: string, value: Subject<string>) => {
-  const p = createElement('p', div, '_css_key_value_p')
-  const keySpan = createElement('span', p)
-  const valueSpan = createElement('span', p)
-  keySpan['textContent'] = keyText
-  value.on(value => (valueSpan['textContent'] = value))
+export const KeyValueText = (keyText: string, value: MaybeSignal<string>) => {
+  Element('p', { className: '_css_key_value_p' }, () => {
+    Span({ textContent: keyText })
+    Span({ textContent: value })
+  })
 }
 
-export const TimesTable = <T>(
-  root: HTMLElement,
+export const TimesTable = (
   tableTitle: string,
   totalSessionsTitle: string,
   measurements: MeasurementType[],
@@ -48,12 +50,6 @@ export const TimesTable = <T>(
   statsCount: number,
   stats: () => Float32Array,
 ) => {
-  const table = createElement('table', root)
-
-  const theadTr = createElement('tr', createElement('thead', table))
-  createElement('td', theadTr)['textContent'] = tableTitle
-
-  const tbody = createElement('tbody', table)
   const MEASUREMENTS = measurements.map(m => ({
     title: `${m.isSum ? 'AVG' : 'TOP'} ${m.intervalMilliseconds / 1000}s`,
     isSum: m.isSum,
@@ -61,30 +57,36 @@ export const TimesTable = <T>(
   }))
   const MEASUREMENTS_COUNT = MEASUREMENTS['length']
 
-  for (const m of MEASUREMENTS) {
-    createElement('td', theadTr)['textContent'] = m.title
-  }
-
   const formatNumber = (value: number) => value.toFixed(2)
 
   const allCells: HTMLElement[] = []
   const StatRow = (title: string) => {
-    const row = createElement('tr', tbody)
-    createElement('td', row)['textContent'] = title
+    Element('tr', undefined, () => {
+      Element('td', { textContent: title })
+      for (let i = 0; i < MEASUREMENTS_COUNT; ++i) {
+        allCells.push(Element('td', { textContent: formatNumber(0) }))
+      }
+    })
+  }
 
-    for (let i = 0; i < MEASUREMENTS_COUNT; ++i) {
-      const element = createElement('td', row)
-      allCells.push(element)
-      element['textContent'] = formatNumber(0)
-    }
-  }
-  for (const title of valueTitles) {
-    StatRow(title)
-  }
-  StatRow(totalSessionsTitle)
+  Element('table', undefined, () => {
+    Element('thead', undefined, () => {
+      Element('tr', undefined, () => {
+        Element('td', { textContent: tableTitle })
+        for (const m of MEASUREMENTS) {
+          Element('td', { textContent: m.title })
+        }
+      })
+    })
+    Element('tbody', undefined, () => {
+      for (const title of valueTitles) {
+        StatRow(title)
+      }
+      StatRow(totalSessionsTitle)
+    })
+  })
 
   const sessionIndexes: number[] = measurements.map(() => -1)
-  let frameId: ReturnType<typeof requestAnimationFrame>
   const update = () => {
     const array = stats()
     if (array['length'] !== 0) {
@@ -113,11 +115,22 @@ export const TimesTable = <T>(
         ).toString()
       }
     }
-    frameId = requestAnimationFrame(update)
   }
 
-  CONFIG.observe('debug/show-info', show => {
-    if (show) frameId = requestAnimationFrame(update)
-    else cancelAnimationFrame(frameId)
+  const showInfo = observeField(CONFIG, 'debug/show-info')
+  SideEffect(() => {
+    if (!showInfo.get()) return
+    let cancelled = false
+    let frameId = 0
+    const loop = () => {
+      if (cancelled) return
+      update()
+      frameId = requestAnimationFrame(loop)
+    }
+    frameId = requestAnimationFrame(loop)
+    return () => {
+      cancelled = true
+      cancelAnimationFrame(frameId)
+    }
   })
 }

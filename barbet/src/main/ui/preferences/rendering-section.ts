@@ -1,30 +1,31 @@
 import { Environment } from '@entry/feature-environments/loader'
 import CONFIG, { AntialiasMode } from '@utils/persistence/observable-settings'
-import { constant, map, observeField } from '@utils/state/subject'
-import { createElement } from '../utils'
+import { Element, Transform } from 'src/main/ui2/framework'
+import { observeField } from '../signals'
 import { Header } from './'
 import { BooleanSwitch, Button, Range } from './helper-components'
 
-export default (root: HTMLElement) => {
-  Header(root, constant('Video settings'), true)
-  const main = createElement('main', root)
-
-  AntialiasingSetting(main)
-  FpsCapSetting(main)
-  BooleanSwitch(main, 'rendering/show-tile-borders', (v: boolean) => `Tile borders: ${v ? 'ON' : 'OFF'}`)
-  PreferredEnvironment(main)
-  PreferredPowerPreference(main)
+export default () => {
+  Header('Video settings', true)
+  Element('main', undefined, () => {
+    AntialiasingSetting()
+    FpsCapSetting()
+    BooleanSwitch('rendering/show-tile-borders', (v: boolean) => `Tile borders: ${v ? 'ON' : 'OFF'}`)
+    PreferredEnvironment()
+    PreferredPowerPreference()
+  })
 }
 
-const AntialiasingSetting = (main: HTMLElement) => {
+const AntialiasingSetting = () => {
   const key = 'rendering/antialias-mode'
   const setting = observeField(CONFIG, key)
-  const titleMapFunction = (v: AntialiasMode) => {
+  const title = Transform(() => {
+    const v = setting.get()
     if (v === AntialiasMode.Fxaa) return 'Antialiasing: FXAA'
     if (v >= AntialiasMode.Msaa2x) return `Antialiasing: ${v}x MSAA`
     return 'Antialiasing: OFF'
-  }
-  Button(main, map(setting, titleMapFunction), () => {
+  })
+  Button(title, () => {
     switch (CONFIG.get(key)) {
       case AntialiasMode.Off:
         CONFIG.set(key, AntialiasMode.Fxaa)
@@ -45,17 +46,25 @@ const AntialiasingSetting = (main: HTMLElement) => {
   })
 }
 
-const FpsCapSetting = (main: HTMLElement) => {
+const FpsCapSetting = () => {
   const fpsCap = observeField(CONFIG, 'rendering/fps-cap')
-  const mapTitle = (v: number) => `Max framerate: ${v === 0 ? 'VSYNC' : v}`
-  Range(main, map(fpsCap, mapTitle), [0, 60], 5, fpsCap, value => CONFIG.set('rendering/fps-cap', value))
+  Range(
+    Transform(() => {
+      const v = fpsCap.get()
+      return `Max framerate: ${v === 0 ? 'VSYNC' : v}`
+    }),
+    [0, 60],
+    5,
+    fpsCap,
+    value => CONFIG.set('rendering/fps-cap', value),
+  )
 }
 
-const PreferredEnvironment = (main: HTMLElement) => {
+const PreferredEnvironment = () => {
   const key = 'other/preferred-environment'
   const setting = observeField(CONFIG, key)
-  const titleMapFunction = (v: Environment) => 'Use workers: ' + (v === Environment.MultiThreaded ? 'both' : 'none')
-  Button(main, map(setting, titleMapFunction), () => {
+  const title = Transform(() => 'Use workers: ' + (setting.get() === Environment.MultiThreaded ? 'both' : 'none'))
+  Button(title, () => {
     switch (CONFIG.get(key)) {
       case Environment.MultiThreaded:
         CONFIG.set(key, Environment.SingleThreaded)
@@ -67,12 +76,14 @@ const PreferredEnvironment = (main: HTMLElement) => {
   })
 }
 
-const PreferredPowerPreference = (main: HTMLElement) => {
+const PreferredPowerPreference = () => {
   const key = 'rendering/power-preference'
   const setting = observeField(CONFIG, key)
-  const titleMapFunction = (v: WebGLPowerPreference) =>
-    'Prefer GPU: ' + (v === 'high-performance' ? 'discrete' : v === 'low-power' ? 'integrated' : 'auto')
-  Button(main, map(setting, titleMapFunction), () => {
+  const title = Transform(() => {
+    const v = setting.get()
+    return 'Prefer GPU: ' + (v === 'high-performance' ? 'discrete' : v === 'low-power' ? 'integrated' : 'auto')
+  })
+  Button(title, () => {
     switch (CONFIG.get(key)) {
       case 'high-performance':
         CONFIG.set(key, 'low-power')

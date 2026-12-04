@@ -1,13 +1,16 @@
 import { CODE_STATS_LINES_COUNT, COMMIT_HASH, DEBUG } from '@build'
 import { sharedMemoryIsAvailable } from '@utils/shared-memory'
-import { createElement } from '../utils'
+import { Element, MountNode } from 'src/main/ui2/framework'
 
-export default (root: HTMLElement) => {
-  const p = createElement('p', root, '_css_build-info')
-  p['innerText'] = [
-    `Build ${COMMIT_HASH} (${DEBUG ? 'debug' : 'production'}) • Lines of code: ${CODE_STATS_LINES_COUNT}`,
-    `Shared memory: ${sharedMemoryIsAvailable ? '' : 'un'}available • Offscreen canvas: ${
-      !!(window as any).OffscreenCanvas ? '' : 'un'
-    }available`,
-  ].join('\n')
+export default () => {
+  const firstLine = `Build ${COMMIT_HASH} (${DEBUG ? 'debug' : 'production'}) • Lines of code: ${CODE_STATS_LINES_COUNT}`
+  const secondLine = `Shared memory: ${sharedMemoryIsAvailable ? '' : 'un'}available • Offscreen canvas: ${
+    !!(window as any).OffscreenCanvas ? '' : 'un'
+  }available`
+
+  Element('p', { className: '_css_build-info' }, () => {
+    MountNode(document['createTextNode'](firstLine))
+    Element('br')
+    MountNode(document['createTextNode'](secondLine))
+  })
 }

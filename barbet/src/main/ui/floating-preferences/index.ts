@@ -1,60 +1,62 @@
 import { STANDARD_GAME_TICK_RATE } from '@game/state-updater'
 import CONFIG from '@utils/persistence/observable-settings'
-import { observeField, Subject } from '@utils/state/subject'
+import { Button, Div, Element, onDispose, RoSignal, ToString } from 'src/main/ui2/framework'
 import { RestartIcon, SettingsIcon, TpsIcon } from '../icons'
-import { Callback, createElement } from '../utils'
+import { observeField } from '../signals'
+import { Callback } from '../utils'
 
-export default (
-  parent: HTMLElement,
-  openSettingsClicked: Callback,
-  pauseRequested: Callback,
-  resumeRequested: Callback,
-) => {
-  const root = createElement('div', parent, '_css_floating-preferences')
+export default (openSettingsClicked: Callback, pauseRequested: Callback, resumeRequested: Callback) => {
+  Div({ className: '_css_floating-preferences' }, () => {
+    const icon = TpsIcon()
+    const resetTps = () => CONFIG.set('other/tps', STANDARD_GAME_TICK_RATE)
+    icon['addEventListener']('click', resetTps)
+    onDispose(() => icon['removeEventListener']('click', resetTps))
 
-  const icon = TpsIcon(root)
-  icon['addEventListener']('click', () => CONFIG.set('other/tps', STANDARD_GAME_TICK_RATE))
+    RangeInput(observeField(CONFIG, 'other/tps'), v => CONFIG.set('other/tps', v))
 
-  RangeInput(root, observeField(CONFIG, 'other/tps'), v => CONFIG.set('other/tps', v))
-
-  ButtonsBar(root, openSettingsClicked, pauseRequested, resumeRequested)
-}
-
-const RangeInput = (parent: HTMLElement, value: Subject<number>, valueChanged: (value: number) => void) => {
-  const input = createElement('input', parent, '_css_tps-selector') as HTMLInputElement
-  input['type'] = 'range'
-  input['min'] = '1'
-  input['max'] = '200'
-  input['step'] = '1'
-  input['title'] = 'Speed of the simulation'
-
-  value.on(value => (input['value'] = `${value}`))
-
-  input.addEventListener('input', event => {
-    const value = +(event['target'] as HTMLInputElement)['value']
-    valueChanged(value)
+    ButtonsBar(openSettingsClicked, pauseRequested, resumeRequested)
   })
 }
 
-const ButtonWithIcon = (parent: HTMLElement, title: string, icon: typeof RestartIcon, onClick: Callback) => {
-  const btn = createElement('button', parent) as HTMLButtonElement
-  btn['type'] = 'button'
-  btn['title'] = title
-
-  icon(btn)
-
-  btn.addEventListener('click', onClick)
+const RangeInput = (value: RoSignal<number>, valueChanged: (value: number) => void) => {
+  Element('input', {
+    className: '_css_tps-selector',
+    attributes: {
+      'type': 'range',
+      'min': '1',
+      'max': '200',
+      'step': '1',
+      'title': 'Speed of the simulation',
+      'value': ToString(value),
+    },
+    on: {
+      input(event) {
+        const nextValue = +(event['target'] as HTMLInputElement)['value']
+        valueChanged(nextValue)
+      },
+    },
+  })
 }
 
-const ButtonsBar = (
-  parent: HTMLElement,
-  openSettingsClicked: Callback,
-  pauseRequested: Callback,
-  resumeRequested: Callback,
-) => {
-  const bar = createElement('div', parent, '_css_buttons')
+const ButtonWithIcon = (title: string, icon: typeof RestartIcon, onClick: Callback) => {
+  Button(
+    {
+      attributes: {
+        'type': 'button',
+        'title': title,
+      },
+      on: { click: onClick },
+    },
+    () => {
+      icon()
+    },
+  )
+}
 
-  ButtonWithIcon(bar, 'Restart', RestartIcon, pauseRequested)
-  ButtonWithIcon(bar, 'Restart', RestartIcon, resumeRequested)
-  ButtonWithIcon(bar, 'Settings', SettingsIcon, openSettingsClicked)
+const ButtonsBar = (openSettingsClicked: Callback, pauseRequested: Callback, resumeRequested: Callback) => {
+  Div({ className: '_css_buttons' }, () => {
+    ButtonWithIcon('Restart', RestartIcon, pauseRequested)
+    ButtonWithIcon('Restart', RestartIcon, resumeRequested)
+    ButtonWithIcon('Settings', SettingsIcon, openSettingsClicked)
+  })
 }
