@@ -7,6 +7,7 @@ import { getCameraBuffer } from '@utils/persistence/serializable-settings'
 import { sharedMemoryIsAvailable } from '@utils/shared-memory'
 import { RenderDebugStats } from '@utils/worker/debug-stats/render'
 import { UpdateDebugStats } from '@utils/worker/debug-stats/update'
+import type { QuerySnapshotRequest, QuerySnapshotResult } from 'src/main/game-state/state-query'
 import { UICanvas } from 'src/main/ui/canvas-background'
 import { TickQueueAction } from '../../network/tick-queue-action'
 
@@ -49,6 +50,7 @@ export interface CreateGameResult {
   setPlayerIdsCallback: (ids: string[]) => void
   setActionsCallback: SetActionsCallback
   setGameListeners: (listeners: GameListeners) => void
+  setGameQueries: (listener: (results: QuerySnapshotResult[]) => void, queries: QuerySnapshotRequest[]) => void
 }
 
 export interface EnvironmentConnection {

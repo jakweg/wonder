@@ -553,7 +553,9 @@ export const ConditionalElement = (condition: RoSignal<boolean>, body: () => voi
 }
 
 export const ToString = <T>(v: RoSignal<T>) => Transform(() => v.get()?.toString() ?? '<null>')
+export const NotNull = <T>(v: RoSignal<T>) => Transform(() => v.get() != null)
 
 export const Div = (options?: DomElementOptions, body?: () => void) => Element('div', options, body)
+export const Br = (options?: DomElementOptions, body?: () => void) => Element('br', options, body)
 export const Span = (options?: DomElementOptions, body?: () => void) => Element('span', options, body)
 export const Button = (options?: DomElementOptions, body?: () => void) => Element('button', options, body)

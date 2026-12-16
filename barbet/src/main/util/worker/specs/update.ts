@@ -1,12 +1,13 @@
 import { CreateGameArguments, TerminateGameArguments } from '@entry/feature-environments/loader'
 import { SaveGameArguments, SaveGameResult } from '@game/world/world-saver'
 import {
-  bind as genericBind,
   call,
   emit,
+  bind as genericBind,
   spawnNew as genericSpawnNew,
   WorkerSpecification,
 } from '@utils/worker/worker-instance'
+import { QuerySnapshotRequest, QuerySnapshotResult } from 'src/main/game-state/state-query'
 import { TickQueueAction, UpdaterAction } from '../../../network/tick-queue-action'
 
 const spec = {
@@ -19,10 +20,12 @@ const spec = {
     terminateGame: emit<TerminateGameArguments>(),
     appendToTickQueue: emit<{ actions: TickQueueAction[]; playerId: string; forTick: number }>(),
     setPlayerIds: emit<{ playerIds: string[] }>(),
+    setQueries: emit<QuerySnapshotRequest[]>(),
   },
   from: {
     markTickCompleted: emit<{ tick: number; updaterActions: UpdaterAction[] }>(),
     updateDebugStatus: emit<any>(),
+    emitQueriesSnapshot: emit<QuerySnapshotResult[]>(),
   },
 } as const satisfies WorkerSpecification<any, any>
 

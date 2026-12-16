@@ -1,12 +1,13 @@
 import { createStateUpdaterControllerFromReceived, StateUpdater } from '@game/state-updater'
 import { SaveGameArguments, SaveGameResult } from '@game/world/world-saver'
 import { createNewGameMutex } from '@utils/game-mutex'
-import { spawnNew as spawnNewRenderWorker } from '@utils/worker/specs/render'
-import { spawnNew as spawnNewUpdateWorker } from '@utils/worker/specs/update'
 import CONFIG from '@utils/persistence/observable-settings'
 import { setCameraBuffer } from '@utils/persistence/serializable-settings'
 import { newStatsObject as newRenderStatsObject } from '@utils/worker/debug-stats/render'
 import { newStatsObject as newUpdateStatsObject, StatField } from '@utils/worker/debug-stats/update'
+import { spawnNew as spawnNewRenderWorker } from '@utils/worker/specs/render'
+import { spawnNew as spawnNewUpdateWorker } from '@utils/worker/specs/update'
+import { QuerySnapshotResult } from 'src/main/game-state/state-query'
 import { UICanvas } from 'src/main/ui/canvas-background'
 import { TickQueueAction } from '../../network/tick-queue-action'
 import { ConnectArguments, EnvironmentConnection, GameListeners, TerminateGameArguments } from './loader'
@@ -17,6 +18,7 @@ export const bind = async (args: ConnectArguments): Promise<EnvironmentConnectio
   setCameraBuffer(args.camera)
   args.settings.observeEverything(s => CONFIG.replace(s))
 
+  let gameQueryListener: ((result: QuerySnapshotResult[]) => void) | null = null
   let listeners: GameListeners | null = null
   let updater: StateUpdater | null = null
 
@@ -44,6 +46,9 @@ export const bind = async (args: ConnectArguments): Promise<EnvironmentConnectio
         renderWorker.rpc.setUpdateTimesBuffer({
           buffer: updateDebugStats.get(StatField.UpdateTimes) as any as SharedArrayBuffer,
         })
+      },
+      emitQueriesSnapshot(data) {
+        gameQueryListener?.(data)
       },
     }),
   ])
@@ -105,6 +110,10 @@ export const bind = async (args: ConnectArguments): Promise<EnvironmentConnectio
         },
         setGameListeners(l) {
           listeners = l
+        },
+        setGameQueries(listener, queries) {
+          gameQueryListener = listener
+          updateWorker.rpc.setQueries(queries)
         },
       }
     },

@@ -1,20 +1,27 @@
-import {
+import EntityId, {
   entityId_asUint32,
   entityId_extractGeneration,
   entityId_extractIndex,
   entityId_extractKind,
+  INVALID_ENTITY_ID,
 } from 'src/main/game-state/new-entities/id'
-import { getEntityKindName } from 'src/main/game-state/new-entities/kind'
+import { EntityKind, getEntityKindName } from 'src/main/game-state/new-entities/kind'
 import CanvasBackground from 'src/main/ui/canvas-background'
-import { Div, Span, Transform } from 'src/main/ui/framework'
+import { Br, ConditionalElement, Div, NotNull, SideEffect, Span, Transform } from 'src/main/ui/framework'
+import { createQueryManager } from 'src/main/ui/query'
 import { decodeHoveredEntityIdOrBlock, FrontendVariable, HoveredTargetType } from 'src/main/util/frontend-variables'
 import { intervalSignal } from '../signals'
 
-export default (canvas: ReturnType<typeof CanvasBackground>) => {
+export default (canvas: ReturnType<typeof CanvasBackground>, game: ReturnType<typeof createQueryManager>) => {
   const rawHovered = intervalSignal(
     () => Atomics.load(canvas.getFrontendVariables(), FrontendVariable.HoveredEntityIdOrBlock),
     50,
   )
+
+  const [color, colorQuery] = game.slimeColor()
+
+  const [position, positionQuery] = game.entityPosition()
+
   const text = Transform(() => {
     const value = decodeHoveredEntityIdOrBlock(rawHovered.get())
     switch (value.type) {
@@ -31,7 +38,42 @@ index: ${entityId_extractIndex(value.entityId)}`
     }
   })
 
+  const slimeHovered = Transform(() => {
+    const value = decodeHoveredEntityIdOrBlock(rawHovered.get())
+    if (value.type !== HoveredTargetType.Entity) return 0
+    const kind = entityId_extractKind(value.entityId)
+    if (kind !== EntityKind.Slime) return 0
+    return value.entityId
+  })
+
+  SideEffect(() => {
+    colorQuery({ slimeId: slimeHovered.get() as EntityId })
+  })
+
+  SideEffect(() => {
+    const value = decodeHoveredEntityIdOrBlock(rawHovered.get())
+    if (value.type !== HoveredTargetType.Entity) {
+      positionQuery({ entityId: INVALID_ENTITY_ID })
+      return
+    }
+    positionQuery({ entityId: value.entityId })
+  })
+
+  const slimeColor = Transform(() => {
+    return `Slime color is ${color.get()?.color ?? 'null'}`
+  })
+
   Div({ className: '_css_entity-details' }, () => {
     Span({ textContent: text })
+
+    ConditionalElement(NotNull(slimeColor), () => {
+      Br()
+      Span({ textContent: slimeColor })
+    })
+
+    ConditionalElement(NotNull(position), () => {
+      Br()
+      Span({ textContent: Transform(() => `Position: x=${position.get()?.x} z=${position.get()?.z}`) })
+    })
   })
 }

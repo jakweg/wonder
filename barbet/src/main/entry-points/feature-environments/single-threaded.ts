@@ -16,6 +16,11 @@ import {
   UpdateDebugDataCollector,
 } from '@utils/worker/debug-stats/update'
 import { UpdatePhase } from '@utils/worker/debug-stats/update-phase'
+import {
+  createQueryExecutorCoordinator,
+  QuerySnapshotRequest,
+  type QuerySnapshotResult,
+} from 'src/main/game-state/state-query'
 import TickQueue from '../../network/tick-queue'
 import { TickQueueAction } from '../../network/tick-queue-action'
 import {
@@ -38,6 +43,7 @@ export const bind = (args: ConnectArguments): EnvironmentConnection => {
   let game: GameStateImplementation | null = null
   let updater: StateUpdater | null = null
   let gameListeners: GameListeners | null = null
+  let queryListener: ((snapshot: QuerySnapshotResult[]) => void) | null = null
 
   const renderDebugStats = newRenderStatsObject()
   const stats = new UpdateDebugDataCollector(new FramesMeter(180), new TimeMeter(UpdatePhase.SIZE))
@@ -56,6 +62,9 @@ export const bind = (args: ConnectArguments): EnvironmentConnection => {
 
       game = (await loadGameFromArgs(gameArgs, stats, mutex)) as GameStateImplementation
 
+      const queryCoordinator = createQueryExecutorCoordinator(game)
+      let gameQueries: QuerySnapshotRequest[] = []
+
       tickQueue = TickQueue.createEmpty()
 
       const updaterInstance = createNewStateUpdater(
@@ -63,6 +72,7 @@ export const bind = (args: ConnectArguments): EnvironmentConnection => {
           await game!.advanceActivities(gameActions, stats)
           const currentTick = game!.currentTick
           gameListeners?.onTickCompleted(currentTick)
+          queryListener?.(queryCoordinator.computeNewSnapshot(gameQueries))
         },
         game.currentTick,
         tickQueue,
@@ -109,12 +119,19 @@ export const bind = (args: ConnectArguments): EnvironmentConnection => {
         setGameListeners(l) {
           gameListeners = l
         },
+        setGameQueries(listener, queries) {
+          queryListener = listener
+          gameQueries = queries
+          setTimeout(() => {
+            queryListener?.(queryCoordinator.computeNewSnapshot(gameQueries))
+          }, 1)
+        },
       }
     },
     terminate(_: TerminateGameArguments) {
       session?.terminate()
       updater?.stop()
-      gameListeners = actionsQueue = game = updater = null
+      queryListener = gameListeners = actionsQueue = game = updater = null
     },
     async saveGame(saveArgs: SaveGameArguments): Promise<SaveGameResult<any>> {
       const result = game ? await performGameSave(game, saveArgs) : false

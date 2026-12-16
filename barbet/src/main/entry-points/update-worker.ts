@@ -4,12 +4,13 @@ import { StateUpdaterImplementation } from '@game/state-updater/implementation'
 import { loadGameFromArgs } from '@game/world/world-loader'
 import { performGameSave } from '@game/world/world-saver'
 import { GameMutex, gameMutexFrom } from '@utils/game-mutex'
-import { bind } from '@utils/worker/specs/update'
 import CONFIG from '@utils/persistence/observable-settings'
 import { FramesMeter } from '@utils/worker/debug-stats/frames-meter'
 import TimeMeter from '@utils/worker/debug-stats/time-meter'
 import { UpdateDebugDataCollector } from '@utils/worker/debug-stats/update'
 import { UpdatePhase } from '@utils/worker/debug-stats/update-phase'
+import { bind } from '@utils/worker/specs/update'
+import { createQueryExecutorCoordinator, QuerySnapshotRequest } from 'src/main/game-state/state-query'
 import TickQueue from '../network/tick-queue'
 
 const FRAMES_COUNT_UPDATE = 180
@@ -19,16 +20,21 @@ let mutex: GameMutex | null = null
 let gameState: GameStateImplementation | null = null
 let stateUpdater: StateUpdaterImplementation | null = null
 let tickQueue: TickQueue | null = null
+let queryCoordinator: ReturnType<typeof createQueryExecutorCoordinator> | null = null
+const lastQueries: QuerySnapshotRequest[] = []
 
 const functions = bind({
   setNewSettings: settings => CONFIG.update(settings),
   terminateGame(args) {
     stateUpdater?.terminate()
-    gameState = stateUpdater = null
+    lastQueries.length = 0
+    queryCoordinator = gameState = stateUpdater = null
     if (args.terminateEverything) close()
   },
   async createGame(args) {
     gameState = (await loadGameFromArgs(args, stats, mutex!)) as GameStateImplementation
+
+    queryCoordinator = createQueryExecutorCoordinator(gameState)
 
     tickQueue = TickQueue.createEmpty()
 
@@ -39,6 +45,8 @@ const functions = bind({
         const currentTick = gameState!.currentTick
 
         functions.markTickCompleted({ tick: currentTick, updaterActions })
+
+        functions.emitQueriesSnapshot(queryCoordinator!.computeNewSnapshot(lastQueries))
       },
       gameState.currentTick,
       tickQueue,
@@ -61,6 +69,12 @@ const functions = bind({
   },
   setGameMutex(arg) {
     mutex = gameMutexFrom(arg)
+  },
+  setQueries(queries) {
+    lastQueries.length = 0
+    lastQueries.push(...queries)
+    const result = queryCoordinator?.computeNewSnapshot(queries)
+    if (result != null) functions.emitQueriesSnapshot(result)
   },
 })
 

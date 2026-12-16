@@ -35,6 +35,9 @@ const uiHandlers = createUi({
   onResumeRequested() {
     session?.resume(CONFIG.get('other/tps'))
   },
+  setGameQueries(listener, requests) {
+    session?.getCurrentGame()?.setGameQueries(listener, requests)
+  },
 })
 
 const setupAutopause = () => {
