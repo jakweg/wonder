@@ -4,8 +4,8 @@ import EntityId, {
   entityId_extractIndex,
   entityId_extractKind,
   INVALID_ENTITY_ID,
-} from 'src/main/game-state/new-entities/id'
-import { EntityKind, getEntityKindName } from 'src/main/game-state/new-entities/kind'
+} from 'src/main/game-state/entities/id'
+import { EntityKind, getEntityKindName } from 'src/main/game-state/entities/kind'
 import CanvasBackground from 'src/main/ui/canvas-background'
 import { Br, ConditionalElement, Div, NotNull, SideEffect, Span, Transform } from 'src/main/ui/framework'
 import { createQueryManager } from 'src/main/ui/query'

@@ -1,5 +1,5 @@
 import { GameState } from 'src/main/game-state/game-state'
-import EntityId from 'src/main/game-state/new-entities/id'
+import EntityId from 'src/main/game-state/entities/id'
 
 export type QuerySnapshotResult = [number, any]
 export type QuerySnapshotRequest = [number, string, any]
@@ -24,15 +24,15 @@ export const createQueryExecutorCoordinator = (gameState: GameState) => {
 export const createQueryExecutor = (gameState: GameState) => {
   return {
     slimeColor(params: { slimeId: EntityId }) {
-      if (!gameState.entities2.isEntityAlive(params.slimeId)) return null
-      const color = gameState.entities2.getSlimeColor(params.slimeId)
+      if (!gameState.entities.isEntityAlive(params.slimeId)) return null
+      const color = gameState.entities.getSlimeColor(params.slimeId)
       return {
         color,
       }
     },
     entityPosition(params: { entityId: EntityId }) {
-      if (!gameState.entities2.isEntityAlive(params.entityId)) return null
-      const position = gameState.entities2.getPosition(params.entityId)
+      if (!gameState.entities.isEntityAlive(params.entityId)) return null
+      const position = gameState.entities.getPosition(params.entityId)
       return position
     },
   }

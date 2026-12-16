@@ -15,7 +15,7 @@ import {
   SteveAppearanceShift,
   SteveHairStyle,
   SteveShirtTrimStyle,
-} from '@game/new-entities/stores/steve-metadata'
+} from '@game/entities/stores/steve-metadata'
 import { stevePoseAtlasAllocation } from './animations'
 import {
   STEVE_ARM_OFFSET_Z,

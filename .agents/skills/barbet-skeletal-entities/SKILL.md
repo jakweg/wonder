@@ -13,7 +13,7 @@ Rigged entities in `barbet/` evaluate animations on the GPU from a single shared
 
 ## Key Modules
 
-- **ECS Stores (`barbet/src/main/game-state/new-entities/stores/` — worker-shared, zero `@3d` imports):**
+- **ECS Stores (`barbet/src/main/game-state/entities/stores/` — worker-shared, zero `@3d` imports):**
   - `skeletal-animation.ts`: Generic clip playback + outgoing freeze-frame cross-fade (`animationId`, `previousAnimationId`, `previousAnimationFrame`, `animationStartTick`).
   - `head-look.ts`: Independent 2-axis head yaw/pitch interpolation (`setHeadLook`, `resetHeadLook`). Compose onto entities with heads (Steve, Cow, Sheep); **omit** on headless entities (Boats).
   - `facing.ts`: 8-way facing with independent `facingStartTick` (`setFacing(entityId, direction, game.currentTick)`).
@@ -35,8 +35,8 @@ Rigged entities in `barbet/` evaluate animations on the GPU from a single shared
    - Use `defineAnimationClip<EntityBoneName>({ blendInTicks, stepMovement, ambientWeight, rootOffset, tracks, evaluate })`.
    - Use `oscillateBoneTrack` for repeated swings (waving, chopping, harvesting, rowing) and `mirrorClipLeftRight(rightClip, MIRROR_BONES)` for left/right symmetry.
    - Register in `animations/index.ts`: `registerClipRecord` checks exhaustiveness against `<Entity>AnimationId.SIZE` at compile time.
-3. **Trigger from CPU activity (`game-state/new-entities/activities/<entity>/`):**
-   - Call `game.entities2.setSkeletalAnimation(self, <Entity>AnimationId.NewClip, game.currentTick)` (and `game.entities2.resetHeadLook(self, game.currentTick)` if idle head glances should recenter).
+3. **Trigger from CPU activity (`game-state/entities/activities/<entity>/`):**
+   - Call `game.entities.setSkeletalAnimation(self, <Entity>AnimationId.NewClip, game.currentTick)` (and `game.entities.resetHeadLook(self, game.currentTick)` if idle head glances should recenter).
    - Sleep on CPU for the clip duration: `(game.currentTick + get<Entity>AnimationDuration(id)) >>> 0`.
 
 ## Workflow B: Creating a New Skeletal Entity (Animal, Boat, etc.)

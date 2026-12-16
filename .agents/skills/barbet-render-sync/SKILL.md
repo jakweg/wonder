@@ -21,7 +21,7 @@ description: >-
 
 ## 2. Zero Shared-Memory Reads Outside `GameMutex`
 
-- **Never** read `decodedGame` (`metaData`, `world`, `entities2`) outside `GameMutex` or in `uploadToGpu()` / `updateCamera()`.
+- **Never** read `decodedGame` (`metaData`, `world`, `entities`) outside `GameMutex` or in `uploadToGpu()` / `updateCamera()`.
 - `WorldTerrainSnapshot` (`world-terrain-snapshot.ts`) copies `rawHeightData` and `rawBlockData` inside `GameMutex` only when `MetadataField.LastWorldChange` advances. Camera clamping/raycasting (`mouse-interpreter.ts`) and `terrain.ts` `uploadToGpu()` read only `terrainSnapshot`.
 - Gate instance buffer `setContent(...)` uploads in `skeletal/element.ts` and `slime/slime.ts` with `instancesDirty` so skipped/extrapolated frames perform zero redundant `bufferData` uploads. (Async chunk meshes in `chunksThatNeedUpload` from `RenderHelperWorkScheduler` still upload on any frame.)
 

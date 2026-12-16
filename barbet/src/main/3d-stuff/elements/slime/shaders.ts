@@ -6,14 +6,14 @@ import {
   TerrainHeightMultiplierUniform,
 } from '@3d/common-shader'
 import { AttrType, createFromSpec, Spec } from '@3d/gpu-resources/ultimate-gpu-pipeline'
-import { JUMP_DURATION, SLOW_ROTATE_DURATION } from '@game/new-entities/activities/slime/constants'
-import { SlimeAnimationId } from '@game/new-entities/stores/slime-animation'
+import { JUMP_DURATION, SLOW_ROTATE_DURATION } from '@game/entities/activities/slime/constants'
+import { SlimeAnimationId } from '@game/entities/stores/slime-animation'
 import {
   SLIME_COLOR_PALETTE,
   SLIME_MIN_SCALE,
   SLIME_SCALE_STEP,
   SlimeColorId,
-} from '@game/new-entities/stores/slime-metadata'
+} from '@game/entities/stores/slime-metadata'
 import { SlimeMeshPart } from './mesh'
 
 const IDLE_ROTATE_DURATION = 5

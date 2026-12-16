@@ -1,7 +1,7 @@
 import { NewRenderingPipelineElementCreator } from '@3d/new-render-context'
-import { entityId_asUint32 } from '@game/new-entities/id'
-import { EntityKind, getMaxEntitiesByKind } from '@game/new-entities/kind'
-import { createSlimesForDrawingQuery } from '@game/new-entities/stores/queries/slimes-for-drawing'
+import { entityId_asUint32 } from '@game/entities/id'
+import { EntityKind, getMaxEntitiesByKind } from '@game/entities/kind'
+import { createSlimesForDrawingQuery } from '@game/entities/stores/queries/slimes-for-drawing'
 import { createArray } from '@utils/array-utils'
 import { buildSlimeMesh, SLIME_VERTEX_COUNT } from './mesh'
 import { spec } from './shaders'
@@ -10,7 +10,7 @@ export default (({ pipeline: { visibility }, globals, game }) => {
   const impl = globals.createGpuResources(spec)
   impl.buffers.mesh.setContent(buildSlimeMesh(impl.buffers.mesh.layout))
 
-  const query = createSlimesForDrawingQuery(game.entities2, visibility)
+  const query = createSlimesForDrawingQuery(game.entities, visibility)
 
   const maxSlimes = getMaxEntitiesByKind(EntityKind.Slime)
   const { strideBytes, elementOffsets } = impl.buffers.instances.layout
@@ -38,7 +38,7 @@ export default (({ pipeline: { visibility }, globals, game }) => {
       for (let i = 0; i < count; ++i) {
         const entityId = rawIds[i]!
 
-        const { x, z } = game.entities2.getPosition(entityId)!
+        const { x, z } = game.entities.getPosition(entityId)!
         const y = game.world.getHighestBlockHeight_orElse(x, z, 0)
 
         const baseUint32 = i * strideUint32
@@ -47,13 +47,13 @@ export default (({ pipeline: { visibility }, globals, game }) => {
 
         stagingUint32[baseUint32 + elementOffsets.entityId] = entityId_asUint32(entityId)
         stagingUint32[baseUint32 + elementOffsets.animationStartTick] =
-          game.entities2.getSlimeAnimationStartTick(entityId)
+          game.entities.getSlimeAnimationStartTick(entityId)
         stagingUint16[baseUint16 + elementOffsets.positionXZ] = x
         stagingUint16[baseUint16 + elementOffsets.positionXZ + 1] = z
         stagingBytes[baseBytes + elementOffsets.positionY] = y
-        stagingBytes[baseBytes + elementOffsets.sizeAndColor] = game.entities2.getSlimeMetadataRaw(entityId)
-        stagingBytes[baseBytes + elementOffsets.facing] = game.entities2.getFacingPacked(entityId)
-        stagingBytes[baseBytes + elementOffsets.animationId] = game.entities2.getSlimeAnimationId(entityId)
+        stagingBytes[baseBytes + elementOffsets.sizeAndColor] = game.entities.getSlimeMetadataRaw(entityId)
+        stagingBytes[baseBytes + elementOffsets.facing] = game.entities.getFacingPacked(entityId)
+        stagingBytes[baseBytes + elementOffsets.animationId] = game.entities.getSlimeAnimationId(entityId)
       }
     },
     uploadToGpu() {

@@ -1,9 +1,9 @@
 import { GameStateImplementation } from '@game'
-import * as SlimeIdle from '@game/new-entities/activities/slime/idle'
-import * as SteveIdle from '@game/new-entities/activities/steve/idle'
-import { INVALID_ENTITY_ID } from '@game/new-entities/id'
-import { EntityKind } from '@game/new-entities/kind'
-import { SLIME_COLOR_PALETTE, SLIME_SIZE_COUNT, SlimeColorId } from '@game/new-entities/stores/slime-metadata'
+import * as SlimeIdle from '@game/entities/activities/slime/idle'
+import * as SteveIdle from '@game/entities/activities/steve/idle'
+import { INVALID_ENTITY_ID } from '@game/entities/id'
+import { EntityKind } from '@game/entities/kind'
+import { SLIME_COLOR_PALETTE, SLIME_SIZE_COUNT, SlimeColorId } from '@game/entities/stores/slime-metadata'
 import {
   DEFAULT_STEVE_APPEARANCE,
   DEFAULT_STEVE_HEIGHT_STEP,
@@ -18,7 +18,7 @@ import {
   SteveShirtTrimStyle,
   SteveShoeColorId,
   SteveSkinToneId,
-} from '@game/new-entities/stores/steve-metadata'
+} from '@game/entities/stores/steve-metadata'
 import { GENERIC_CHUNK_SIZE } from '@game/world/size'
 import fillTerrain from '@sync-operations/fill-terrain'
 import { Direction } from '@utils/direction'
@@ -45,15 +45,15 @@ const spawnSteveEntity = (
   if (block === BlockId.Air || block === BlockId.Water) return
   if (game.world.getHighestBlockHeight_unsafe(options.x, options.z) <= 0) return
 
-  const entityId = game.entities2.spawnNewEntitySync(EntityKind.Steve)
+  const entityId = game.entities.spawnNewEntitySync(EntityKind.Steve)
   if (entityId === INVALID_ENTITY_ID) {
     console.warn('Unable to spawn entity')
     return
   }
 
-  game.entities2.setPosition(entityId, options.x, options.z)
-  game.entities2.setSteveAppearanceRaw(entityId, options.appearance ?? generateRandomSteveAppearance(game.seededRandom))
-  game.entities2.snapFacing(entityId, options.facing ?? Direction.PositiveXNegativeZ)
+  game.entities.setPosition(entityId, options.x, options.z)
+  game.entities.setSteveAppearanceRaw(entityId, options.appearance ?? generateRandomSteveAppearance(game.seededRandom))
+  game.entities.snapFacing(entityId, options.facing ?? Direction.PositiveXNegativeZ)
   SteveIdle.push(game, entityId)
 }
 
@@ -71,20 +71,20 @@ const spawnSlimeEntity = (
   if (options.x < 0 || options.x >= blocksPerAxis || options.z < 0 || options.z >= blocksPerAxis) return
   if (game.world.getHighestBlockHeight_unsafe(options.x, options.z) <= 0) return
 
-  const entityId = game.entities2.spawnNewEntitySync(EntityKind.Slime)
+  const entityId = game.entities.spawnNewEntitySync(EntityKind.Slime)
   if (entityId === INVALID_ENTITY_ID) {
     console.warn('Unable to spawn entity')
     return
   }
 
-  game.entities2.setPosition(entityId, options.x, options.z)
+  game.entities.setPosition(entityId, options.x, options.z)
   if (options.size !== undefined) {
-    game.entities2.setSlimeSize(entityId, options.size)
+    game.entities.setSlimeSize(entityId, options.size)
   }
   if (options.color !== undefined) {
-    game.entities2.setSlimeColor(entityId, options.color)
+    game.entities.setSlimeColor(entityId, options.color)
   }
-  game.entities2.snapFacing(entityId, options.facing ?? Direction.PositiveXNegativeZ)
+  game.entities.snapFacing(entityId, options.facing ?? Direction.PositiveXNegativeZ)
   SlimeIdle.push(game, entityId)
 }
 

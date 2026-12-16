@@ -3,7 +3,7 @@ import {
   getSteveAnimationDuration,
   isSteveAnimationLooping,
   SteveAnimationId,
-} from '@game/new-entities/stores/steve-animation-id'
+} from '@game/entities/stores/steve-animation-id'
 import { steveSkeleton } from '../mesh'
 import { idleClip } from './idle'
 import { walkClip, walkDownClip, walkUpClip } from './walk'

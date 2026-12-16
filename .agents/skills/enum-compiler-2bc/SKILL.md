@@ -15,10 +15,9 @@ description: >-
 - **Prod mangling allowlist:** `barbet/src/build/exclude-from-mangling.txt`
 - **Examples:**
   - `barbet/src/main/game-state/world/block.2bc.json` -> `block.ts` (`add-size`, `convert-hex-colors`)
-  - `barbet/src/main/game-state/new-entities/kind.2bc.json` -> `kind.ts` (`#comment`, `@store` array, `reverse-mapping`, `all-values`)
-  - `barbet/src/main/game-state/new-entities/activities/activities.2bc.json` -> `index.ts` (`#Group` + `import-prefix`)
-  - `barbet/src/main/3d-stuff/model/model-id.2bc.json` -> `model-id.ts` (`#Group` with `"from": ""`)
-  - `barbet/src/main/3d-stuff/model/builder/model-attribute-type.2bc.json` -> `model-attribute-type.ts` (dotted `property`, e.g. `"AttrType.UByte"`)
+  - `barbet/src/main/game-state/entities/kind.2bc.json` -> `kind.ts` (`#comment`, `@store` array, `reverse-mapping`, `all-values`)
+  - `barbet/src/main/game-state/entities/activities/activities.2bc.json` -> `index.ts` (`#Group` + `import-prefix`)
+  - `barbet/src/main/game-state/entities/stores/steve-animation-id.2bc.json` -> `steve-animation-id.ts` (`add-size`, numeric & boolean primitive getters)
 
 ## `.2bc.json` Format Reference
 

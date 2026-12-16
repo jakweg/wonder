@@ -1,5 +1,10 @@
-import { createEntityActivitiesRunner } from '@game/new-entities/activities/runner'
-import { createEntityStore, GeneralEntityStore, INTERNAL_REMOVE_MARKED_ENTITIES } from '@game/new-entities/store'
+import { createEntityActivitiesRunner } from '@game/entities/activities/runner'
+import {
+  createEntityStore,
+  GeneralEntityStore,
+  GeneralEntityStoreReadonly,
+  INTERNAL_REMOVE_MARKED_ENTITIES,
+} from '@game/entities/store'
 import SeededRandom from '@seampan/seeded-random'
 import { GameMutex, isInWorker } from '@utils/game-mutex'
 import { decodeArray, encodeArray } from '@utils/persistence/serializers'
@@ -7,22 +12,19 @@ import { createNewBuffer } from '@utils/shared-memory'
 import { UpdateDebugDataCollector } from '@utils/worker/debug-stats/update'
 import { UpdatePhase } from '@utils/worker/debug-stats/update-phase'
 import { DelayedComputer, deserializeDelayedComputer } from './delayed-computer'
-import EntityContainer from './entities/entity-container'
 import { GroundItemsIndex } from './ground-items-index'
 import { execute, ScheduledAction } from './scheduled-actions'
 import { ReceiveActionsQueue } from './scheduled-actions/queue'
 import { SurfaceResourcesIndex } from './surface-resources/surface-resources-index'
 import { TileMetaDataIndex } from './tile-meta-data-index'
 import { World } from './world/world'
-import { EntityKind } from './new-entities/kind'
 import { PASS, SERIALIZE } from './game-state-piece'
 
 export interface GameState {
   readonly metaData: Int32Array
   readonly world: World
   readonly groundItems: GroundItemsIndex
-  readonly entities: EntityContainer
-  readonly entities2: GeneralEntityStore
+  readonly entities: GeneralEntityStoreReadonly
   readonly tileMetaDataIndex: TileMetaDataIndex
   readonly surfaceResources: SurfaceResourcesIndex
 
@@ -41,8 +43,7 @@ export const createGameStateForRenderer = (object: any): GameState => {
     metaData: new Int32Array(object.metadata),
     world: World.fromReceived(object.world),
     groundItems: GroundItemsIndex.fromReceived(object.groundItems),
-    entities: EntityContainer.fromReceived(object.entities),
-    entities2: createEntityStore(true, { rendererReceived: object.entities2 }) as any,
+    entities: createEntityStore(true, { rendererReceived: object.entities }),
     tileMetaDataIndex: TileMetaDataIndex.fromReceived(object.tileMetaDataIndex),
     surfaceResources: SurfaceResourcesIndex.fromReceived(object.surfaceResources),
 
@@ -62,8 +63,7 @@ export class GameStateImplementation implements GameState {
     public readonly metaData: Int32Array,
     public readonly world: World,
     public readonly groundItems: GroundItemsIndex,
-    public readonly entities: EntityContainer,
-    public readonly entities2: GeneralEntityStore,
+    public readonly entities: GeneralEntityStore,
     public readonly tileMetaDataIndex: TileMetaDataIndex,
     public readonly delayedComputer: DelayedComputer,
     public readonly surfaceResources: SurfaceResourcesIndex,
@@ -78,8 +78,7 @@ export class GameStateImplementation implements GameState {
   public static createNew(
     world: World,
     groundItems: GroundItemsIndex,
-    entities: EntityContainer,
-    entities2: GeneralEntityStore,
+    entities: GeneralEntityStore,
     tileMetaDataIndex: TileMetaDataIndex,
     delayedComputer: DelayedComputer,
     surfaceResources: SurfaceResourcesIndex,
@@ -91,7 +90,6 @@ export class GameStateImplementation implements GameState {
       world,
       groundItems,
       entities,
-      entities2,
       tileMetaDataIndex,
       delayedComputer,
       surfaceResources,
@@ -107,8 +105,7 @@ export class GameStateImplementation implements GameState {
       decodeArray(object['metadata'], true, Int32Array),
       world,
       GroundItemsIndex.deserialize(object['groundItems']),
-      EntityContainer.deserialize(object['entities']),
-      createEntityStore(false, { serializedState: object['entities2'] }),
+      createEntityStore(false, { serializedState: object['entities'] }),
       tileMetaDataIndex,
       deserializeDelayedComputer(object['delayedComputer']),
       SurfaceResourcesIndex.deserialize(object['surfaceResources']),
@@ -122,8 +119,7 @@ export class GameStateImplementation implements GameState {
       metadata: this.metaData['buffer'],
       world: this.world[PASS](),
       groundItems: this.groundItems.pass(),
-      entities: this.entities.pass(),
-      entities2: this.entities2[PASS](),
+      entities: this.entities[PASS](),
       surfaceResources: this.surfaceResources.pass(),
       tileMetaDataIndex: this.tileMetaDataIndex.pass(),
     }
@@ -135,8 +131,7 @@ export class GameStateImplementation implements GameState {
       'metadata': encodeArray(this.metaData),
       'world': this.world[SERIALIZE](),
       'groundItems': this.groundItems.serialize(),
-      'entities': this.entities.serialize(),
-      'entities2': this.entities2[SERIALIZE](),
+      'entities': this.entities[SERIALIZE](),
       'surfaceResources': this.surfaceResources.serialize(),
       'tileMetaDataIndex': this.tileMetaDataIndex.serialize(),
       'delayedComputer': this.delayedComputer.serialize(),
@@ -166,7 +161,7 @@ export class GameStateImplementation implements GameState {
     stats.timeMeter.nowStart(UpdatePhase.ActionsQueue)
     this.actionsQueue.executeAllUntilEmpty(this)
 
-    this.entities2[INTERNAL_REMOVE_MARKED_ENTITIES]()
+    this.entities[INTERNAL_REMOVE_MARKED_ENTITIES]()
 
     this.mutex.exitUpdate()
     this.isRunningLogic = false

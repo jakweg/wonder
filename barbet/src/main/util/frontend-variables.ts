@@ -1,4 +1,4 @@
-import EntityId from '@game/new-entities/id'
+import EntityId from '@game/entities/id'
 
 export const enum PressedKey {
   None = 0,
@@ -38,7 +38,7 @@ export const enum FrontendVariable {
    * - `0`: nothing hovered (void/sky or cursor outside canvas)
    * - bit 31 = `1`: terrain block — `[31: 1][30..28: direction][27..14: blockX][13..0: blockZ]`
    * - bit 31 = `0` (non-zero): `EntityId` — decode via `entityId_extractKind`,
-   *   `entityId_extractGeneration`, and `entityId_extractIndex` in `@game/new-entities/id`
+   *   `entityId_extractGeneration`, and `entityId_extractIndex` in `@game/entities/id`
    */
   HoveredEntityIdOrBlock,
   SIZE,
@@ -63,7 +63,7 @@ const TERRAIN_POSITION_MASK = 0b11_1111_1111_1111 // 14-bit X/Z coordinates (0..
  * - `0` -> `HoveredTargetType.None`
  * - `(raw >>> 31) === 1` -> `HoveredTargetType.Block` with `x = (raw >>> 14) & 0b11_1111_1111_1111`, `z = raw & 0b11_1111_1111_1111`
  * - otherwise -> `HoveredTargetType.Entity` whose `entityId` works with `entityId_extractKind` /
- *   `entityId_extractGeneration` / `entityId_extractIndex` from `@game/new-entities/id`
+ *   `entityId_extractGeneration` / `entityId_extractIndex` from `@game/entities/id`
  */
 export const decodeHoveredEntityIdOrBlock = (raw: number): HoveredTarget => {
   const unsigned = raw >>> 0

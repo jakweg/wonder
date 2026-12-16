@@ -1,7 +1,5 @@
 import { GameState, MetadataField } from '@game'
 import { BuildingId, getBuildingMask, getBuildingProgressInfo } from '../buildings'
-import { DataOffsetBuildingData, DataOffsetPositions } from '../entities/data-offsets'
-import { EntityTrait } from '../entities/traits'
 import { BlockId } from '../world/block'
 
 interface Props {
@@ -17,7 +15,7 @@ export const enum ErrorReason {
   NotPlainTerrain,
 }
 
-export type Result = { success: true; entityId: number } | { success: false; reason: ErrorReason }
+export type Result = { success: true } | { success: false; reason: ErrorReason }
 
 export default ({ type, game, centerX, centerZ }: Props): Result => {
   const mask = getBuildingMask(type)
@@ -52,19 +50,8 @@ export default ({ type, game, centerX, centerZ }: Props): Result => {
       game.tileMetaDataIndex.setBuildingPlacedAt(computedX, computedZ)
     }
 
-  const entities = game.entities
-  const traits = EntityTrait.Position | EntityTrait.BuildingData
-  const entity = entities.createEntity(traits)
-
-  entities.positions.rawData[entity.position + DataOffsetPositions.PositionX] = centerX
-  entities.positions.rawData[entity.position + DataOffsetPositions.PositionY] = previousY + 1
-  entities.positions.rawData[entity.position + DataOffsetPositions.PositionZ] = centerZ
-  entities.buildingData.rawData[entity.buildingData + DataOffsetBuildingData.TypeId] = type
-  entities.buildingData.rawData[entity.buildingData + DataOffsetBuildingData.ProgressPointsToFull] =
-    progressInfo.pointsToFullyBuild
-
   game.metaData[MetadataField.LastWorldChange]!++
   game.metaData[MetadataField.LastBuildingsChange]!++
 
-  return { success: true, entityId: entity.thisId }
+  return { success: true }
 }

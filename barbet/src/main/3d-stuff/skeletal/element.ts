@@ -1,9 +1,9 @@
 import { InterleavedAttributesLayout } from '@3d/gpu-resources/ultimate-gpu-pipeline'
 import { NewRenderingPipelineElementCreator } from '@3d/new-render-context'
 import { GameState } from '@game'
-import EntityId, { entityId_asUint32 } from '@game/new-entities/id'
-import { EntityKind, getMaxEntitiesByKind } from '@game/new-entities/kind'
-import { createEntitiesForDrawingQuery } from '@game/new-entities/stores/queries/entities-for-drawing'
+import EntityId, { entityId_asUint32 } from '@game/entities/id'
+import { EntityKind, getMaxEntitiesByKind } from '@game/entities/kind'
+import { createEntitiesForDrawingQuery } from '@game/entities/stores/queries/entities-for-drawing'
 import { createArray } from '@utils/array-utils'
 import { EXTRA_INSTANCE_ATTRIBUTE_PREFIX, ExtraInstanceAttributeSpec, SkeletalShader } from './shader'
 
@@ -19,7 +19,11 @@ export interface SkeletalInstanceWriteContext<ExtraAttrName extends string> {
 }
 
 type BaseSkeletalInstanceAttrName =
-  'entityAndTicks' | 'tilePosition' | 'animationIds' | 'headPoses' | 'facingAndPreviousFrame'
+  | 'entityAndTicks'
+  | 'tilePosition'
+  | 'animationIds'
+  | 'headPoses'
+  | 'facingAndPreviousFrame'
 
 export interface SkeletalEntityElementOptions<
   BoneName extends string,
@@ -59,7 +63,7 @@ export const createSkeletalEntityElement = <
     const meshLayout = impl.buffers.mesh.layout as InterleavedAttributesLayout<'position' | 'normal' | 'boneAndPalette'>
     impl.buffers.mesh.setContent(skeleton.buildMesh(meshLayout))
 
-    const query = createEntitiesForDrawingQuery(game.entities2, visibility, kind)
+    const query = createEntitiesForDrawingQuery(game.entities, visibility, kind)
     const maxEntities = getMaxEntitiesByKind(kind)
 
     type ExtraAttrName = Extract<keyof ExtraAttrs, string>
@@ -95,7 +99,7 @@ export const createSkeletalEntityElement = <
         for (let i = 0; i < visibleCount; ++i) {
           const entityId = query.entityIds[i]!
 
-          const { x, z } = game.entities2.getPosition(entityId)!
+          const { x, z } = game.entities.getPosition(entityId)!
           const y = game.world.getHighestBlockHeight_orElse(x, z, 0)
 
           const baseUint32 = i * strideUint32
@@ -103,22 +107,22 @@ export const createSkeletalEntityElement = <
           const baseBytes = i * strideBytes
 
           u32[baseUint32 + elementOffsets.entityAndTicks + 0] = entityId_asUint32(entityId)
-          u32[baseUint32 + elementOffsets.entityAndTicks + 1] = game.entities2.getSkeletalAnimationStartTick(entityId)
-          u32[baseUint32 + elementOffsets.entityAndTicks + 2] = game.entities2.getFacingStartTick(entityId)
+          u32[baseUint32 + elementOffsets.entityAndTicks + 1] = game.entities.getSkeletalAnimationStartTick(entityId)
+          u32[baseUint32 + elementOffsets.entityAndTicks + 2] = game.entities.getFacingStartTick(entityId)
           if (hasHeadLook) {
-            u32[baseUint32 + elementOffsets.entityAndTicks + 3] = game.entities2.getHeadLookStartTick(entityId)
-            u16[baseUint16 + elementOffsets.headPoses + 0] = game.entities2.getPreviousHeadPosePacked(entityId)
-            u16[baseUint16 + elementOffsets.headPoses + 1] = game.entities2.getTargetHeadPosePacked(entityId)
+            u32[baseUint32 + elementOffsets.entityAndTicks + 3] = game.entities.getHeadLookStartTick(entityId)
+            u16[baseUint16 + elementOffsets.headPoses + 0] = game.entities.getPreviousHeadPosePacked(entityId)
+            u16[baseUint16 + elementOffsets.headPoses + 1] = game.entities.getTargetHeadPosePacked(entityId)
           }
 
           u16[baseUint16 + elementOffsets.tilePosition + 0] = x
           u16[baseUint16 + elementOffsets.tilePosition + 1] = y
           u16[baseUint16 + elementOffsets.tilePosition + 2] = z
-          u16[baseUint16 + elementOffsets.animationIds + 0] = game.entities2.getSkeletalAnimationId(entityId)
-          u16[baseUint16 + elementOffsets.animationIds + 1] = game.entities2.getPreviousSkeletalAnimationId(entityId)
-          u8[baseBytes + elementOffsets.facingAndPreviousFrame + 0] = game.entities2.getFacingPacked(entityId)
+          u16[baseUint16 + elementOffsets.animationIds + 0] = game.entities.getSkeletalAnimationId(entityId)
+          u16[baseUint16 + elementOffsets.animationIds + 1] = game.entities.getPreviousSkeletalAnimationId(entityId)
+          u8[baseBytes + elementOffsets.facingAndPreviousFrame + 0] = game.entities.getFacingPacked(entityId)
           u8[baseBytes + elementOffsets.facingAndPreviousFrame + 1] =
-            game.entities2.getPreviousSkeletalAnimationFrame(entityId)
+            game.entities.getPreviousSkeletalAnimationFrame(entityId)
 
           if (writeExtraInstanceAttributes) {
             writeExtraInstanceAttributes(entityId, {
