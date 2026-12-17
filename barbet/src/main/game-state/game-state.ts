@@ -34,7 +34,6 @@ export interface GameState {
 export const enum MetadataField {
   CurrentTick,
   LastWorldChange,
-  LastBuildingsChange,
   SIZE,
 }
 
