@@ -1,16 +1,23 @@
-import { GameState } from '@game'
-import * as MouseClick from './executors/mouse-click'
+import { GameStateImplementation } from '@game'
+import * as KillEntities from './executors/kill-entities'
+import * as TeleportEntities from './executors/teleport-entities'
 
 export const enum ScheduledActionId {
-  MouseClick,
+  KillEntities,
+  TeleportEntities,
 }
 
-export type ScheduledAction = MouseClick.Action
+export type ScheduledAction = KillEntities.Action | TeleportEntities.Action
 
-const executors = [MouseClick.execute]
-
-export const execute = (action: ScheduledAction, game: GameState) => {
-  const func = executors[action.type]
-  if (func === undefined) throw new Error()
-  func(action, game)
+export const execute = (action: ScheduledAction, game: GameStateImplementation): void => {
+  switch (action.type) {
+    case ScheduledActionId.KillEntities:
+      KillEntities.execute(action, game)
+      return
+    case ScheduledActionId.TeleportEntities:
+      TeleportEntities.execute(action, game)
+      return
+    default:
+      throw new Error()
+  }
 }

@@ -33,5 +33,6 @@ export const createLocalSession = async (props: Props) => {
     },
     terminate: generic.terminate,
     getCurrentGame: generic.getCurrentGame,
+    dispatchAction: generic.dispatchAction,
   } as GameSession
 }

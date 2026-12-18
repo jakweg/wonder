@@ -4,6 +4,7 @@ import {
   createNewEnvironment,
   GameListeners,
 } from '@entry/feature-environments/loader'
+import { ScheduledAction } from '@game/scheduled-actions'
 import { Status } from '@game/state-updater'
 import { UICanvas } from 'src/main/ui/canvas-background'
 import ActionsBroadcastHelper from '../network/actions-broadcast-helper'
@@ -20,13 +21,16 @@ export const createGenericSession = async (props: Props) => {
   const actionsHelper = new ActionsBroadcastHelper(props.sendActionsCallback)
   let currentGame: CreateGameResult | null = null
 
+  const dispatchAction = (action: ScheduledAction): void => {
+    if (!currentGame) return
+    actionsHelper.enqueueAction({
+      type: TickQueueActionType.GameAction,
+      action,
+    })
+  }
+
   const gameListener: GameListeners = {
-    onInputCaused: action => {
-      actionsHelper.enqueueAction({
-        type: TickQueueActionType.GameAction,
-        action: action,
-      })
-    },
+    onInputCaused: action => dispatchAction(action),
     onTickCompleted: tick => {
       actionsHelper.tickDone(tick)
     },
@@ -95,5 +99,6 @@ export const createGenericSession = async (props: Props) => {
     getCurrentGame() {
       return currentGame
     },
+    dispatchAction,
   }
 }

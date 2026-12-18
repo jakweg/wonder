@@ -166,5 +166,6 @@ export const createRemoteSession = async (props: Props) => {
       generic.terminate()
     },
     getCurrentGame: generic.getCurrentGame,
+    dispatchAction: generic.dispatchAction,
   }
 }

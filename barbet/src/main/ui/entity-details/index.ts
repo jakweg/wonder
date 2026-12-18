@@ -9,10 +9,15 @@ import { EntityKind, getEntityKindName } from 'src/main/game-state/entities/kind
 import CanvasBackground from 'src/main/ui/canvas-background'
 import { Br, ConditionalElement, Div, NotNull, SideEffect, Span, Transform } from 'src/main/ui/framework'
 import { createQueryManager } from 'src/main/ui/query'
+import { EntitySelection } from 'src/main/ui/selection'
 import { decodeHoveredEntityIdOrBlock, FrontendVariable, HoveredTargetType } from 'src/main/util/frontend-variables'
 import { intervalSignal } from '../signals'
 
-export default (canvas: ReturnType<typeof CanvasBackground>, game: ReturnType<typeof createQueryManager>) => {
+export default (
+  canvas: ReturnType<typeof CanvasBackground>,
+  game: ReturnType<typeof createQueryManager>,
+  selection: EntitySelection,
+) => {
   const rawHovered = intervalSignal(
     () => Atomics.load(canvas.getFrontendVariables(), FrontendVariable.HoveredEntityIdOrBlock),
     50,
@@ -75,5 +80,13 @@ index: ${entityId_extractIndex(value.entityId)}`
       Br()
       Span({ textContent: Transform(() => `Position: x=${position.get()?.x} z=${position.get()?.z}`) })
     })
+
+    const selectedEntities = Transform(() => {
+      const ids = selection.selectedIds.get()
+      return `Selected entities: ` + ids.join()
+    })
+
+    Br()
+    Span({ textContent: selectedEntities })
   })
 }

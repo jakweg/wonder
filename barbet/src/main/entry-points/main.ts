@@ -41,6 +41,9 @@ const uiHandlers = createUi({
   resolvePointerClick(x: number, y: number) {
     return session?.getCurrentGame()?.readEntityAtPosition(x, y)
   },
+  dispatchAction(action) {
+    session?.dispatchAction(action)
+  },
 })
 
 const setupAutopause = () => {

@@ -1,4 +1,4 @@
-import { GameState } from '@game'
+import { GameStateImplementation } from '@game'
 import { execute, ScheduledAction } from './'
 
 export interface ActionsQueue {
@@ -28,7 +28,7 @@ export class ReceiveActionsQueue implements ActionsQueue {
     this.actionsToExecute.push(action)
   }
 
-  public executeAllUntilEmpty(game: GameState): void {
+  public executeAllUntilEmpty(game: GameStateImplementation): void {
     const list = this.actionsToExecute
 
     // list.length may change during execution of this loop, do not cache it

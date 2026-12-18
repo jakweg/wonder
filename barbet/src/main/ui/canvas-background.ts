@@ -8,7 +8,7 @@ export interface UICanvas {
   frontendVariables: Int32Array
 }
 
-export default (onPointerClick: (ev: PointerClickEvent) => void) => {
+export default (onPointerClick: (ev: PointerClickEvent) => void, onRecreate?: () => void) => {
   let element = Element('canvas')
   const parent = element['parentNode'] as HTMLElement
   let cancelListenersCallback = () => {}
@@ -23,6 +23,7 @@ export default (onPointerClick: (ev: PointerClickEvent) => void) => {
       return frontendVariables
     },
     recreate(): UICanvas {
+      onRecreate?.()
       const oldCancelListenersCallback = cancelListenersCallback
       const newElement = document['createElement']('canvas') as HTMLCanvasElement
       newElement['width'] = 0

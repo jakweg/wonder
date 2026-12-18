@@ -51,7 +51,12 @@ const WHEEL_LINEAR_KNEE = 24
 const WHEEL_EXCESS_SCALE = 0.3
 const WHEEL_EVENT_MAX_DELTA = 60
 
-export type PointerClickEvent = { x: number; y: number; which: number }
+export type PointerClickEvent = {
+  x: number
+  y: number
+  which: number
+  shiftKey: boolean
+}
 
 const handlePointerEvents = (
   canvas: HTMLCanvasElement,
@@ -122,8 +127,12 @@ const handlePointerEvents = (
       const y = Math.round(event['offsetY'] * devicePixelRatio)
       updateMousePosition(x, y)
       if (dragCloseEnoughForClick) {
-        const which = event['button']
-        onPointerClick({ x, y, which })
+        onPointerClick({
+          x,
+          y,
+          which: event['button'],
+          shiftKey: event['shiftKey'],
+        })
       }
       resetDrag()
     },

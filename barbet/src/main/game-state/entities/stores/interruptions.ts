@@ -3,10 +3,14 @@ import { getEntityKindsByStore } from '@game/entities/kind'
 import { StoreDescription, StoreInitializer } from '@game/entities/stores/factory'
 
 export const enum InterruptionType {
+  // Demonstration-only placeholders (never emitted; Hungry is unhandled and the others only have demo Idle stubs)
+  // TODO: remove
   Startle = 1,
   Hungry = 2,
   MoveToPosition = 3,
   Attacked = 4,
+  // Highest-priority cooperative death signal; unwinds active child activities via onAbort
+  // so the root handler can clean up and mark the entity for end-of-tick removal.
   Die = 100,
 }
 

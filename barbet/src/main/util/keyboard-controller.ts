@@ -20,7 +20,7 @@ const defaultKeyMapping: { [key: KeyboardEvent['code']]: PressedKey } = {
 class KeyboardController {
   public static INSTANCE: KeyboardController | undefined = undefined
   private pressedKeys: Set<string> = new Set()
-  private keyReleasedListeners: Map<string, (code: string) => void> = new Map()
+  private keyReleasedListeners: Map<string, ((code: string) => boolean | void)[]> = new Map()
   private maskEnabled: boolean = false
 
   private readonly frontedVariableListeners: Set<Int32Array> = new Set()
@@ -77,7 +77,15 @@ class KeyboardController {
     const mapped = defaultKeyMapping[code] ?? PressedKey.None
 
     if (mapped === PressedKey.None) {
-      if (!pressed) this.keyReleasedListeners['get'](code)?.(code)
+      if (!pressed) {
+        const listeners = this.keyReleasedListeners['get'](code)
+        if (listeners) {
+          const snapshot = listeners.slice()
+          for (let i = snapshot.length - 1; i >= 0; i--) {
+            if (snapshot[i]!(code) === true) break
+          }
+        }
+      }
       return
     }
 
@@ -87,9 +95,27 @@ class KeyboardController {
     }
   }
 
-  public setKeyReleasedListener<T extends string>(code: T, callback: (key: T) => void) {
+  public addKeyReleasedListener<T extends string>(code: T, callback: (key: T) => boolean | void): () => void {
+    let listeners = this.keyReleasedListeners['get'](code)
+    if (!listeners) {
+      listeners = []
+      this.keyReleasedListeners['set'](code, listeners)
+    }
+    const listener = callback as (code: string) => boolean | void
+    listeners.push(listener)
+
+    return () => {
+      const current = this.keyReleasedListeners['get'](code)
+      if (!current) return
+      const index = current.indexOf(listener)
+      if (index !== -1) current.splice(index, 1)
+      if (current.length === 0) this.keyReleasedListeners['delete'](code)
+    }
+  }
+
+  public setKeyReleasedListener<T extends string>(code: T, callback: (key: T) => void): () => void {
     if (this.keyReleasedListeners['has'](code)) throw new Error()
-    this.keyReleasedListeners['set'](code, callback as (code: string) => void)
+    return this.addKeyReleasedListener(code, callback)
   }
 
   public addFrontendVariableListener(frontendVariables: Int32Array): () => void {
