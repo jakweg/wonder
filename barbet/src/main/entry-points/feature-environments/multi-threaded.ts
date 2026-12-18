@@ -3,8 +3,8 @@ import { SaveGameArguments, SaveGameResult } from '@game/world/world-saver'
 import { createNewGameMutex } from '@utils/game-mutex'
 import CONFIG from '@utils/persistence/observable-settings'
 import { setCameraBuffer } from '@utils/persistence/serializable-settings'
-import { newStatsObject as newRenderStatsObject } from '@utils/worker/debug-stats/render'
-import { newStatsObject as newUpdateStatsObject, StatField } from '@utils/worker/debug-stats/update'
+import { createRenderDebugStats } from '@utils/worker/debug-stats/render'
+import { createUpdateDebugStats } from '@utils/worker/debug-stats/update'
 import { spawnNew as spawnNewRenderWorker } from '@utils/worker/specs/render'
 import { spawnNew as spawnNewUpdateWorker } from '@utils/worker/specs/update'
 import { QuerySnapshotResult } from 'src/main/game-state/state-query'
@@ -23,37 +23,18 @@ export const bind = async (args: ConnectArguments): Promise<EnvironmentConnectio
   let updater: StateUpdater | null = null
 
   const mutex = createNewGameMutex()
-  const renderDebugStats = newRenderStatsObject()
-  const updateDebugStats = newUpdateStatsObject()
 
-  let renderWorker: Awaited<ReturnType<typeof spawnNewRenderWorker>>
-  let updateWorker: Awaited<ReturnType<typeof spawnNewUpdateWorker>>
-
-  let firstTimeUpdateDebugStatus = true
-
-  const workers = await Promise['all']([
-    spawnNewRenderWorker({
-      scheduleAction: action => listeners?.onInputCaused(action),
-      updateDebugStats: data => renderDebugStats.replaceFromArray(data),
-    }),
+  const [renderWorker, updateWorker] = await Promise['all']([
+    spawnNewRenderWorker({}),
     spawnNewUpdateWorker({
       markTickCompleted(data) {
         listeners?.onTickCompleted(data.tick)
-      },
-      updateDebugStatus(data) {
-        if (firstTimeUpdateDebugStatus) updateDebugStats.replaceFromArray(data)
-        firstTimeUpdateDebugStatus = false
-        renderWorker.rpc.setUpdateTimesBuffer({
-          buffer: updateDebugStats.get(StatField.UpdateTimes) as any as SharedArrayBuffer,
-        })
       },
       emitQueriesSnapshot(data) {
         gameQueryListener?.(data)
       },
     }),
   ])
-  renderWorker = workers[0]
-  updateWorker = workers[1]
 
   renderWorker.rpc.setGameMutex(mutex.pass())
   updateWorker.rpc.setGameMutex(mutex.pass())
@@ -79,7 +60,13 @@ export const bind = async (args: ConnectArguments): Promise<EnvironmentConnectio
     async createNewGame(gameArgs, renderArgs) {
       if (updater !== null) terminate({})
 
-      const data = await updateWorker.rpc.createGame(gameArgs)
+      const renderDebugStats = createRenderDebugStats()
+      const updateDebugStats = createUpdateDebugStats()
+
+      const data = await updateWorker.rpc.createGame({
+        gameArgs,
+        sharedStats: updateDebugStats.pass(),
+      })
 
       updater = createStateUpdaterControllerFromReceived(data.updater)
 
@@ -94,6 +81,7 @@ export const bind = async (args: ConnectArguments): Promise<EnvironmentConnectio
           canvas: canvas,
           passedGame: data.game,
           updater: data.updater,
+          sharedStats: renderDebugStats.pass(),
         },
         [canvas.element],
       )

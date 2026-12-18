@@ -39,7 +39,7 @@ export default class ChunkVisibilityIndex {
     return this.visibleChunkIds
   }
 
-  public setCullingDisabled(disabled: boolean, matrixToUpdate?: any): void {
+  public setCullingDisabled(disabled: boolean): void {
     if (this.cullingDisabled === disabled) return
     this.cullingDisabled = disabled
 
@@ -49,23 +49,21 @@ export default class ChunkVisibilityIndex {
       for (let i = 0; i < this.size * this.size; i++) {
         this.visibleChunkIds.push(i)
       }
-    } else if (matrixToUpdate) this.update(matrixToUpdate)
+    }
   }
 
   /** @returns number of visible chunks */
   public update(matrix: any): number {
-    if (this.cullingDisabled) return this.visibility.length
+    if (this.cullingDisabled) return this.visibleChunkIds.length
     this.visibility.fill(Status.INVISIBLE)
 
     const threshold = 1
 
-    let visibleCounter = 0
     let chunkIndex = 0
     for (let i = 0, li = this.size; i < li; i++) {
       for (let j = 0, lj = this.size; j < lj; j++) {
         const visible = check2dPointVisibility(i * GENERIC_CHUNK_SIZE, j * GENERIC_CHUNK_SIZE, matrix, threshold)
         if (visible) {
-          visibleCounter++
           this.visibility[chunkIndex] = Status.VISIBLE
           this.visibility[chunkIndex - 1] = Status.VISIBLE
           this.visibility[chunkIndex - li] = Status.VISIBLE
@@ -83,7 +81,7 @@ export default class ChunkVisibilityIndex {
       }
     }
 
-    return visibleCounter
+    return this.visibleChunkIds.length
   }
 
   public isPointInViewport(pointX: number, pointZ: number): boolean {

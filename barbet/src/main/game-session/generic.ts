@@ -21,16 +21,7 @@ export const createGenericSession = async (props: Props) => {
   const actionsHelper = new ActionsBroadcastHelper(props.sendActionsCallback)
   let currentGame: CreateGameResult | null = null
 
-  const dispatchAction = (action: ScheduledAction): void => {
-    if (!currentGame) return
-    actionsHelper.enqueueAction({
-      type: TickQueueActionType.GameAction,
-      action,
-    })
-  }
-
   const gameListener: GameListeners = {
-    onInputCaused: action => dispatchAction(action),
     onTickCompleted: tick => {
       actionsHelper.tickDone(tick)
     },
@@ -99,6 +90,12 @@ export const createGenericSession = async (props: Props) => {
     getCurrentGame() {
       return currentGame
     },
-    dispatchAction,
+    dispatchAction(action: ScheduledAction): void {
+      if (!currentGame) return
+      actionsHelper.enqueueAction({
+        type: TickQueueActionType.GameAction,
+        action,
+      })
+    },
   }
 }

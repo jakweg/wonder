@@ -11,12 +11,8 @@ import { createStateUpdaterControllerFromReceived, STANDARD_GAME_TICK_RATE } fro
 import { gameMutexFrom, isInWorker } from '@utils/game-mutex'
 import CONFIG from '@utils/persistence/observable-settings'
 import { DrawPhase } from '@utils/worker/debug-stats/draw-phase'
-import { FramesMeter } from '@utils/worker/debug-stats/frames-meter'
-import { RenderDebugDataCollector } from '@utils/worker/debug-stats/render'
-import TimeMeter from '@utils/worker/debug-stats/time-meter'
+import { RenderDebugDataCollector, SharedRenderStats } from '@utils/worker/debug-stats/render'
 import { UICanvas } from 'src/main/ui/canvas-background'
-
-const FRAMES_COUNT_RENDERING = 240
 
 export type RenderingSessionStartArgs = {
   passedMutex: Parameters<typeof gameMutexFrom>[0]
@@ -24,6 +20,7 @@ export type RenderingSessionStartArgs = {
   updater: unknown
   cameraBuffer: SharedArrayBuffer
   canvas: UICanvas
+  sharedStats: SharedRenderStats
 }
 
 interface NewRenderingPipeline {
@@ -51,9 +48,9 @@ export type NewRenderingPipelineElementCreator = (
 ) => NewRenderingPipelineElement
 
 export const createRenderingSession = async (args: RenderingSessionStartArgs) => {
-  const stats = new RenderDebugDataCollector(new FramesMeter(FRAMES_COUNT_RENDERING))
-  const timeMeter = new TimeMeter<DrawPhase>(DrawPhase.SIZE)
-  timeMeter.setEnabled(true)
+  const stats = new RenderDebugDataCollector(args.sharedStats)
+  const cancelShowInfoObserve = CONFIG.observe('debug/show-info', show => stats.timeMeter.setEnabled(show))
+  const cancelShowGraphsObserve = CONFIG.observe('debug/show-graphs', show => stats.frames.setEnabled(show))
   const mutex = gameMutexFrom(args.passedMutex)
   const decodedGame = createGameStateForRenderer(args.passedGame)
   const worldSizeLevel = decodedGame.world.sizeLevel
@@ -61,6 +58,11 @@ export const createRenderingSession = async (args: RenderingSessionStartArgs) =>
   const gameTickEstimation = () => decodedUpdater.estimateCurrentGameTickTime()
   const scheduler = await newHelperScheduler(mutex)
   const visibility = ChunkVisibilityIndex.create(worldSizeLevel)
+  let forceWorldSync = false
+  const cancelDisableCullingObserve = CONFIG.observe('debug/disable-culling', disabled => {
+    visibility.setCullingDisabled(disabled)
+    forceWorldSync = true
+  })
   const terrainSnapshot = createWorldTerrainSnapshot(worldSizeLevel)
   const camera = Camera.newUsingBuffer(args.cameraBuffer)
   const context = await newContextWrapper(args.canvas, camera)
@@ -93,13 +95,13 @@ export const createRenderingSession = async (args: RenderingSessionStartArgs) =>
 
   const performRender = async (elapsedSeconds: number, secondsSinceFirstRender: number) => {
     stats.frames.frameStarted()
-    timeMeter.beginSession(DrawPhase.LockMutex)
+    stats.timeMeter.beginSession(DrawPhase.LockMutex)
 
     let gameTickValue = gameTickEstimation()
     const intEstimation = Math.floor(gameTickValue)
     let shouldSyncWorld = false
 
-    if (intEstimation > lastTrueRenderedTick) {
+    if (forceWorldSync || intEstimation > lastTrueRenderedTick) {
       const timeoutMs = consecutiveMutexTimeouts ** 2 * 2 + 1 // keep at least 1ms timeout for acquire
       const acquired = isInWorker ? mutex.tryEnterForRender(timeoutMs) : await mutex.tryEnterForRenderAsync(timeoutMs)
       gameTickValue = gameTickEstimation()
@@ -107,7 +109,8 @@ export const createRenderingSession = async (args: RenderingSessionStartArgs) =>
       if (acquired) {
         consecutiveMutexTimeouts = 0
         const currentTick = decodedGame.currentTick
-        if (currentTick !== lastTrueRenderedTick) {
+        if (forceWorldSync || currentTick !== lastTrueRenderedTick) {
+          forceWorldSync = false
           lastTrueRenderedTick = currentTick
           shouldSyncWorld = true
         } else {
@@ -122,7 +125,7 @@ export const createRenderingSession = async (args: RenderingSessionStartArgs) =>
       }
     }
 
-    timeMeter.nowStart(DrawPhase.UpdateWorld)
+    stats.timeMeter.nowStart(DrawPhase.CameraCull)
     const terrainHeight = CONFIG.get('rendering/terrain-height')
     try {
       if (shouldSyncWorld) {
@@ -133,6 +136,7 @@ export const createRenderingSession = async (args: RenderingSessionStartArgs) =>
       camera.updateMatrix()
       stats.setVisibleChunksCount(visibility.update(camera.combinedMatrix))
 
+      stats.timeMeter.nowStart(DrawPhase.WorldSync)
       if (shouldSyncWorld) {
         for (const e of pipelineElements) e.updateWorldSync()
       }
@@ -142,7 +146,7 @@ export const createRenderingSession = async (args: RenderingSessionStartArgs) =>
       }
     }
 
-    timeMeter.nowStart(DrawPhase.GPUUpload)
+    stats.timeMeter.nowStart(DrawPhase.GpuUpload)
 
     globals.update(
       camera,
@@ -155,13 +159,15 @@ export const createRenderingSession = async (args: RenderingSessionStartArgs) =>
 
     for (const e of pipelineElements) e.uploadToGpu()
 
-    timeMeter.nowStart(DrawPhase.Draw)
+    stats.timeMeter.nowStart(DrawPhase.DrawScene)
     context.prepareForDraw()
     drawScene()
+
+    stats.timeMeter.nowStart(DrawPhase.Finalize)
     context.finalizeDisplay(drawScene, requestedPositionRead)
 
-    stats.updateWithTimeMeasurements(timeMeter.endSessionAndGetRawResults())
-    stats.frames.frameEnded(elapsedSeconds * 1000)
+    stats.timeMeter.endSession()
+    stats.frames.frameEnded()
   }
 
   const limiter = newFramesLimiter(args.canvas.frontendVariables)
@@ -172,6 +178,9 @@ export const createRenderingSession = async (args: RenderingSessionStartArgs) =>
   return {
     stats,
     terminate() {
+      cancelShowInfoObserve()
+      cancelShowGraphsObserve()
+      cancelDisableCullingObserve()
       caller.stop()
       limiter.cleanUp()
       scheduler.terminate()

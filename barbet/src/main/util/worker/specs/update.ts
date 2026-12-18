@@ -1,5 +1,6 @@
 import { CreateGameArguments, TerminateGameArguments } from '@entry/feature-environments/loader'
 import { SaveGameArguments, SaveGameResult } from '@game/world/world-saver'
+import { SharedUpdateStats } from '@utils/worker/debug-stats/update'
 import {
   call,
   emit,
@@ -15,7 +16,10 @@ const spec = {
   to: {
     setGameMutex: emit<any>(),
     setNewSettings: emit<any>(),
-    createGame: call<CreateGameArguments, { game: unknown; updater: unknown }>(),
+    createGame: call<
+      { gameArgs: CreateGameArguments; sharedStats: SharedUpdateStats },
+      { game: unknown; updater: unknown }
+    >(),
     saveGame: call<SaveGameArguments, SaveGameResult | false>(),
     terminateGame: emit<TerminateGameArguments>(),
     appendToTickQueue: emit<{ actions: TickQueueAction[]; playerId: string; forTick: number }>(),
@@ -24,7 +28,6 @@ const spec = {
   },
   from: {
     markTickCompleted: emit<{ tick: number; updaterActions: UpdaterAction[] }>(),
-    updateDebugStatus: emit<any>(),
     emitQueriesSnapshot: emit<QuerySnapshotResult[]>(),
   },
 } as const satisfies WorkerSpecification<any, any>

@@ -1,5 +1,4 @@
 import { DEBUG, JS_ROOT } from '@build'
-import { ScheduledAction } from '@game/scheduled-actions'
 import { StateUpdater } from '@game/state-updater'
 import { SaveGameArguments, SaveGameResult, SaveMethod } from '@game/world/world-saver'
 import CONFIG from '@utils/persistence/observable-settings'
@@ -39,8 +38,6 @@ export type SetActionsCallback = (forTick: number, playerId: string, actions: Ti
 
 export interface GameListeners {
   onTickCompleted(tick: number): void
-
-  onInputCaused(action: ScheduledAction): void
 }
 
 export interface CreateGameResult {

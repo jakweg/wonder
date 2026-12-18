@@ -1,11 +1,12 @@
+import { CreateGameResult } from '@entry/feature-environments/loader'
 import { ScheduledAction, ScheduledActionId } from '@game/scheduled-actions'
-import { QuerySnapshotRequest, QuerySnapshotResult } from 'src/main/game-state/state-query'
 import { initRoot, SideEffect, Variable } from 'src/main/ui/framework'
 import { createQueryManager } from 'src/main/ui/query'
 import { decodeHoveredEntityIdOrBlock, FrontendVariable, HoveredTargetType } from 'src/main/util/frontend-variables'
 import KeyboardController from 'src/main/util/keyboard-controller'
 import CanvasBackground from './canvas-background'
 import DebugInfo from './debug-info'
+import DebugGraphs from './debug-info/graphs'
 import EntityDetails from './entity-details'
 import FloatingPreferences from './floating-preferences'
 import Overlay from './overlay'
@@ -23,21 +24,18 @@ interface Props {
 
   onResumeRequested(): void
 
-  setGameQueries(listener: (results: QuerySnapshotResult[]) => void, requests: QuerySnapshotRequest[]): void
-
-  resolvePointerClick(x: number, y: number): Promise<number> | undefined
-
   dispatchAction(action: ScheduledAction): void
 }
 
 export const createUi = (props: Props) => {
-  let debug!: ReturnType<typeof DebugInfo>
+  let activeGame!: ReturnType<typeof Variable<CreateGameResult | null>>
   let canvas!: ReturnType<typeof CanvasBackground>
 
   const root = initRoot(() => {
-    const queryManager = createQueryManager(props.setGameQueries)
+    activeGame = Variable<CreateGameResult | null>(null)
+    const queryManager = createQueryManager(activeGame)
     const selection = createEntitySelection({
-      resolvePointerClick: props.resolvePointerClick,
+      activeGame,
       queryManager,
       dispatchAction: props.dispatchAction,
     })
@@ -80,7 +78,8 @@ export const createUi = (props: Props) => {
       })
     })
 
-    debug = DebugInfo()
+    DebugInfo(activeGame)
+    DebugGraphs(activeGame)
 
     PauseIndicator(isPaused)
 
@@ -90,7 +89,9 @@ export const createUi = (props: Props) => {
   props.root['appendChild'](root)
 
   return {
-    debug,
+    attachGame(game: CreateGameResult | null | undefined) {
+      activeGame.set(game ?? null)
+    },
     canvas,
   }
 }

@@ -35,12 +35,6 @@ const uiHandlers = createUi({
   onResumeRequested() {
     session?.resume(CONFIG.get('other/tps'))
   },
-  setGameQueries(listener, requests) {
-    session?.getCurrentGame()?.setGameQueries(listener, requests)
-  },
-  resolvePointerClick(x: number, y: number) {
-    return session?.getCurrentGame()?.readEntityAtPosition(x, y)
-  },
   dispatchAction(action) {
     session?.dispatchAction(action)
   },
@@ -88,6 +82,7 @@ const startRemote = async () => {
     console['info']("I'm the owner, waiting for other players")
 
     await remote.createNewGame({})
+    uiHandlers.attachGame(remote.getCurrentGame())
 
     await waitForOtherPlayers(remote.getState(), 2)
     await remote.lockRoom(true)
@@ -104,6 +99,7 @@ const startRemote = async () => {
     console['info']("I'm not the owner, wait for map to be sent")
 
     await remote.waitForGameFromNetwork()
+    uiHandlers.attachGame(remote.getCurrentGame())
     remote.listenForOperations()
   }
 }
@@ -114,8 +110,7 @@ const startLocal = async () => {
   }))
 
   await local.createNewGame({})
-  local.getCurrentGame()?.renderDebugStats.observeEverything(uiHandlers.debug.updateRenderValues)
-  local.getCurrentGame()?.updateDebugStats.observeEverything(uiHandlers.debug.updateUpdateValues)
+  uiHandlers.attachGame(local.getCurrentGame())
 
   local.resume(CONFIG.get('other/tps'))
 }

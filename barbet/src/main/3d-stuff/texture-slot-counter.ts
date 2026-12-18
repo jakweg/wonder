@@ -3,8 +3,6 @@ export const enum TextureSlot {
   TerrainType,
   HeightMap,
   TerrainTopAmbientOcclusion,
-  Debug_FPSStats,
-  Debug_TPSStats,
   DisplayFinalization,
   EntityId,
   SkeletalPoseAtlas,

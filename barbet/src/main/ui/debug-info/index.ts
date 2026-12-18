@@ -1,14 +1,15 @@
 import { COMMIT_HASH } from '@build'
+import { CreateGameResult } from '@entry/feature-environments/loader'
 import CONFIG from '@utils/persistence/observable-settings'
-import { MeasurementType } from '@utils/worker/debug-stats/requsted-measurements'
+import { MeasurementType } from '@utils/worker/debug-stats/requested-measurements'
 import { HeaderFields } from '@utils/worker/debug-stats/time-meter'
-import { Div, Element, MaybeSignal, onDispose, SideEffect, Span } from 'src/main/ui/framework'
+import { Div, Element, onDispose, RoSignal, SideEffect, Span } from 'src/main/ui/framework'
 import AnimatedVisibility from '../preferences/animated-visibility'
 import { observeField } from '../signals'
 import Render from './render'
 import Update from './update'
 
-export default () => {
+export default (activeGame: RoSignal<CreateGameResult | null>) => {
   const visible = observeField(CONFIG, 'debug/show-info')
   let renderStats!: ReturnType<typeof Render>
   let updateStats!: ReturnType<typeof Update>
@@ -25,35 +26,41 @@ export default () => {
   }, 500)
   onDispose(() => clearTimeout(initialTimerId))
 
-  return {
-    updateRenderValues(values: any) {
-      renderStats.replaceFromArray(values)
-    },
-    updateUpdateValues(values: any) {
-      updateStats.replaceFromArray(values)
-    },
-  }
-}
+  SideEffect(() => {
+    const game = activeGame.get()
+    renderStats.bindGame(game?.renderDebugStats ?? null)
+    updateStats.bindGame(game?.updateDebugStats ?? null)
+    if (!visible.get() || !game) return
 
-export const KeyValueText = (keyText: string, value: MaybeSignal<string>) => {
-  Element('p', { className: '_css_key_value_p' }, () => {
-    Span({ textContent: keyText })
-    Span({ textContent: value })
+    const poll = () => {
+      renderStats.poll(game.renderDebugStats)
+      updateStats.poll(game.updateDebugStats)
+    }
+    poll()
+    const timerId = setInterval(poll, 100)
+    return () => clearInterval(timerId)
   })
 }
 
-export const TimesTable = (
+export const KeyValueText = (keyText: string, value: string): HTMLSpanElement => {
+  let valueSpan!: HTMLSpanElement
+  Element('p', { className: '_css_key_value_p' }, () => {
+    Span({ textContent: keyText })
+    valueSpan = Span({ textContent: value })
+  })
+  return valueSpan
+}
+
+export const TimesTable = <T extends number>(
   tableTitle: string,
   totalSessionsTitle: string,
   measurements: MeasurementType[],
-  valueTitles: string[],
-  statsCount: number,
-  stats: () => Float32Array,
+  phaseCount: number,
+  getPhaseName: (phase: T) => string,
 ) => {
   const MEASUREMENTS = measurements.map(m => ({
     title: `${m.isSum ? 'AVG' : 'TOP'} ${m.intervalMilliseconds / 1000}s`,
     isSum: m.isSum,
-    interval: 1000 / m.intervalMilliseconds,
   }))
   const MEASUREMENTS_COUNT = MEASUREMENTS['length']
 
@@ -79,58 +86,42 @@ export const TimesTable = (
       })
     })
     Element('tbody', undefined, () => {
-      for (const title of valueTitles) {
-        StatRow(title)
+      for (let phase = 0; phase < phaseCount; ++phase) {
+        StatRow(getPhaseName(phase as T))
       }
       StatRow(totalSessionsTitle)
     })
   })
 
-  const sessionIndexes: number[] = measurements.map(() => -1)
-  const update = () => {
-    const array = stats()
-    if (array['length'] !== 0) {
-      const MEASUREMENTS_BLOCK_SIZE = statsCount * 2 + HeaderFields.SIZE
+  const sessionIndexes: number[] = measurements.map(() => 0)
+
+  return {
+    reset() {
+      sessionIndexes.fill(0)
+    },
+    updateFromArray(array: Float32Array) {
+      const blockSize = phaseCount * 2 + HeaderFields.SIZE
       for (let measurementIndex = 0; measurementIndex < MEASUREMENTS_COUNT; ++measurementIndex) {
-        const isSum = !!MEASUREMENTS[measurementIndex]!.isSum
-        const sessionIndex = array[measurementIndex * MEASUREMENTS_BLOCK_SIZE + HeaderFields.SESSION_INDEX]!
-        if (sessionIndexes[measurementIndex]! === sessionIndex) continue
+        const baseOffset = measurementIndex * blockSize
+        const sessionIndex = array[baseOffset + HeaderFields.SESSION_INDEX]!
+        if (sessionIndex === 0 || sessionIndexes[measurementIndex] === sessionIndex) continue
         sessionIndexes[measurementIndex] = sessionIndex
 
-        const useShifted = sessionIndex & 0b1
-        const samples = array[measurementIndex * MEASUREMENTS_BLOCK_SIZE + HeaderFields.SAMPLES_PER_SESSION]!
-        const offset = measurementIndex * MEASUREMENTS_BLOCK_SIZE + (useShifted ? statsCount : 0) + HeaderFields.SIZE
+        const isSum = !!MEASUREMENTS[measurementIndex]!.isSum
+        const useShifted = (sessionIndex & 0b1) === 1
+        const samples = array[baseOffset + HeaderFields.SAMPLES_PER_SESSION]!
+        const ratePerSecond = array[baseOffset + HeaderFields.RATE_PER_SECOND]!
+        const offset = baseOffset + (useShifted ? phaseCount : 0) + HeaderFields.SIZE
 
-        for (let drawValueIndex = 0; drawValueIndex < statsCount; ++drawValueIndex) {
-          const valueIndex = drawValueIndex + offset
-
-          const value = isSum ? array[valueIndex]! / samples : array[valueIndex]!
-
-          const cell = allCells[drawValueIndex * MEASUREMENTS_COUNT + measurementIndex]!
-          cell['textContent'] = formatNumber(value)
+        for (let phase = 0; phase < phaseCount; ++phase) {
+          const rawValue = array[offset + phase]!
+          const value = isSum ? (samples > 0 ? rawValue / samples : 0) : rawValue
+          allCells[phase * MEASUREMENTS_COUNT + measurementIndex]!['textContent'] = formatNumber(value)
         }
 
-        allCells[statsCount * MEASUREMENTS_COUNT + measurementIndex]!['textContent'] = Math.round(
-          samples * MEASUREMENTS[measurementIndex]!.interval,
-        ).toString()
+        allCells[phaseCount * MEASUREMENTS_COUNT + measurementIndex]!['textContent'] =
+          Math.round(ratePerSecond).toString()
       }
-    }
+    },
   }
-
-  const showInfo = observeField(CONFIG, 'debug/show-info')
-  SideEffect(() => {
-    if (!showInfo.get()) return
-    let cancelled = false
-    let frameId = 0
-    const loop = () => {
-      if (cancelled) return
-      update()
-      frameId = requestAnimationFrame(loop)
-    }
-    frameId = requestAnimationFrame(loop)
-    return () => {
-      cancelled = true
-      cancelAnimationFrame(frameId)
-    }
-  })
 }

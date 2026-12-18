@@ -6,7 +6,7 @@ import { bind } from '@utils/worker/specs/render'
 let mutex: GameMutex
 let session: Awaited<ReturnType<typeof createRenderingSession>> | null = null
 
-const functions = bind({
+bind({
   setGameMutex(data) {
     mutex = gameMutexFrom(data)
   },
@@ -15,11 +15,8 @@ const functions = bind({
   },
   terminateGame(args) {
     session?.terminate()
+    session = null
     if (args.terminateEverything) close()
-  },
-  setUpdateTimesBuffer({ buffer }) {
-    return // TODO find out what is going on
-    // session.stats.updateTimesBuffer = buffer
   },
   async startRenderingSession(args) {
     session = await createRenderingSession(args)
@@ -29,15 +26,3 @@ const functions = bind({
     return result ?? 0
   },
 })
-
-//   const  = SendActionsQueue.create(action => functions.scheduleAction(action))
-
-//   let timeoutId: ReturnType<typeof setTimeout>
-//   CONFIG.observe('debug/show-info', show => {
-//     if (show) {
-//       session.stats.receiveUpdates(data => {
-//         clearTimeout(timeoutId)
-//         timeoutId = setTimeout(() => void functions.updateDebugStats(data), 0)
-//       })
-//     } else session.stats.stopUpdates()
-//   })

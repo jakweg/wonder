@@ -1,3 +1,4 @@
+import { CreateGameResult } from '@entry/feature-environments/loader'
 import { ScheduledAction } from '@game/scheduled-actions'
 import EntityId from 'src/main/game-state/entities/id'
 import { onDispose, RoSignal, SideEffect, Transform, Variable } from 'src/main/ui/framework'
@@ -13,7 +14,7 @@ export const enum MouseButton {
 }
 
 export interface EntitySelectionDependencies {
-  readonly resolvePointerClick: (x: number, y: number) => Promise<number> | undefined
+  readonly activeGame: RoSignal<CreateGameResult | null>
   readonly queryManager: QueriesMappedIntoResults
   readonly dispatchAction: (action: ScheduledAction) => void
 }
@@ -161,7 +162,7 @@ export const createEntitySelection = (dependencies: EntitySelectionDependencies)
 
   const onPointerClick = (event: PointerClickEvent): void => {
     const sequence = ++clickSequence
-    const pending = dependencies.resolvePointerClick(event.x, event.y)
+    const pending = dependencies.activeGame.get()?.readEntityAtPosition(event.x, event.y)
     if (!pending) return
 
     pending.then(raw => {

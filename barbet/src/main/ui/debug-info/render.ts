@@ -1,27 +1,38 @@
-import { DrawPhase } from '@utils/worker/debug-stats/draw-phase'
-import { newStatsObject, StatField } from '@utils/worker/debug-stats/render'
-import { REQUESTED_MEASUREMENTS } from '@utils/worker/debug-stats/requsted-measurements'
-import { ToString } from 'src/main/ui/framework'
-import { observeField } from '../signals'
+import { DrawPhase, getDrawPhaseName } from '@utils/worker/debug-stats/draw-phase'
+import { RenderCounterField, RenderDebugStats } from '@utils/worker/debug-stats/render'
+import { REQUESTED_MEASUREMENTS } from '@utils/worker/debug-stats/requested-measurements'
 import { KeyValueText, TimesTable } from '.'
 
 export default () => {
-  const stats = newStatsObject()
+  const rendererSpan = KeyValueText('Renderer', '?')
+  const visibleChunksSpan = KeyValueText('Visible chunks', '0')
 
-  KeyValueText('Renderer', observeField(stats, StatField.RendererName))
-  KeyValueText('Visible chunks', ToString(observeField(stats, StatField.VisibleChunksCount)))
-  KeyValueText('Draw calls', ToString(observeField(stats, StatField.DrawCallsCount)))
+  const table = TimesTable('Render phase', 'FPS', REQUESTED_MEASUREMENTS, DrawPhase.SIZE, getDrawPhaseName)
+  let lastRendererNameLength = -1
+  let lastVisibleChunks = -1
 
-  const names = ['HandleInputs', 'LockMutex', 'UpdateWorld', 'PrepareRender', 'GPUUpload', 'Draw', 'DrawForMousePicker']
-
-  TimesTable(
-    'Render phase',
-    'FPS',
-    REQUESTED_MEASUREMENTS,
-    names,
-    DrawPhase.SIZE,
-    () => new Float32Array(stats.get(StatField.DrawTimesBuffer)),
-  )
-
-  return stats
+  return {
+    bindGame(stats: RenderDebugStats | null): void {
+      table.reset()
+      lastRendererNameLength = -1
+      lastVisibleChunks = -1
+      if (!stats) {
+        rendererSpan['textContent'] = '?'
+        visibleChunksSpan['textContent'] = '0'
+      }
+    },
+    poll(stats: RenderDebugStats): void {
+      const nameLength = stats.rendererNameBytes[0]!
+      if (nameLength !== lastRendererNameLength) {
+        lastRendererNameLength = nameLength
+        rendererSpan['textContent'] = stats.readRendererName()
+      }
+      const visibleChunks = stats.counters[RenderCounterField.VisibleChunksCount]!
+      if (visibleChunks !== lastVisibleChunks) {
+        lastVisibleChunks = visibleChunks
+        visibleChunksSpan['textContent'] = visibleChunks.toString()
+      }
+      table.updateFromArray(stats.drawTimes)
+    },
+  }
 }

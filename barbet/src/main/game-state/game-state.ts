@@ -14,7 +14,6 @@ import { UpdatePhase } from '@utils/worker/debug-stats/update-phase'
 import { DelayedComputer, deserializeDelayedComputer } from './delayed-computer'
 import { GroundItemsIndex } from './ground-items-index'
 import { execute, ScheduledAction } from './scheduled-actions'
-import { ReceiveActionsQueue } from './scheduled-actions/queue'
 import { SurfaceResourcesIndex } from './surface-resources/surface-resources-index'
 import { TileMetaDataIndex } from './tile-meta-data-index'
 import { World } from './world/world'
@@ -53,8 +52,6 @@ export const createGameStateForRenderer = (object: any): GameState => {
 }
 
 export class GameStateImplementation implements GameState {
-  /** @deprecated remove it? it may be used in the future */
-  public readonly actionsQueue: ReceiveActionsQueue = ReceiveActionsQueue.create()
   private readonly activitiesRunner = createEntityActivitiesRunner()
   private isRunningLogic: boolean = false
 
@@ -141,13 +138,12 @@ export class GameStateImplementation implements GameState {
   public async advanceActivities(additionalActions: ScheduledAction[], stats: UpdateDebugDataCollector) {
     if (this.isRunningLogic) throw new Error()
     this.isRunningLogic = true
-    stats.frames.frameStarted()
+    stats.beginTick()
 
-    stats.timeMeter.beginSession(UpdatePhase.LockMutex)
     if (isInWorker) this.mutex.enterForUpdate()
     else await this.mutex.enterForUpdateAsync()
 
-    const currentTick = ++this.metaData[MetadataField.CurrentTick]! | 0
+    ++this.metaData[MetadataField.CurrentTick]!
 
     stats.timeMeter.nowStart(UpdatePhase.ScheduledActions)
     for (const action of additionalActions) {
@@ -156,10 +152,6 @@ export class GameStateImplementation implements GameState {
 
     stats.timeMeter.nowStart(UpdatePhase.EntityActivities)
     this.activitiesRunner.advanceActivities(this)
-
-    stats.timeMeter.nowStart(UpdatePhase.ActionsQueue)
-    this.actionsQueue.executeAllUntilEmpty(this)
-
     this.entities[INTERNAL_REMOVE_MARKED_ENTITIES]()
 
     this.mutex.exitUpdate()
@@ -167,8 +159,5 @@ export class GameStateImplementation implements GameState {
 
     stats.timeMeter.nowStart(UpdatePhase.DelayedComputer)
     this.delayedComputer.tick(this)
-
-    stats.timeMeter.endSessionAndGetRawResults()
-    stats.frames.frameEnded(0)
   }
 }

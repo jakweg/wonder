@@ -1,0 +1,17 @@
+{
+  "name": "UpdatePhase",
+  "add-size": true,
+  "values": {
+    "LockMutex": {},
+    "ScheduledActions": {},
+    "EntityActivities": {},
+    "DelayedComputer": {},
+    "StateQueries": {}
+  },
+  "getters": {
+    "getUpdatePhaseName": {
+      "type": "value-identifier",
+      "field": ""
+    }
+  }
+}

@@ -1,46 +1,58 @@
-import IndexedState from '../../state/indexed-state'
-import { FramesMeter } from './frames-meter'
-import TimeMeter from './time-meter'
+import { createNewBuffer } from '../../shared-memory'
+import { createFramesMeterBuffer, FRAMES_COUNT_UPDATE, FramesMeter } from './frames-meter'
+import TimeMeter, { createTimeMeterBuffer } from './time-meter'
 import { UpdatePhase } from './update-phase'
 
-export const enum StatField {
+export const enum UpdateScalarField {
   GameLoadTimeMs,
-  UpdateTimes,
-  UpdateTimesDetailed,
+  SIZE,
 }
 
-export const newStatsObject = () =>
-  IndexedState.fromObject({
-    [StatField.GameLoadTimeMs]: 0,
-    [StatField.UpdateTimes]: new ArrayBuffer(0) as ArrayBufferLike,
-    [StatField.UpdateTimesDetailed]: new ArrayBuffer(0) as ArrayBufferLike,
-  })
+export interface SharedUpdateStats {
+  scalarsBuffer: SharedArrayBuffer
+  updateTimesBuffer: SharedArrayBuffer
+  framesBuffer: SharedArrayBuffer
+}
 
-export type UpdateDebugStats = ReturnType<typeof newStatsObject>
+export const createUpdateDebugStats = () => {
+  const scalarsBuffer = createNewBuffer(UpdateScalarField.SIZE * Float32Array.BYTES_PER_ELEMENT)
+  const updateTimesBuffer = createTimeMeterBuffer(UpdatePhase.SIZE)
+  const framesBuffer = createFramesMeterBuffer(FRAMES_COUNT_UPDATE)
+
+  return {
+    scalars: new Float32Array(scalarsBuffer),
+    updateTimes: new Float32Array(updateTimesBuffer),
+    frameSamples: new Float32Array(framesBuffer),
+    pass(): SharedUpdateStats {
+      return { scalarsBuffer, updateTimesBuffer, framesBuffer }
+    },
+  }
+}
+
+export type UpdateDebugStats = ReturnType<typeof createUpdateDebugStats>
 
 export class UpdateDebugDataCollector {
-  private readonly rawStats = newStatsObject()
-  private observingEnabled: boolean = false
-  private receiveUpdatesCancelCallback: any = null
-  public constructor(
-    public readonly frames: FramesMeter,
-    public readonly timeMeter: TimeMeter<UpdatePhase>,
-  ) {
-    this.rawStats.set(StatField.UpdateTimes, frames.getFrameTimeRaw()['buffer'])
-    this.rawStats.set(StatField.UpdateTimesDetailed, timeMeter.getRawBuffer())
+  private readonly scalars: Float32Array
+  public readonly frames: FramesMeter
+  public readonly timeMeter: TimeMeter<UpdatePhase>
+
+  public constructor(shared: SharedUpdateStats) {
+    this.scalars = new Float32Array(shared.scalarsBuffer)
+    this.frames = new FramesMeter(FRAMES_COUNT_UPDATE, shared.framesBuffer)
+    this.timeMeter = new TimeMeter<UpdatePhase>(UpdatePhase.SIZE, shared.updateTimesBuffer)
   }
 
-  public setLoadingGameTime(ms: number) {
-    this.rawStats.set(StatField.GameLoadTimeMs, ms)
+  public setLoadingGameTime(ms: number): void {
+    this.scalars[UpdateScalarField.GameLoadTimeMs] = ms
   }
 
-  public receiveUpdates(callback: (stats: any) => void) {
-    if (this.observingEnabled) throw new Error()
-    this.receiveUpdatesCancelCallback = this.rawStats.observeEverything(s => callback(s))
+  public beginTick(): void {
+    this.frames.frameStarted()
+    this.timeMeter.beginSession(UpdatePhase.LockMutex)
   }
 
-  public stopUpdates() {
-    this.timeMeter.setEnabled(false)
-    this.receiveUpdatesCancelCallback?.()
+  public endTick(): void {
+    this.timeMeter.endSession()
+    this.frames.frameEnded()
   }
 }
