@@ -1,5 +1,5 @@
 import { FrontendVariable } from '@utils/frontend-variables'
-import { bindFrontendVariablesToCanvas } from '@utils/frontend-variables-updaters'
+import { bindFrontendVariablesToCanvas, PointerClickEvent } from '@utils/frontend-variables-updaters'
 import { createNewBuffer } from '@utils/shared-memory'
 import { Element, onDispose } from 'src/main/ui/framework'
 
@@ -8,7 +8,7 @@ export interface UICanvas {
   frontendVariables: Int32Array
 }
 
-export default () => {
+export default (onPointerClick: (ev: PointerClickEvent) => void) => {
   let element = Element('canvas')
   const parent = element['parentNode'] as HTMLElement
   let cancelListenersCallback = () => {}
@@ -48,7 +48,7 @@ export default () => {
       } satisfies UICanvas
       frontendVariables = returnedValue.frontendVariables
 
-      cancelListenersCallback = bindFrontendVariablesToCanvas(returnedValue)
+      cancelListenersCallback = bindFrontendVariablesToCanvas(returnedValue, onPointerClick)
       return returnedValue
     },
   }

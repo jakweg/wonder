@@ -126,6 +126,9 @@ export const bind = (args: ConnectArguments): EnvironmentConnection => {
             queryListener?.(queryCoordinator.computeNewSnapshot(gameQueries))
           }, 1)
         },
+        readEntityAtPosition(x, y) {
+          return session!.requestPositionalRead(x, y)
+        },
       }
     },
     terminate(_: TerminateGameArguments) {

@@ -7,7 +7,7 @@ export class AsyncEntityIdReader {
   private lastReadTime = 0
   constructor(
     private readonly gl: WebGL2RenderingContext,
-    private readonly throttleReadMs: number = 100,
+    private readonly throttleReadMs: number = 150,
   ) {
     this.asyncGpuBufferToRead = gl.createBuffer()
     gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.asyncGpuBufferToRead)
@@ -17,8 +17,10 @@ export class AsyncEntityIdReader {
     gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null)
   }
 
-  canRead() {
-    return !this.isWaitingForRead && performance.now() > this.lastReadTime + this.throttleReadMs
+  canRead(isOutOfScheduleRead: boolean) {
+    return (
+      !this.isWaitingForRead && (isOutOfScheduleRead || performance.now() > this.lastReadTime + this.throttleReadMs)
+    )
   }
 
   readEntityId(pixelX: number, pixelY: number): Promise<number> | null {

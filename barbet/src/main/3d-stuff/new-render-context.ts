@@ -66,6 +66,8 @@ export const createRenderingSession = async (args: RenderingSessionStartArgs) =>
   const context = await newContextWrapper(args.canvas, camera)
   const globals = makeShaderGlobals(context.rawContext)
 
+  let requestedPositionRead: { x: number; y: number; resolve: (value: number) => void } | null = null
+
   stats.setRendererName(context.getRendererName())
   scheduler.setWorld(decodedGame.world[PASS]())
 
@@ -156,7 +158,7 @@ export const createRenderingSession = async (args: RenderingSessionStartArgs) =>
     timeMeter.nowStart(DrawPhase.Draw)
     context.prepareForDraw()
     drawScene()
-    context.finalizeDisplay(drawScene)
+    context.finalizeDisplay(drawScene, requestedPositionRead)
 
     stats.updateWithTimeMeasurements(timeMeter.endSessionAndGetRawResults())
     stats.frames.frameEnded(elapsedSeconds * 1000)
@@ -174,6 +176,21 @@ export const createRenderingSession = async (args: RenderingSessionStartArgs) =>
       limiter.cleanUp()
       scheduler.terminate()
       globals.cleanUp()
+      requestedPositionRead?.resolve(0)
+    },
+    requestPositionalRead(x: number, y: number): Promise<number> {
+      // resolve old prommise if exists with NO_VALUE
+      requestedPositionRead?.resolve?.(0)
+      return new Promise(resolve => {
+        const self = (requestedPositionRead = {
+          x,
+          y,
+          resolve: value => {
+            if (requestedPositionRead === self) requestedPositionRead = null
+            resolve(value)
+          },
+        })
+      })
     },
   }
 }

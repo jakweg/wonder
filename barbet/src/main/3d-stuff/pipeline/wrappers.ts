@@ -482,7 +482,10 @@ export const newContextWrapper = async ({ element: canvas, frontendVariables }: 
     updateCamera(dt: number, terrain: TerrainHeightReader, terrainHeight: number) {
       mouse.updateCameraBasedOnInputs(camera, frontendVariables, terrain, terrainHeight, dt)
     },
-    finalizeDisplay(drawScene: () => void) {
+    finalizeDisplay(
+      drawScene: () => void,
+      requestedPositionRead: { x: number; y: number; resolve: (value: number) => void } | null,
+    ) {
       const canvasWidth = gl['canvas']['width']
       const canvasHeight = gl['canvas']['height']
       if (canvasWidth <= 0 || canvasHeight <= 0) return
@@ -491,9 +494,9 @@ export const newContextWrapper = async ({ element: canvas, frontendVariables }: 
         resolveMsaaColor(gl, state, canvasWidth, canvasHeight)
       }
 
-      if (entityIdReader.canRead()) {
-        const x = Atomics.load(frontendVariables, FrontendVariable.MouseCursorPositionX)
-        const y = Atomics.load(frontendVariables, FrontendVariable.MouseCursorPositionY)
+      if (entityIdReader.canRead(requestedPositionRead !== null)) {
+        const x = requestedPositionRead?.x ?? Atomics.load(frontendVariables, FrontendVariable.MouseCursorPositionX)
+        const y = requestedPositionRead?.y ?? Atomics.load(frontendVariables, FrontendVariable.MouseCursorPositionY)
         if (x >= 0 && y >= 0 && x < canvasWidth && y < canvasHeight) {
           if (activeFrameUsesMsaa) {
             renderScissoredEntityIdPixel(gl, state, x, canvasHeight - 1 - y, drawScene)
@@ -506,12 +509,15 @@ export const newContextWrapper = async ({ element: canvas, frontendVariables }: 
             const currentMouseY = Atomics.load(frontendVariables, FrontendVariable.MouseCursorPositionY)
             if (currentMouseX < 0 || currentMouseY < 0) {
               Atomics.store(frontendVariables, FrontendVariable.HoveredEntityIdOrBlock, 0)
+              requestedPositionRead?.resolve(0)
               return
             }
             Atomics.store(frontendVariables, FrontendVariable.HoveredEntityIdOrBlock, entityId | 0)
+            requestedPositionRead?.resolve(entityId | 0)
           })
         } else {
           Atomics.store(frontendVariables, FrontendVariable.HoveredEntityIdOrBlock, 0)
+          requestedPositionRead?.resolve(0)
         }
       }
       finalizeDisplay(gl, state, activeFrameMode === AntialiasMode.Fxaa, canvasWidth, canvasHeight)

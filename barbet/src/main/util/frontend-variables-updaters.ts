@@ -51,7 +51,13 @@ const WHEEL_LINEAR_KNEE = 24
 const WHEEL_EXCESS_SCALE = 0.3
 const WHEEL_EVENT_MAX_DELTA = 60
 
-const handlePointerEvents = (canvas: HTMLCanvasElement, frontendVariables: Int32Array) => {
+export type PointerClickEvent = { x: number; y: number; which: number }
+
+const handlePointerEvents = (
+  canvas: HTMLCanvasElement,
+  frontendVariables: Int32Array,
+  onPointerClick: (ev: PointerClickEvent) => void,
+) => {
   const abortController = new AbortController()
   const signal = abortController['signal']
 
@@ -112,11 +118,12 @@ const handlePointerEvents = (canvas: HTMLCanvasElement, frontendVariables: Int32
       if (pointerId !== dragPointerId) return
 
       const devicePixelRatio = window['devicePixelRatio']
-      const x = event['offsetX'] * devicePixelRatio
-      const y = event['offsetY'] * devicePixelRatio
+      const x = Math.round(event['offsetX'] * devicePixelRatio)
+      const y = Math.round(event['offsetY'] * devicePixelRatio)
       updateMousePosition(x, y)
       if (dragCloseEnoughForClick) {
-        // TODO: trigger click pick
+        const which = event['button']
+        onPointerClick({ x, y, which })
       }
       resetDrag()
     },
@@ -128,8 +135,8 @@ const handlePointerEvents = (canvas: HTMLCanvasElement, frontendVariables: Int32
     function (event) {
       const pointerId = event['pointerId']
       const devicePixelRatio = window['devicePixelRatio']
-      const x = event['offsetX'] * devicePixelRatio
-      const y = event['offsetY'] * devicePixelRatio
+      const x = Math.round(event['offsetX'] * devicePixelRatio)
+      const y = Math.round(event['offsetY'] * devicePixelRatio)
       if (dragPointerId === -1) {
         updateMousePosition(x, y)
         return
@@ -216,8 +223,11 @@ const handlePointerEvents = (canvas: HTMLCanvasElement, frontendVariables: Int32
   }
 }
 
-export const bindFrontendVariablesToCanvas = ({ element: canvas, frontendVariables }: UICanvas) => {
-  const unobservePointer = handlePointerEvents(canvas, frontendVariables)
+export const bindFrontendVariablesToCanvas = (
+  { element: canvas, frontendVariables }: UICanvas,
+  onPointerClick: (ev: PointerClickEvent) => void,
+) => {
+  const unobservePointer = handlePointerEvents(canvas, frontendVariables, onPointerClick)
   const unobserveCanvasSize = observeCanvasSize(canvas, frontendVariables)
   const unobserveKeyboard = KeyboardController.INSTANCE?.addFrontendVariableListener(frontendVariables)
 

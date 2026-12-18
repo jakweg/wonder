@@ -51,6 +51,7 @@ export interface CreateGameResult {
   setActionsCallback: SetActionsCallback
   setGameListeners: (listeners: GameListeners) => void
   setGameQueries: (listener: (results: QuerySnapshotResult[]) => void, queries: QuerySnapshotRequest[]) => void
+  readEntityAtPosition: (x: number, y: number) => Promise<number>
 }
 
 export interface EnvironmentConnection {

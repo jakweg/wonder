@@ -115,6 +115,9 @@ export const bind = async (args: ConnectArguments): Promise<EnvironmentConnectio
           gameQueryListener = listener
           updateWorker.rpc.setQueries(queries)
         },
+        readEntityAtPosition(x, y) {
+          return renderWorker.rpc.queryEntityAtPosition({ x, y })
+        },
       }
     },
     async saveGame(args: SaveGameArguments): Promise<SaveGameResult<any>> {

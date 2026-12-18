@@ -1,7 +1,7 @@
 import { createRenderingSession } from '@3d/new-render-context'
 import { GameMutex, gameMutexFrom } from '@utils/game-mutex'
-import { bind } from '@utils/worker/specs/render'
 import CONFIG from '@utils/persistence/observable-settings'
+import { bind } from '@utils/worker/specs/render'
 
 let mutex: GameMutex
 let session: Awaited<ReturnType<typeof createRenderingSession>> | null = null
@@ -23,6 +23,10 @@ const functions = bind({
   },
   async startRenderingSession(args) {
     session = await createRenderingSession(args)
+  },
+  async queryEntityAtPosition({ x, y }) {
+    const result = await session?.requestPositionalRead(x, y)
+    return result ?? 0
   },
 })
 

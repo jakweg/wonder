@@ -38,6 +38,9 @@ const uiHandlers = createUi({
   setGameQueries(listener, requests) {
     session?.getCurrentGame()?.setGameQueries(listener, requests)
   },
+  resolvePointerClick(x: number, y: number) {
+    return session?.getCurrentGame()?.readEntityAtPosition(x, y)
+  },
 })
 
 const setupAutopause = () => {
