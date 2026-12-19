@@ -1,5 +1,6 @@
 import KeyboardController from '@utils/keyboard-controller'
-import { UICanvas } from 'src/main/ui/canvas-background'
+import { CanvasPointerLocation, UICanvas } from 'src/main/ui/canvas-background'
+import { Signal } from 'src/main/ui/framework'
 import { FrontendVariable } from './frontend-variables'
 
 function observeCanvasSize(canvas: HTMLCanvasElement, frontendVariables: Int32Array) {
@@ -61,6 +62,7 @@ export type PointerClickEvent = {
 const handlePointerEvents = (
   canvas: HTMLCanvasElement,
   frontendVariables: Int32Array,
+  mouseHoverPosition: Signal<CanvasPointerLocation>,
   onPointerClick: (ev: PointerClickEvent) => void,
 ) => {
   const abortController = new AbortController()
@@ -71,6 +73,8 @@ const handlePointerEvents = (
   const updateMousePosition = (x: number, y: number) => {
     Atomics.store(frontendVariables, FrontendVariable.MouseCursorPositionX, Math.round(x))
     Atomics.store(frontendVariables, FrontendVariable.MouseCursorPositionY, Math.round(y))
+    if (x < 0 || y < 0) mouseHoverPosition.set(null)
+    else mouseHoverPosition.set({ x, y })
   }
 
   let dragPointerId = -1
@@ -235,8 +239,9 @@ const handlePointerEvents = (
 export const bindFrontendVariablesToCanvas = (
   { element: canvas, frontendVariables }: UICanvas,
   onPointerClick: (ev: PointerClickEvent) => void,
+  mouseHoverPosition: Signal<CanvasPointerLocation>,
 ) => {
-  const unobservePointer = handlePointerEvents(canvas, frontendVariables, onPointerClick)
+  const unobservePointer = handlePointerEvents(canvas, frontendVariables, mouseHoverPosition, onPointerClick)
   const unobserveCanvasSize = observeCanvasSize(canvas, frontendVariables)
   const unobserveKeyboard = KeyboardController.INSTANCE?.addFrontendVariableListener(frontendVariables)
 

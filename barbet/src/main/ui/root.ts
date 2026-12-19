@@ -9,6 +9,7 @@ import DebugInfo from './debug-info'
 import DebugGraphs from './debug-info/graphs'
 import EntityDetails from './entity-details'
 import FloatingPreferences from './floating-preferences'
+import HoverDetails from './hover-details'
 import Overlay from './overlay'
 import PauseIndicator from './pause-indicator'
 import PreferencesRoot from './preferences'
@@ -57,6 +58,8 @@ export const createUi = (props: Props) => {
     )
 
     EntityDetails(canvas, queryManager, selection)
+
+    HoverDetails(canvas)
 
     SideEffect(() => {
       KeyboardController.INSTANCE?.addKeyReleasedListener('KeyK', () => {

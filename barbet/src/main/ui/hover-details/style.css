@@ -1,0 +1,16 @@
+._css_hover-details {
+  top: 0;
+  left: 0;
+  transform: translate(calc(var(--_css_x) - 50%), calc(var(--_css_y) + 18px));
+  pointer-events: none;
+  background-color: rgba(0, 0, 0, 0.7);
+  padding: 4px 6px;
+  border-radius: 4px;
+  white-space: pre;
+  opacity: 0;
+  transition: opacity 80ms ease;
+}
+
+._css_hover-details._css_visible {
+  opacity: 1;
+}

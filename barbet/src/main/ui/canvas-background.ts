@@ -1,12 +1,14 @@
 import { FrontendVariable } from '@utils/frontend-variables'
 import { bindFrontendVariablesToCanvas, PointerClickEvent } from '@utils/frontend-variables-updaters'
 import { createNewBuffer } from '@utils/shared-memory'
-import { Element, onDispose } from 'src/main/ui/framework'
+import { Element, onDispose, RoSignal, Variable } from 'src/main/ui/framework'
 
 export interface UICanvas {
   element: HTMLCanvasElement
   frontendVariables: Int32Array
 }
+
+export type CanvasPointerLocation = null | { x: number; y: number }
 
 export default (onPointerClick: (ev: PointerClickEvent) => void, onRecreate?: () => void) => {
   let element = Element('canvas')
@@ -14,11 +16,14 @@ export default (onPointerClick: (ev: PointerClickEvent) => void, onRecreate?: ()
   let cancelListenersCallback = () => {}
   let frontendVariables = new Int32Array(createNewBuffer(Int32Array.BYTES_PER_ELEMENT * FrontendVariable.SIZE))
 
+  const mouseHoverPosition = Variable<CanvasPointerLocation>(null)
+
   onDispose(() => {
     cancelListenersCallback()
   })
 
   return {
+    mouseHoverPosition: mouseHoverPosition as RoSignal<CanvasPointerLocation>,
     getFrontendVariables() {
       return frontendVariables
     },
@@ -49,7 +54,7 @@ export default (onPointerClick: (ev: PointerClickEvent) => void, onRecreate?: ()
       } satisfies UICanvas
       frontendVariables = returnedValue.frontendVariables
 
-      cancelListenersCallback = bindFrontendVariablesToCanvas(returnedValue, onPointerClick)
+      cancelListenersCallback = bindFrontendVariablesToCanvas(returnedValue, onPointerClick, mouseHoverPosition)
       return returnedValue
     },
   }
