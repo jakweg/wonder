@@ -1,7 +1,7 @@
 import { entityId_asUint32, entityId_extractIndex, entityId_extractKind } from 'src/main/game-state/entities/id'
 import { getEntityKindName } from 'src/main/game-state/entities/kind'
 import CanvasBackground from 'src/main/ui/canvas-background'
-import { Div, SideEffect, Transform } from 'src/main/ui/framework'
+import { Div, NotNull, SideEffect, Transform } from 'src/main/ui/framework'
 import { decodeHoveredEntityIdOrBlock, FrontendVariable, HoveredTargetType } from 'src/main/util/frontend-variables'
 import { intervalSignal } from '../signals'
 
@@ -28,7 +28,7 @@ export default (canvas: ReturnType<typeof CanvasBackground>) => {
   })
 
   const element = Div({
-    className: Transform(() => (text.get() !== null ? '_css_hover-details _css_visible' : '_css_hover-details')),
+    classNames: { '_css_hover-details': true, '_css_visible': NotNull(text) },
     textContent: displayedText,
   })
 

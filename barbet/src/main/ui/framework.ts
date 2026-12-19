@@ -348,7 +348,7 @@ export const initRoot = (init: () => void, className?: string): HTMLDivElement =
   if (DEBUG && rootContext) throw new Error('root already initialized')
 
   const htmlElement = document.createElement('div')
-  if (className) htmlElement['className'] = className
+  if (className) htmlElement['classList']['add'](className)
   rootContext = createContext(htmlElement, null, 0)
 
   phase = Phase.DOMSetup
@@ -403,8 +403,10 @@ export type DomEventHandlers = {
 
 export type DomAttributeValue = string | boolean | null
 
+export type DomClassNames = readonly string[] | Readonly<Record<string, MaybeSignal<boolean> | undefined>>
+
 export interface DomElementOptions {
-  readonly className?: MaybeSignal<string>
+  readonly classNames?: DomClassNames
   readonly textContent?: MaybeSignal<string>
   readonly attributes?: Readonly<Record<string, MaybeSignal<DomAttributeValue> | undefined>>
   readonly style?: Readonly<Record<string, MaybeSignal<string | null> | undefined>>
@@ -469,7 +471,28 @@ export const Element = <K extends keyof HTMLElementTagNameMap>(
     }
   }
 
-  if (options.className !== undefined) bind(options.className, v => (htmlElement['className'] = v))
+  if (options.classNames) {
+    const classList = htmlElement.classList
+    if (Array.isArray(options.classNames)) {
+      for (const name of options.classNames as readonly string[]) {
+        if (DEBUG && name.indexOf(' ') !== -1) {
+          throw new Error(`invalid class token: ${name}`)
+        }
+        classList.add(name)
+      }
+    } else {
+      for (const [name, value] of Object.entries(
+        options.classNames as Readonly<Record<string, MaybeSignal<boolean> | undefined>>,
+      )) {
+        if (DEBUG && name.indexOf(' ') !== -1) {
+          throw new Error(`invalid class token: ${name}`)
+        }
+        if (value !== undefined) {
+          bind(value, v => classList.toggle(name, v))
+        }
+      }
+    }
+  }
   if (options.textContent !== undefined) bind(options.textContent, v => (htmlElement['textContent'] = v))
 
   if (options.attributes) {

@@ -237,6 +237,7 @@ then
 timeOrigin
 toFixed
 toString
+toggle
 transaction
 transferControlToOffscreen
 trim

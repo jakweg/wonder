@@ -16,7 +16,7 @@ export const BooleanSwitch = (key: BooleanSettingKey, titleFunction: (v: boolean
 
 export const Button = (displayedText: MaybeSignal<string>, onClick: Callback) => {
   UiButton({
-    className: '_css_setting-button',
+    classNames: ['_css_setting-button'],
     textContent: displayedText,
     attributes: { 'type': 'button' },
     on: { click: onClick },
@@ -48,7 +48,7 @@ export const Range = (
   let dragging = false
   Div(
     {
-      className: '_css_setting-range',
+      classNames: ['_css_setting-range'],
       on: {
         pointerdown(event) {
           dragging = true
@@ -74,11 +74,11 @@ export const Range = (
     },
     () => {
       Div({
-        className: '_css_moving-part',
+        classNames: ['_css_moving-part'],
         style: { '--_css_progress': progressCss },
       })
       Div({
-        className: '_css_title',
+        classNames: ['_css_title'],
         textContent: displayedText,
       })
     },

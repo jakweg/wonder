@@ -26,16 +26,16 @@ const COLOR_TARGET = packRgba(255, 60, 60, 220)
 const createGraphCard = (title: string, unitLabel: string, samplesCount: number, extraCanvasClass?: string) => {
   let summarySpan!: HTMLSpanElement
 
-  const canvasClass = extraCanvasClass ? `_css_debug-graph-canvas ${extraCanvasClass}` : '_css_debug-graph-canvas'
+  const canvasClasses = extraCanvasClass ? ['_css_debug-graph-canvas', extraCanvasClass] : ['_css_debug-graph-canvas']
 
   let canvas!: HTMLCanvasElement
-  Div({ className: '_css_debug-graph-card' }, () => {
-    Div({ className: '_css_debug-graph-header' }, () => {
+  Div({ classNames: ['_css_debug-graph-card'] }, () => {
+    Div({ classNames: ['_css_debug-graph-header'] }, () => {
       Span({ textContent: title })
       summarySpan = Span({ textContent: '—' })
     })
     canvas = Element('canvas', {
-      className: canvasClass,
+      classNames: canvasClasses,
       attributes: {
         'width': samplesCount.toString(),
         'height': GRAPH_HEIGHT.toString(),
@@ -153,7 +153,7 @@ export default (activeGame: RoSignal<CreateGameResult | null>) => {
     let fpsCard!: ReturnType<typeof createGraphCard>
     let tpsCard!: ReturnType<typeof createGraphCard>
 
-    Div({ className: '_css_debug-graphs' }, () => {
+    Div({ classNames: ['_css_debug-graphs'] }, () => {
       fpsCard = createGraphCard('Render', 'FPS', FRAMES_COUNT_RENDERING)
       tpsCard = createGraphCard('Update', 'TPS', FRAMES_COUNT_UPDATE, '_css_debug-graph-canvas-tps')
     })

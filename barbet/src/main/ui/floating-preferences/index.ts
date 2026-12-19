@@ -6,7 +6,7 @@ import { observeField } from '../signals'
 import { Callback } from '../utils'
 
 export default (openSettingsClicked: Callback, pauseRequested: Callback, resumeRequested: Callback) => {
-  Div({ className: '_css_floating-preferences' }, () => {
+  Div({ classNames: ['_css_floating-preferences'] }, () => {
     const icon = TpsIcon()
     const resetTps = () => CONFIG.set('other/tps', STANDARD_GAME_TICK_RATE)
     icon['addEventListener']('click', resetTps)
@@ -20,7 +20,7 @@ export default (openSettingsClicked: Callback, pauseRequested: Callback, resumeR
 
 const RangeInput = (value: RoSignal<number>, valueChanged: (value: number) => void) => {
   Element('input', {
-    className: '_css_tps-selector',
+    classNames: ['_css_tps-selector'],
     attributes: {
       'type': 'range',
       'min': '1',
@@ -54,7 +54,7 @@ const ButtonWithIcon = (title: string, icon: typeof RestartIcon, onClick: Callba
 }
 
 const ButtonsBar = (openSettingsClicked: Callback, pauseRequested: Callback, resumeRequested: Callback) => {
-  Div({ className: '_css_buttons' }, () => {
+  Div({ classNames: ['_css_buttons'] }, () => {
     ButtonWithIcon('Restart', RestartIcon, pauseRequested)
     ButtonWithIcon('Restart', RestartIcon, resumeRequested)
     ButtonWithIcon('Settings', SettingsIcon, openSettingsClicked)

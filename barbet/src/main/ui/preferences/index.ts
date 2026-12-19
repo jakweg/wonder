@@ -13,7 +13,7 @@ export default (opened: RoSignal<boolean>, doneClicked: Callback) => {
     KeyboardController.INSTANCE?.setMaskEnabled(opened.get())
   })
 
-  const root = Div({ className: '_css_settings' }, () => {
+  const root = Div({ classNames: ['_css_settings'] }, () => {
     Header('Game preferences', false)
     RenderingSection()
     OnBlurBehaviourSection()
@@ -25,7 +25,7 @@ export default (opened: RoSignal<boolean>, doneClicked: Callback) => {
 }
 
 export const Header = (title: MaybeSignal<string>, subHeader: boolean) => {
-  Element('header', { className: subHeader ? '_css_sub-header' : undefined }, () => {
+  Element('header', { classNames: { '_css_sub-header': subHeader } }, () => {
     Element('p', { textContent: title })
   })
 }

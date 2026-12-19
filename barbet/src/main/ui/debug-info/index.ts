@@ -14,7 +14,7 @@ export default (activeGame: RoSignal<CreateGameResult | null>) => {
   let renderStats!: ReturnType<typeof Render>
   let updateStats!: ReturnType<typeof Update>
 
-  const root = Div({ className: '_css_debug-info _css_debug-info-gone' }, () => {
+  const root = Div({ classNames: ['_css_debug-info', '_css_debug-info-gone'] }, () => {
     KeyValueText('Next wonder', `#${COMMIT_HASH}`)
     renderStats = Render()
     updateStats = Update()
@@ -44,7 +44,7 @@ export default (activeGame: RoSignal<CreateGameResult | null>) => {
 
 export const KeyValueText = (keyText: string, value: string): HTMLSpanElement => {
   let valueSpan!: HTMLSpanElement
-  Element('p', { className: '_css_key_value_p' }, () => {
+  Element('p', { classNames: ['_css_key_value_p'] }, () => {
     Span({ textContent: keyText })
     valueSpan = Span({ textContent: value })
   })

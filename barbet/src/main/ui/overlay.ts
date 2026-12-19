@@ -10,6 +10,6 @@ export default (entries: RoSignal<boolean>[], onClick: Callback) => {
     return false
   })
 
-  const overlay = Div({ className: '_css_overlay', on: { click: onClick } })
+  const overlay = Div({ classNames: ['_css_overlay'], on: { click: onClick } })
   AnimatedVisibility(overlay, visible, ['_css_opacity'])
 }

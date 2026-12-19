@@ -68,7 +68,7 @@ index: ${entityId_extractIndex(value.entityId)}`
     return `Slime color is ${color.get()?.color ?? 'null'}`
   })
 
-  Div({ className: '_css_entity-details' }, () => {
+  Div({ classNames: ['_css_entity-details'] }, () => {
     Span({ textContent: text })
 
     ConditionalElement(NotNull(slimeColor), () => {

@@ -8,7 +8,7 @@ export default () => {
     !!(window as any).OffscreenCanvas ? '' : 'un'
   }available`
 
-  Element('p', { className: '_css_build-info' }, () => {
+  Element('p', { classNames: ['_css_build-info'] }, () => {
     MountNode(document['createTextNode'](firstLine))
     Element('br')
     MountNode(document['createTextNode'](secondLine))

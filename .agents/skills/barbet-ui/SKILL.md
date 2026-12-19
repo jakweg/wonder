@@ -43,7 +43,7 @@ description: >-
 
 ## 3. Authoring DOM Components
 
-- **Unified `MaybeSignal<T>` props:** `className`, `textContent`, `attributes` values, and `style` values all accept either a static value or a `RoSignal`. Static values apply immediately without creating a `SideEffect`; signals create element-scoped `SideEffect`s.
+- **Unified `MaybeSignal<T>` props:** `classNames` (`readonly string[]` for static classes, or `Record<string, MaybeSignal<boolean> | undefined>` for conditional/reactive classes), `textContent`, `attributes` values, and `style` values all accept either a static value or a `RoSignal`. Static values apply immediately without creating a `SideEffect`; signals create element-scoped `SideEffect`s.
 - **Element return values:** `Element(tag, options?, body?)` (and `Div`, `Span`, `Button`) returns the typed `HTMLElementTagNameMap[K]`. Use the returned reference when imperative access is needed (`AnimatedVisibility`, `<canvas>`, `TimesTable` cells).
 - **Never combine `textContent` with `body`:** Setting `textContent` wipes child DOM nodes (including `ConditionalElement` comment anchors); `DEBUG` throws immediately. For mixed text and elements (or explicit line breaks like `build-info-section.ts`), mount text nodes with `MountNode(document['createTextNode'](str))` alongside child elements (e.g. `Element('br')`).
 - **Events (`options.on`):**
@@ -64,7 +64,7 @@ description: >-
 Production builds (`encytem/src/build/index.ts`) apply two aggressive passes that UI code must respect:
 
 1. **Property mangling (`mangleProps: /./` against `barbet/src/build/exclude-from-mangling.txt`):**
-   - **Always quote keys** in `options.attributes` (`{ 'type': 'range', 'min': '1', 'value': sig }`) and `options.style` (`{ '--_css_progress': sig }`). `barbet/.prettierrc.json` sets `"quoteProps": "preserve"`; unquoted keys get mangled in production and silently fail.
+   - **Always quote keys** in `options.classNames` (`{ '_css_hover-details': true, '_css_visible': sig }`), `options.attributes` (`{ 'type': 'range', 'min': '1', 'value': sig }`), and `options.style` (`{ '--_css_progress': sig }`). `barbet/.prettierrc.json` sets `"quoteProps": "preserve"`; unquoted keys get mangled in production and silently fail.
    - **Bracket-quote DOM APIs** not listed in `exclude-from-mangling.txt`: `['textContent']`, `['className']`, `['appendChild']`, `['insertBefore']`, `['remove']`, `['parentNode']`, `['classList']['remove']`, `['classList']['contains']`, `['style']['setProperty']`, `['setAttribute']`, `['removeAttribute']`, `['createElementNS']`, `['createTextNode']`, `['createComment']`, `['target']`, `['value']`, `['offsetX']`, `['clientWidth']`, `document['body']`.
    - Avoid unexcluded JS array/object methods like `Array.prototype.some` (use `for..of`), or add built-ins to `exclude-from-mangling.txt`.
 2. **CSS bundling & `_css_*` minification:**
