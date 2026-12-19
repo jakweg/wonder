@@ -1,9 +1,15 @@
 import EntityId from 'src/main/game-state/entities/id'
 import { GameState } from 'src/main/game-state/game-state'
+import { ItemType } from 'src/main/game-state/items'
 
 export interface SelectedEntitiesSnapshot {
   readonly requestId: number
   readonly entityIds: readonly EntityId[]
+}
+
+export interface TileGroundItemSnapshot {
+  readonly type: ItemType
+  readonly count: number
 }
 
 const canSelectEntity = (gameState: GameState, entityId: EntityId): boolean => {
@@ -45,6 +51,15 @@ export const createQueryExecutor = (gameState: GameState) => {
       if (!gameState.entities.isEntityAlive(params.entityId)) return null
       const position = gameState.entities.getPosition(params.entityId)
       return position
+    },
+    tileGroundItem(params: { x: number; z: number }): TileGroundItemSnapshot | null {
+      const type = gameState.groundItems.getItem(params.x, params.z)
+      if (type === ItemType.None) return null
+      const count = gameState.groundItems.getItemCount(params.x, params.z)
+      return {
+        type,
+        count,
+      }
     },
     selectedEntities(params: { requestId: number; entityIds: readonly EntityId[] }): SelectedEntitiesSnapshot {
       const entityIds: EntityId[] = []

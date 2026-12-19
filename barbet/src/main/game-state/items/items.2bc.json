@@ -1,0 +1,31 @@
+{
+  "name": "ItemType",
+  "output-file": "index",
+  "add-size": true,
+  "values": {
+    "None": {
+      "#comment": "No item",
+      "@carry-style": {
+        "from": "./carry-style",
+        "property": "ItemCarryStyle.None"
+      },
+      "display-name": "None"
+    },
+    "WoodLog": {
+      "#comment": "Timber log carried over the shoulder",
+      "@carry-style": {
+        "from": "./carry-style",
+        "property": "ItemCarryStyle.Shoulder"
+      },
+      "display-name": "Wood Log"
+    }
+  },
+  "getters": {
+    "getItemCarryStyle": {
+      "field": "carry-style"
+    },
+    "getItemDisplayName": {
+      "field": "display-name"
+    }
+  }
+}

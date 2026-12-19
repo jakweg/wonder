@@ -62,13 +62,13 @@ export const createUi = (props: Props) => {
     HoverDetails(canvas)
 
     SideEffect(() => {
-      KeyboardController.INSTANCE?.addKeyReleasedListener('KeyK', () => {
+      const removeKillListener = KeyboardController.INSTANCE?.addKeyReleasedListener('KeyK', () => {
         props.dispatchAction({
           type: ScheduledActionId.KillEntities,
           entityIds: selection.selectedIds.get(),
         })
       })
-      KeyboardController.INSTANCE?.addKeyReleasedListener('KeyT', () => {
+      const removeTeleportListener = KeyboardController.INSTANCE?.addKeyReleasedListener('KeyT', () => {
         const rawHovered = Atomics.load(canvas.getFrontendVariables(), FrontendVariable.HoveredEntityIdOrBlock)
         const value = decodeHoveredEntityIdOrBlock(rawHovered)
         if (value.type !== HoveredTargetType.Block) return
@@ -79,6 +79,21 @@ export const createUi = (props: Props) => {
           z: value.z,
         })
       })
+      const removeToggleGroundItemListener = KeyboardController.INSTANCE?.addKeyReleasedListener('KeyG', () => {
+        const rawHovered = Atomics.load(canvas.getFrontendVariables(), FrontendVariable.HoveredEntityIdOrBlock)
+        const value = decodeHoveredEntityIdOrBlock(rawHovered)
+        if (value.type !== HoveredTargetType.Block) return
+        props.dispatchAction({
+          type: ScheduledActionId.DebugToggleGroundItem,
+          x: value.x,
+          z: value.z,
+        })
+      })
+      return () => {
+        removeKillListener?.()
+        removeTeleportListener?.()
+        removeToggleGroundItemListener?.()
+      }
     })
 
     DebugInfo(activeGame)

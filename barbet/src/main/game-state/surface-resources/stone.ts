@@ -74,4 +74,4 @@ export const appendToMesh = (
   if (amount > 4) extracted(vertexDataToAppend, elementsDataToAppend, x + 0.5, y, z + 0.4, 0.6)
 }
 
-export const gatheredItem = ItemType.Box
+export const gatheredItem = ItemType.None

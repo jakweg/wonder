@@ -114,7 +114,7 @@ export class GameStateImplementation implements GameState {
     return {
       metadata: this.metaData['buffer'],
       world: this.world[PASS](),
-      groundItems: this.groundItems.pass(),
+      groundItems: this.groundItems[PASS](),
       entities: this.entities[PASS](),
       surfaceResources: this.surfaceResources.pass(),
       tileMetaDataIndex: this.tileMetaDataIndex.pass(),
@@ -126,7 +126,7 @@ export class GameStateImplementation implements GameState {
     return {
       'metadata': encodeArray(this.metaData),
       'world': this.world[SERIALIZE](),
-      'groundItems': this.groundItems.serialize(),
+      'groundItems': this.groundItems[SERIALIZE](),
       'entities': this.entities[SERIALIZE](),
       'surfaceResources': this.surfaceResources.serialize(),
       'tileMetaDataIndex': this.tileMetaDataIndex.serialize(),

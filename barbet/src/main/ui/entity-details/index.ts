@@ -6,6 +6,7 @@ import EntityId, {
   INVALID_ENTITY_ID,
 } from 'src/main/game-state/entities/id'
 import { EntityKind, getEntityKindName } from 'src/main/game-state/entities/kind'
+import { getItemDisplayName } from 'src/main/game-state/items'
 import CanvasBackground from 'src/main/ui/canvas-background'
 import { Br, ConditionalElement, Div, NotNull, SideEffect, Span, Transform } from 'src/main/ui/framework'
 import { createQueryManager } from 'src/main/ui/query'
@@ -26,6 +27,8 @@ export default (
   const [color, colorQuery] = game.slimeColor()
 
   const [position, positionQuery] = game.entityPosition()
+
+  const [groundItem, groundItemQuery] = game.tileGroundItem()
 
   const text = Transform(() => {
     const value = decodeHoveredEntityIdOrBlock(rawHovered.get())
@@ -64,6 +67,15 @@ index: ${entityId_extractIndex(value.entityId)}`
     positionQuery({ entityId: value.entityId })
   })
 
+  SideEffect(() => {
+    const value = decodeHoveredEntityIdOrBlock(rawHovered.get())
+    if (value.type !== HoveredTargetType.Block) {
+      groundItemQuery({ x: -1, z: -1 })
+      return
+    }
+    groundItemQuery({ x: value.x, z: value.z })
+  })
+
   const slimeColor = Transform(() => {
     return `Slime color is ${color.get()?.color ?? 'null'}`
   })
@@ -79,6 +91,16 @@ index: ${entityId_extractIndex(value.entityId)}`
     ConditionalElement(NotNull(position), () => {
       Br()
       Span({ textContent: Transform(() => `Position: x=${position.get()?.x} z=${position.get()?.z}`) })
+    })
+
+    ConditionalElement(NotNull(groundItem), () => {
+      Br()
+      Span({
+        textContent: Transform(() => {
+          const item = groundItem.get()
+          return item === null ? '' : `Ground item: ${getItemDisplayName(item.type)} (x${item.count})`
+        }),
+      })
     })
 
     const selectedEntities = Transform(() => {
