@@ -10,6 +10,8 @@ COLOR_ATTACHMENT0
 COLOR_ATTACHMENT1
 COLOR_BUFFER_BIT
 COMPILE_STATUS
+COPY_READ_BUFFER
+COPY_WRITE_BUFFER
 CULL_FACE
 DEPTH_ATTACHMENT
 DEPTH_BUFFER_BIT
@@ -101,6 +103,7 @@ clearTimeout
 clientWaitSync
 compareExchange
 compileShader
+copyBufferSubData
 cos
 createBuffer
 createElement
@@ -228,6 +231,7 @@ startsWith
 stopPropagation
 store
 stringify
+subarray
 substring
 tan
 texImage2D

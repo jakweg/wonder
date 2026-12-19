@@ -9,7 +9,11 @@
         "from": "./carry-style",
         "property": "ItemCarryStyle.None"
       },
-      "display-name": "None"
+      "display-name": "None",
+      "@ground-geometry": {
+        "from": "@3d/items/model",
+        "property": "EMPTY_ITEM_GEOMETRY"
+      }
     },
     "WoodLog": {
       "#comment": "Timber log carried over the shoulder",
@@ -17,7 +21,11 @@
         "from": "./carry-style",
         "property": "ItemCarryStyle.Shoulder"
       },
-      "display-name": "Wood Log"
+      "display-name": "Wood Log",
+      "@ground-geometry": {
+        "from": "@3d/items/models/wood-log",
+        "property": "woodLogGroundGeometry"
+      }
     }
   },
   "getters": {
@@ -26,6 +34,9 @@
     },
     "getItemDisplayName": {
       "field": "display-name"
+    },
+    "getGroundItemGeometry": {
+      "field": "ground-geometry"
     }
   }
 }

@@ -1,3 +1,5 @@
+import { GENERIC_CHUNK_SIZE } from '@game/world/size'
+
 export const VersionHeader = () => `#version 300 es\n`
 
 export const PrecisionHeader = () =>
@@ -30,6 +32,26 @@ layout(std140) uniform Globals {
 export const RenderTimeUniform = 'u_gameTimes.x'
 export const GameTimeUniform = 'u_gameTimes.y'
 export const GameTickUniform = 'u_gameTimes.z'
+
+export const CalculateTerrainTextureCoordsDeclaration = () => `
+ivec2 calculateTextureCoordsForPosition(uint x, uint z) {
+  uint chunkX = x / ${GENERIC_CHUNK_SIZE}U;
+  uint chunkZ = z / ${GENERIC_CHUNK_SIZE}U;
+
+  uint withinChunkX = x % ${GENERIC_CHUNK_SIZE}U;
+  uint withinChunkZ = z % ${GENERIC_CHUNK_SIZE}U;
+
+  uint chunkIndex = chunkX * ${WorldSizeInChunksUniform} + chunkZ;
+  uint withinChunkIndex = withinChunkZ * ${GENERIC_CHUNK_SIZE}U + withinChunkX;
+
+  uint absoluteIndex = chunkIndex * (${GENERIC_CHUNK_SIZE}U * ${GENERIC_CHUNK_SIZE}U) + withinChunkIndex;
+
+  uint posX = absoluteIndex % (${GENERIC_CHUNK_SIZE}U * ${WorldSizeInChunksUniform});
+  uint posZ = absoluteIndex / (${GENERIC_CHUNK_SIZE}U * ${WorldSizeInChunksUniform});
+
+  return ivec2(uvec2(posX, posZ));
+}
+`
 
 export const pickViaMouseDefaultFragmentShader = () => `${VersionHeader()}
 ${PrecisionHeader()}

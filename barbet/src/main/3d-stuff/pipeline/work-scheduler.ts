@@ -1,26 +1,49 @@
+import type { GroundItemVertexLayout } from '@3d/items/vertex-format'
 import { Environment as LoaderEnvironment } from '@entry/feature-environments/loader'
 import { World } from '@game/world/world'
 import TypedArray from '@seampan/typed-array'
 import { createArray } from '@utils/array-utils'
 import { GameMutex } from '@utils/game-mutex'
-import { spawnNew } from '@utils/worker/specs/render-helper'
 import CONFIG from '@utils/persistence/observable-settings'
 import { sharedMemoryIsAvailable } from '@utils/shared-memory'
+import { spawnNew } from '@utils/worker/specs/render-helper'
 import { dispatch, Environment } from './scheduler-tasks'
 
+// TODO make better coding experience with all these requests and results
 export enum TaskType {
   Create2dChunkMesh,
+  CreateGroundItemsChunkMesh,
 }
 
-export type Task = { type: TaskType.Create2dChunkMesh; chunkIndex: number }
+export type Create2dChunkMeshTask = { type: TaskType.Create2dChunkMesh; chunkIndex: number }
 
-export type TaskResult = {
+export type CreateGroundItemsChunkMeshTask = {
+  type: TaskType.CreateGroundItemsChunkMesh
+  chunkIndex: number
+  modificationId: number
+  tileData: Uint16Array
+  layout: GroundItemVertexLayout
+}
+
+export type Task = Create2dChunkMeshTask | CreateGroundItemsChunkMeshTask
+
+export type Create2dChunkMeshResult = {
   type: TaskType.Create2dChunkMesh
   chunkIndex: number
   top: TypedArray
   recreationId: number
   sides: TypedArray
 }
+
+export type CreateGroundItemsChunkMeshResult = {
+  type: TaskType.CreateGroundItemsChunkMesh
+  chunkIndex: number
+  modificationId: number
+  vertexData: Uint8Array
+  vertexCount: number
+}
+
+export type TaskResult = Create2dChunkMeshResult | CreateGroundItemsChunkMeshResult
 
 export default interface RenderHelperWorkScheduler {
   setWorld(world: any): void

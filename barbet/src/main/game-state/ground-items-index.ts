@@ -1,7 +1,7 @@
 import GameStatePiece, { PASS, SERIALIZE } from '@game/game-state-piece'
 import { ItemType } from '@game/items'
 import { BlockId } from '@game/world/block'
-import { GENERIC_CHUNK_SIZE, WorldSizeLevel } from '@game/world/size'
+import { GENERIC_CHUNK_SIZE, TILES_PER_CHUNK, WorldSizeLevel } from '@game/world/size'
 import { World } from '@game/world/world'
 import { decodeArray, encodeArray } from '@utils/persistence/serializers'
 import { createNewBuffer } from '@utils/shared-memory'
@@ -9,9 +9,16 @@ import { createNewBuffer } from '@utils/shared-memory'
 // TODO: increase when supporting multiple items of same type per tile
 export const MAX_GROUND_ITEMS_PER_TILE = 1
 
-const TILES_PER_CHUNK = GENERIC_CHUNK_SIZE * GENERIC_CHUNK_SIZE
 const ITEM_TYPE_MASK = 0xff
 const SHIFT_BITS_COUNT = 8
+
+export const unpackTileItemType = (packed: number): ItemType => {
+  return (packed & ITEM_TYPE_MASK) as ItemType
+}
+
+export const unpackTileItemCount = (packed: number): number => {
+  return packed >>> SHIFT_BITS_COUNT
+}
 
 const isPlaceableItemType = (type: ItemType): boolean => {
   return type !== ItemType.None && type < ItemType.SIZE
@@ -114,15 +121,7 @@ export class GroundItemsIndex implements GameStatePiece {
       const startIndex = chunkIndex * TILES_PER_CHUNK
       const endIndex = startIndex + TILES_PER_CHUNK
       for (let tileIndex = startIndex; tileIndex < endIndex; tileIndex++) {
-        const packed = rawTileData[tileIndex]!
-        if (packed === 0) continue
-
-        const type = (packed & ITEM_TYPE_MASK) as ItemType
-        const count = packed >>> SHIFT_BITS_COUNT
-        if (!isPlaceableItemType(type) || count < 1) {
-          throw new Error(`Invalid serialized ground item tile ${packed} at index ${tileIndex}`)
-        }
-        occupiedCount++
+        if (rawTileData[tileIndex]! !== 0) occupiedCount++
       }
       chunkOccupiedCounts[chunkIndex] = occupiedCount
     }
@@ -168,14 +167,14 @@ export class GroundItemsIndex implements GameStatePiece {
     if (this.areCoordsInvalid(x, z)) return ItemType.None
     const chunkIndex = this.calculateChunkIndex_unsafe(x, z)
     const tileIndex = this.calculateTileIndex_unsafe(x, z, chunkIndex)
-    return (this.rawTileData[tileIndex]! & ITEM_TYPE_MASK) as ItemType
+    return unpackTileItemType(this.rawTileData[tileIndex]!)
   }
 
   public getItemCount(x: number, z: number): number {
     if (this.areCoordsInvalid(x, z)) return 0
     const chunkIndex = this.calculateChunkIndex_unsafe(x, z)
     const tileIndex = this.calculateTileIndex_unsafe(x, z, chunkIndex)
-    return this.rawTileData[tileIndex]! >>> SHIFT_BITS_COUNT
+    return unpackTileItemCount(this.rawTileData[tileIndex]!)
   }
 
   public hasItem(x: number, z: number): boolean {
@@ -194,8 +193,8 @@ export class GroundItemsIndex implements GameStatePiece {
     const packed = this.rawTileData[tileIndex]!
     if (packed === 0) return true
 
-    const existingType = (packed & ITEM_TYPE_MASK) as ItemType
-    const existingCount = packed >>> SHIFT_BITS_COUNT
+    const existingType = unpackTileItemType(packed)
+    const existingCount = unpackTileItemCount(packed)
     return existingType === type && existingCount < MAX_GROUND_ITEMS_PER_TILE
   }
 
@@ -227,8 +226,8 @@ export class GroundItemsIndex implements GameStatePiece {
       return true
     }
 
-    const existingType = (packed & ITEM_TYPE_MASK) as ItemType
-    const existingCount = packed >>> SHIFT_BITS_COUNT
+    const existingType = unpackTileItemType(packed)
+    const existingCount = unpackTileItemCount(packed)
     if (existingType !== type || existingCount >= MAX_GROUND_ITEMS_PER_TILE) return false
 
     this.writeTilePacked(chunkIndex, tileIndex, packTileItem(existingType, existingCount + 1))
@@ -245,8 +244,8 @@ export class GroundItemsIndex implements GameStatePiece {
     const packed = this.rawTileData[tileIndex]!
     if (packed === 0) return false
 
-    const existingType = (packed & ITEM_TYPE_MASK) as ItemType
-    const existingCount = packed >>> SHIFT_BITS_COUNT
+    const existingType = unpackTileItemType(packed)
+    const existingCount = unpackTileItemCount(packed)
     if (existingType !== expectedType || existingCount <= 0) return false
 
     const nextCount = existingCount - 1

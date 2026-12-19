@@ -124,10 +124,11 @@ export default (({ pipeline: { visibility, terrainSnapshot }, globals, game, sch
           GENERIC_CHUNK_SIZE,
         )
 
-        const oldByteOffset = (chunk.gpuBufferVertexOffset * BYTES_PER_VERTEX) | 0
+        const oldByteOffset =
+          chunk.gpuBufferVertexOffset >= 0 ? (chunk.gpuBufferVertexOffset * BYTES_PER_VERTEX) | 0 : -1
         const newByteOffset = implementation.buffers.sidesBuffer.replaceContent(oldByteOffset, chunk.buildResult!.sides)
-        chunk.gpuBufferVertexOffset = (newByteOffset / BYTES_PER_VERTEX) | 0
-        chunk.modelVertexCount = (chunk.buildResult!.sides.byteLength / BYTES_PER_VERTEX) | 0
+        chunk.gpuBufferVertexOffset = newByteOffset >= 0 ? (newByteOffset / BYTES_PER_VERTEX) | 0 : -1
+        chunk.modelVertexCount = newByteOffset >= 0 ? (chunk.buildResult!.sides.byteLength / BYTES_PER_VERTEX) | 0 : 0
       }
       chunksThatNeedUpload.length = 0
 

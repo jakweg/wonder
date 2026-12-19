@@ -1,4 +1,8 @@
-import { TerrainHeightMultiplierUniform, WorldSizeInChunksUniform } from '@3d/common-shader'
+import {
+  CalculateTerrainTextureCoordsDeclaration,
+  TerrainHeightMultiplierUniform,
+  WorldSizeInChunksUniform,
+} from '@3d/common-shader'
 import { AttrType } from '@3d/gpu-resources/program'
 import { createFromSpec, Spec } from '@3d/gpu-resources/ultimate-gpu-pipeline'
 import { TextureSlot } from '@3d/texture-slot-counter'
@@ -34,24 +38,7 @@ const uint[6] quadIndexToVertexInQuadNumber = uint[6] (
 const float normalizedAoValues[4] = float[4](1.0, 0.7, 0.5, 0.3);
 
 const vec3 colorsByBlockId[${allBlockColors.length}] = vec3[${allBlockColors.length}](${allBlockColors.join(',\n')});
-
-ivec2 calculateTextureCoordsForPosition(uint x, uint z) {
-  uint chunkX = x / ${GENERIC_CHUNK_SIZE}U;
-  uint chunkZ = z / ${GENERIC_CHUNK_SIZE}U;
-
-  uint withinChunkX = x % ${GENERIC_CHUNK_SIZE}U;
-  uint withinChunkZ = z % ${GENERIC_CHUNK_SIZE}U;
-
-  uint chunkIndex = chunkX * ${WorldSizeInChunksUniform} + chunkZ;
-  uint withinChunkIndex = withinChunkZ * ${GENERIC_CHUNK_SIZE}U + withinChunkX;
-
-  uint absoluteIndex = chunkIndex * (${GENERIC_CHUNK_SIZE}U * ${GENERIC_CHUNK_SIZE}U) + withinChunkIndex;
-
-  uint posX = absoluteIndex % (${GENERIC_CHUNK_SIZE}U * ${WorldSizeInChunksUniform});
-  uint posZ = absoluteIndex / (${GENERIC_CHUNK_SIZE}U * ${WorldSizeInChunksUniform});
-
-  return ivec2(uvec2(posX, posZ));
-}
+${CalculateTerrainTextureCoordsDeclaration()}
 `
 const vertexMain = (a: any) => `
 uint partOfThisQuad = uint(gl_VertexID % 6);
