@@ -26,6 +26,7 @@ const settingsToDefaults = {
   'debug/show-info': false,
   'debug/show-graphs': false,
   'debug/disable-culling': false,
+  'debug/ground-item-variations': true,
   'multiplayer/latency': 100,
 }
 

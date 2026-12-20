@@ -2,6 +2,7 @@ import { NewRenderingPipelineElementCreator } from '@3d/new-render-context'
 import { CreateGroundItemsChunkMeshResult, TaskType } from '@3d/pipeline/work-scheduler'
 import { TILES_PER_CHUNK } from '@game/world/size'
 import { createArray } from '@utils/array-utils'
+import CONFIG from '@utils/persistence/observable-settings'
 import { spec } from './shaders'
 
 export default (({ pipeline: { visibility, terrainSnapshot }, globals, game, scheduler }) => {
@@ -15,8 +16,8 @@ export default (({ pipeline: { visibility, terrainSnapshot }, globals, game, sch
   syncedModificationIds.fill(-1)
   const syncedOccupiedCounts = new Uint16Array(totalChunksCount)
   const needsRebuild = new Uint8Array(totalChunksCount)
-  const inFlightModificationId = new Int32Array(totalChunksCount)
-  inFlightModificationId.fill(-1)
+  const chunkBuildVersion = new Uint32Array(totalChunksCount)
+  const inFlightVersion = new Uint32Array(totalChunksCount)
   const bufferByteOffset = new Int32Array(totalChunksCount)
   bufferByteOffset.fill(-1)
   const vertexCount = new Int32Array(totalChunksCount)
@@ -27,7 +28,12 @@ export default (({ pipeline: { visibility, terrainSnapshot }, globals, game, sch
   const cacheCountsBuffer = new Int32Array(totalChunksCount)
 
   let lastSyncedChangeId = -1
+  let lastVariationsEnabled = CONFIG.get('debug/ground-item-variations')
   let cacheDrawChunksCount = 0
+
+  const bumpChunkBuildVersion = (chunkIndex: number): void => {
+    chunkBuildVersion[chunkIndex] = (chunkBuildVersion[chunkIndex]! + 1) >>> 0 || 1
+  }
 
   return {
     updateWorldSync() {
@@ -53,6 +59,7 @@ export default (({ pipeline: { visibility, terrainSnapshot }, globals, game, sch
         syncedModificationIds[chunkIndex] = modificationId
         const occupiedCount = rawChunkOccupiedCounts[chunkIndex]!
         syncedOccupiedCounts[chunkIndex] = occupiedCount
+        bumpChunkBuildVersion(chunkIndex)
 
         if (occupiedCount > 0) {
           // chunk got changed and there is something to draw
@@ -70,14 +77,27 @@ export default (({ pipeline: { visibility, terrainSnapshot }, globals, game, sch
           needsRebuild[chunkIndex] = 1
         } else {
           needsRebuild[chunkIndex] = 0
+          inFlightVersion[chunkIndex] = 0
         }
       }
     },
     uploadToGpu() {
+      const variationsEnabled = CONFIG.get('debug/ground-item-variations')
+      if (variationsEnabled !== lastVariationsEnabled) {
+        lastVariationsEnabled = variationsEnabled
+        for (let chunkIndex = 0; chunkIndex < totalChunksCount; ++chunkIndex) {
+          if (syncedOccupiedCounts[chunkIndex]! > 0) {
+            bumpChunkBuildVersion(chunkIndex)
+            needsRebuild[chunkIndex] = 1
+            inFlightVersion[chunkIndex] = 0
+          }
+        }
+      }
+
       for (const result of chunksReadyToUpload) {
         const chunkIndex = result.chunkIndex
-        if (result.modificationId !== syncedModificationIds[chunkIndex]!) {
-          // chunk got changed before worker could generate mesh
+        if (result.buildVersion !== chunkBuildVersion[chunkIndex]!) {
+          // chunk got changed or variation toggle flipped before upload
           continue
         }
 
@@ -95,15 +115,16 @@ export default (({ pipeline: { visibility, terrainSnapshot }, globals, game, sch
           if (syncedOccupiedCounts[chunkIndex] === 0) {
             // chunk got modified, but it is empty now, no need for rebuild
             needsRebuild[chunkIndex] = 0
+            inFlightVersion[chunkIndex] = 0
             if (bufferByteOffset[chunkIndex]! >= 0) {
               impl.buffers.chunks.free(bufferByteOffset[chunkIndex]!)
               bufferByteOffset[chunkIndex] = -1
             }
             vertexCount[chunkIndex] = 0
-          } else if (inFlightModificationId[chunkIndex] === -1) {
+          } else if (inFlightVersion[chunkIndex] === 0) {
             // chunk got modified and render-helper-worker isn't scheduled yet - schedule it
-            const targetModificationId = syncedModificationIds[chunkIndex]!
-            inFlightModificationId[chunkIndex] = targetModificationId
+            const buildVersion = chunkBuildVersion[chunkIndex]!
+            inFlightVersion[chunkIndex] = buildVersion
             needsRebuild[chunkIndex] = 0
 
             const tileDataCopy = chunkSnapshots[chunkIndex]!.slice()
@@ -112,16 +133,16 @@ export default (({ pipeline: { visibility, terrainSnapshot }, globals, game, sch
               .scheduleTask({
                 type: TaskType.CreateGroundItemsChunkMesh,
                 chunkIndex,
-                modificationId: targetModificationId,
+                buildVersion,
                 tileData: tileDataCopy,
                 layout,
+                enableVariations: lastVariationsEnabled,
               })
               .then(result => {
                 if (result.type !== TaskType.CreateGroundItemsChunkMesh) return
-                if (inFlightModificationId[chunkIndex] === result.modificationId) {
-                  inFlightModificationId[chunkIndex] = -1
-                }
-                if (result.modificationId !== syncedModificationIds[chunkIndex]!) {
+                if (result.buildVersion !== inFlightVersion[chunkIndex]!) return
+                inFlightVersion[chunkIndex] = 0
+                if (result.buildVersion !== chunkBuildVersion[chunkIndex]!) {
                   if (syncedOccupiedCounts[chunkIndex]! > 0 || bufferByteOffset[chunkIndex]! >= 0) {
                     needsRebuild[chunkIndex] = 1
                   }

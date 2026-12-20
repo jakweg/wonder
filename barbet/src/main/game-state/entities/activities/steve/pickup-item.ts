@@ -3,7 +3,7 @@ import { ActivityId } from '@game/entities/activities'
 import { finishActivity } from '@game/entities/activities/runner'
 import {
   beginReachDownAnimation,
-  isCardinalAdjacent,
+  canSteveReachTile,
   ItemInteractionPhase,
   resolveItemInteractionInterruption,
 } from '@game/entities/activities/steve/item-interaction'
@@ -42,7 +42,7 @@ export const tryPush = (game: GameStateImplementation, self: EntityId, targetX: 
   }
   game.entities.pushActivityFrame<PickupItemState>(self, ActivityId.Steve_PickupItem, state, SLEEP_INDEFINITELY)
 
-  if (isCardinalAdjacent(x, z, targetX, targetZ)) {
+  if (canSteveReachTile(game, x, z, targetX, targetZ)) {
     startReachingDown(game, self, state)
   } else {
     SteveWalkPath.push(game, self, targetX, targetZ, true)
@@ -64,7 +64,7 @@ export const onChildFinished = (
   const { x, z } = game.entities.getPosition(self)!
   if (
     game.entities.isCarryingItem(self) ||
-    !isCardinalAdjacent(x, z, state.targetX, state.targetZ) ||
+    !canSteveReachTile(game, x, z, state.targetX, state.targetZ) ||
     game.groundItems.getItem(state.targetX, state.targetZ) !== state.expectedItem
   ) {
     finishActivity(game, self, ActivityId.Steve_PickupItem, false)
@@ -81,7 +81,7 @@ export const perform = (game: GameStateImplementation, self: EntityId, state: Pi
   }
 
   const { x, z } = game.entities.getPosition(self)!
-  if (game.entities.isCarryingItem(self) || !isCardinalAdjacent(x, z, state.targetX, state.targetZ)) {
+  if (game.entities.isCarryingItem(self) || !canSteveReachTile(game, x, z, state.targetX, state.targetZ)) {
     finishActivity(game, self, ActivityId.Steve_PickupItem, false)
     return
   }

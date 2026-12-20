@@ -43,23 +43,28 @@ const calculateHeuristic = (x: number, z: number, req: PathRequest): number => {
   return calculateOctileDistance(Math.abs(x - clampedX), Math.abs(z - clampedZ))
 }
 
-const isGoalTile = (x: number, z: number, req: PathRequest): boolean => {
+const isGoalTile = (x: number, z: number, req: PathRequest, isValidGoalTile: WalkableTester): boolean => {
   if (req.onlyCardinalAdjacent) {
-    return Math.abs(x - req.destinationXCenter) + Math.abs(z - req.destinationZCenter) === 1
+    return Math.abs(x - req.destinationXCenter) + Math.abs(z - req.destinationZCenter) === 1 && isValidGoalTile(x, z)
   }
   return x >= req.destinationXMin && x <= req.destinationXMax && z >= req.destinationZMin && z <= req.destinationZMax
 }
 
-const hasAnyWalkableGoalTile = (req: PathRequest, canStandOn: WalkableTester): boolean => {
+const hasAnyWalkableGoalTile = (req: PathRequest, isValidGoalTile: WalkableTester): boolean => {
   if (req.onlyCardinalAdjacent) {
     const cx = req.destinationXCenter
     const cz = req.destinationZCenter
-    return canStandOn(cx - 1, cz) || canStandOn(cx + 1, cz) || canStandOn(cx, cz - 1) || canStandOn(cx, cz + 1)
+    return (
+      isValidGoalTile(cx - 1, cz) ||
+      isValidGoalTile(cx + 1, cz) ||
+      isValidGoalTile(cx, cz - 1) ||
+      isValidGoalTile(cx, cz + 1)
+    )
   }
 
   for (let x = req.destinationXMin; x <= req.destinationXMax; x++) {
     for (let z = req.destinationZMin; z <= req.destinationZMax; z++) {
-      if (canStandOn(x, z)) return true
+      if (isValidGoalTile(x, z)) return true
     }
   }
   return false
@@ -79,13 +84,13 @@ const reconstructPath = (goalNode: PathNode): Direction[] => {
 export const findPathDirectionsToArea = (
   req: PathRequest,
   canStep: StepWalkableTester,
-  canStandOn: WalkableTester,
+  isValidGoalTile: WalkableTester,
 ): Direction[] | null => {
-  if (isGoalTile(req.startX, req.startZ, req)) {
+  if (isGoalTile(req.startX, req.startZ, req, isValidGoalTile)) {
     return []
   }
 
-  if (!hasAnyWalkableGoalTile(req, canStandOn)) {
+  if (!hasAnyWalkableGoalTile(req, isValidGoalTile)) {
     return null
   }
 
@@ -115,7 +120,7 @@ export const findPathDirectionsToArea = (
     const currentKey = calculateTileKey(current.x, current.z)
     if (closedNodes.has(currentKey)) continue
 
-    if (isGoalTile(current.x, current.z, req)) {
+    if (isGoalTile(current.x, current.z, req, isValidGoalTile)) {
       return reconstructPath(current)
     }
 

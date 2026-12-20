@@ -1,18 +1,34 @@
-import { GameStateImplementation } from '@game'
+import { GameState, GameStateImplementation } from '@game'
+import { canSteveStandOn } from '@game/entities/activities/steve/walk'
 import { InterruptionResolution } from '@game/entities/activities/types'
 import EntityId from '@game/entities/id'
 import { Interruption, InterruptionType } from '@game/entities/stores/interruptions'
 import { getSteveAnimationDuration, SteveAnimationId } from '@game/entities/stores/steve-animation-id'
+import { ItemType } from '@game/items'
 import { getRotationByChangeInCoords } from '@utils/direction'
+
+export const MAX_ITEM_INTERACTION_HEIGHT_DIFF = 1
+const MAX_DEATH_DROP_RADIUS = 3
 
 export const enum ItemInteractionPhase {
   WalkingToTarget = 0,
   ReachingDown = 1,
 }
 
-export const isCardinalAdjacent = (x1: number, z1: number, x2: number, z2: number): boolean => {
-  // TODO: check height difference between Steve and target tile
-  return Math.abs(x1 - x2) + Math.abs(z1 - z2) === 1
+export const canSteveReachTile = (
+  game: GameState,
+  fromX: number,
+  fromZ: number,
+  targetX: number,
+  targetZ: number,
+): boolean => {
+  if (Math.abs(fromX - targetX) + Math.abs(fromZ - targetZ) !== 1) return false
+
+  const fromHeight = game.world.getHighestBlockHeight_orElse(fromX, fromZ, -1)
+  const targetHeight = game.world.getHighestBlockHeight_orElse(targetX, targetZ, -1)
+  if (fromHeight <= 0 || targetHeight <= 0) return false
+
+  return Math.abs(fromHeight - targetHeight) <= MAX_ITEM_INTERACTION_HEIGHT_DIFF
 }
 
 export const beginReachDownAnimation = (
@@ -39,4 +55,44 @@ export const resolveItemInteractionInterruption = (
     return InterruptionResolution.AbortAndPassToParent
   }
   return InterruptionResolution.Defer
+}
+
+const tryDropOnTile = (
+  game: GameStateImplementation,
+  self: EntityId,
+  x: number,
+  z: number,
+  carried: ItemType,
+): boolean => {
+  if (!canSteveStandOn(game, x, z)) return false
+  if (!game.groundItems.canPlaceItem(x, z, carried)) return false
+  if (!game.groundItems.tryPlaceItem(x, z, carried)) return false
+
+  game.entities.clearCarriedItem(self)
+  return true
+}
+
+export const dropCarriedItemOnDeath = (game: GameStateImplementation, self: EntityId): void => {
+  const carried = game.entities.getCarriedItem(self)
+  if (carried === ItemType.None) return
+
+  const { x, z } = game.entities.getPosition(self)!
+  if (tryDropOnTile(game, self, x, z, carried)) return
+
+  for (let radius = 1; radius <= MAX_DEATH_DROP_RADIUS; radius++) {
+    for (let offset = 0; offset <= radius; offset++) {
+      if (tryDropOnTile(game, self, x + offset, z - radius, carried)) return
+      if (tryDropOnTile(game, self, x - offset, z + radius, carried)) return
+      if (tryDropOnTile(game, self, x + radius, z + offset, carried)) return
+      if (tryDropOnTile(game, self, x - radius, z - offset, carried)) return
+      if (offset > 0 && offset < radius) {
+        if (tryDropOnTile(game, self, x - offset, z - radius, carried)) return
+        if (tryDropOnTile(game, self, x + offset, z + radius, carried)) return
+        if (tryDropOnTile(game, self, x + radius, z - offset, carried)) return
+        if (tryDropOnTile(game, self, x - radius, z + offset, carried)) return
+      }
+    }
+  }
+
+  game.entities.clearCarriedItem(self)
 }

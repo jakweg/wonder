@@ -8,6 +8,7 @@ import {
   IDLE_WALK_CHANCE,
   IDLE_WAVE_HAND_CHANCE,
 } from '@game/entities/activities/steve/constants'
+import { dropCarriedItemOnDeath } from '@game/entities/activities/steve/item-interaction'
 import * as StevePickupItem from '@game/entities/activities/steve/pickup-item'
 import * as StevePlaceItem from '@game/entities/activities/steve/place-item'
 import * as SteveWalk from '@game/entities/activities/steve/walk'
@@ -107,7 +108,7 @@ export const onInterruption = (
 ): InterruptionResolution => {
   switch (interruption.type) {
     case InterruptionType.Die:
-      // TODO: drop carried item onto ground when Steve dies
+      dropCarriedItemOnDeath(game, self)
       game.entities.markEntityForRemoval(self)
       return InterruptionResolution.Handled
 

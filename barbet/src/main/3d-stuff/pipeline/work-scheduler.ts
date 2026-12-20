@@ -20,9 +20,10 @@ export type Create2dChunkMeshTask = { type: TaskType.Create2dChunkMesh; chunkInd
 export type CreateGroundItemsChunkMeshTask = {
   type: TaskType.CreateGroundItemsChunkMesh
   chunkIndex: number
-  modificationId: number
+  buildVersion: number
   tileData: Uint16Array
   layout: GroundItemVertexLayout
+  enableVariations: boolean
 }
 
 export type Task = Create2dChunkMeshTask | CreateGroundItemsChunkMeshTask
@@ -38,7 +39,7 @@ export type Create2dChunkMeshResult = {
 export type CreateGroundItemsChunkMeshResult = {
   type: TaskType.CreateGroundItemsChunkMesh
   chunkIndex: number
-  modificationId: number
+  buildVersion: number
   vertexData: Uint8Array
   vertexCount: number
 }

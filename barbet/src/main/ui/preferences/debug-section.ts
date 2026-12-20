@@ -11,6 +11,7 @@ export default () => {
     BooleanSwitch('debug/disable-culling', v => `Culling: ${v ? 'OFF' : 'ON'}`)
     BooleanSwitch('debug/show-info', v => `Floating info: ${v ? 'ON' : 'OFF'}`)
     BooleanSwitch('debug/show-graphs', v => `Graphs: ${v ? 'ON' : 'OFF'}`)
+    BooleanSwitch('debug/ground-item-variations', v => `Item variations: ${v ? 'ON' : 'OFF'}`)
     TerrainMultiplierSetting()
     MultiplayerLatency()
   })

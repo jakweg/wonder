@@ -11,6 +11,7 @@ import {
 import { unpackTileItemCount, unpackTileItemType } from '@game/ground-items-index'
 import { getGroundItemGeometry, ItemType } from '@game/items'
 import { GENERIC_CHUNK_SIZE, TILES_PER_CHUNK } from '@game/world/size'
+import SeededRandom from '@seampan/seeded-random'
 import { Environment } from '.'
 import { CreateGroundItemsChunkMeshResult, CreateGroundItemsChunkMeshTask, TaskType } from '../work-scheduler'
 
@@ -19,21 +20,118 @@ const TILE_Z_SHIFT = 14
 const TILE_CENTER_OFFSET = 0.5
 const EMPTY_VERTEX_DATA = /* @__PURE__ */ new Uint8Array(0)
 
+const TWO_PI = Math.PI * 2
+const MAX_TILE_XZ_OFFSET = 0.18
+const MAX_XZ_SCALE_VARIATION = 0.14
+const MAX_Y_SCALE_VARIATION = 0.16
+const MAX_BRIGHTNESS_VARIATION = 0.13
+const MAX_WARMTH_SHIFT = 0.06
+
+interface TileGroundVariation {
+  readonly cosYaw: number
+  readonly sinYaw: number
+  readonly centerX: number
+  readonly centerZ: number
+  readonly scaleX: number
+  readonly scaleY: number
+  readonly scaleZ: number
+  readonly invScaleX: number
+  readonly invScaleY: number
+  readonly invScaleZ: number
+  readonly mirrorZ: boolean
+  readonly redScale: number
+  readonly greenScale: number
+  readonly blueScale: number
+}
+
+const IDENTITY_VARIATION: TileGroundVariation = {
+  cosYaw: 1,
+  sinYaw: 0,
+  centerX: TILE_CENTER_OFFSET,
+  centerZ: TILE_CENTER_OFFSET,
+  scaleX: 1,
+  scaleY: 1,
+  scaleZ: 1,
+  invScaleX: 1,
+  invScaleY: 1,
+  invScaleZ: 1,
+  mirrorZ: false,
+  redScale: 1,
+  greenScale: 1,
+  blueScale: 1,
+}
+
+const mixTileSeed = (tileX: number, tileZ: number, itemType: ItemType): number => {
+  let h = (Math.imul(tileX, 0x27d4eb2d) ^ Math.imul(tileZ, 0x165667b1) ^ Math.imul(itemType, 0x9e3779b9)) >>> 0
+  h ^= h >>> 16
+  h = Math.imul(h, 0x85ebca6b) >>> 0
+  h ^= h >>> 13
+  h = Math.imul(h, 0xc2b2ae35) >>> 0
+  h ^= h >>> 16
+  return (h | 1) >>> 0
+}
+
+const computeTileVariation = (tileX: number, tileZ: number, itemType: ItemType): TileGroundVariation => {
+  const random = SeededRandom.fromSeed(mixTileSeed(tileX, tileZ, itemType))
+  const nextSigned = (): number => random.next() * 2 - 1
+
+  const yaw = random.next() * TWO_PI
+  const offsetX = nextSigned() * MAX_TILE_XZ_OFFSET
+  const offsetZ = nextSigned() * MAX_TILE_XZ_OFFSET
+  const scaleXZ = 1 + nextSigned() * MAX_XZ_SCALE_VARIATION
+  const scaleY = 1 + nextSigned() * MAX_Y_SCALE_VARIATION
+  const mirrorZ = random.next() < 0.5
+  const scaleZ = mirrorZ ? -scaleXZ : scaleXZ
+  const brightness = 1 + nextSigned() * MAX_BRIGHTNESS_VARIATION
+  const warmth = nextSigned() * MAX_WARMTH_SHIFT
+
+  return {
+    cosYaw: Math.cos(yaw),
+    sinYaw: Math.sin(yaw),
+    centerX: TILE_CENTER_OFFSET + offsetX,
+    centerZ: TILE_CENTER_OFFSET + offsetZ,
+    scaleX: scaleXZ,
+    scaleY,
+    scaleZ,
+    invScaleX: 1 / scaleXZ,
+    invScaleY: 1 / scaleY,
+    invScaleZ: 1 / scaleZ,
+    mirrorZ,
+    redScale: brightness + warmth,
+    greenScale: brightness,
+    blueScale: brightness - warmth,
+  }
+}
+
+const readTileItemType = (packed: number): ItemType => {
+  if (packed === 0 || unpackTileItemCount(packed) === 0) return ItemType.None
+  return unpackTileItemType(packed)
+}
+
 const quantizeCoordinate = (value: number, min: number, span: number): number => {
   const normalized = Math.max(0, Math.min(1, (value - min) / span))
   return Math.round(normalized * GROUND_ITEM_POSITION_QUANT_MAX)
 }
+
+const quantizeLocalXZ = (value: number): number =>
+  quantizeCoordinate(value, GROUND_ITEM_LOCAL_XZ_MIN, GROUND_ITEM_LOCAL_XZ_SPAN)
+
+const quantizeLocalY = (value: number): number =>
+  quantizeCoordinate(value, GROUND_ITEM_LOCAL_Y_MIN, GROUND_ITEM_LOCAL_Y_SPAN)
 
 const encodeNormalComponent = (component: number): number => {
   const clamped = Math.max(-1, Math.min(1, component))
   return Math.round(clamped * GROUND_ITEM_NORMAL_SCALE + GROUND_ITEM_NORMAL_ZERO_BYTE)
 }
 
+const clampColorByte = (value: number): number => Math.max(0, Math.min(255, Math.round(value)))
+
 export const buildGroundItemsChunkMesh = (
   chunkIndex: number,
   sizeLevel: number,
   tileData: Uint16Array,
   layout: GroundItemVertexLayout,
+  enableVariations: boolean,
 ): { readonly vertexData: Uint8Array; readonly vertexCount: number } => {
   if (tileData.length !== TILES_PER_CHUNK) {
     throw new Error(`Expected ${TILES_PER_CHUNK} chunk ground item tiles, got ${tileData.length}`)
@@ -41,11 +139,8 @@ export const buildGroundItemsChunkMesh = (
 
   let totalVertexCount = 0
   for (let tileIndex = 0; tileIndex < TILES_PER_CHUNK; ++tileIndex) {
-    const packed = tileData[tileIndex]!
-    if (packed === 0) continue
-    const itemType = unpackTileItemType(packed)
-    const itemCount = unpackTileItemCount(packed)
-    if (itemType === ItemType.None || itemCount === 0) continue
+    const itemType = readTileItemType(tileData[tileIndex]!)
+    if (itemType === ItemType.None) continue
 
     // TODO: render multi-item pile layout when count > 1
     totalVertexCount += getGroundItemGeometry(itemType).vertexCount
@@ -78,62 +173,64 @@ export const buildGroundItemsChunkMesh = (
     const tileZ = baseTileZ + withinChunkZ
 
     for (let withinChunkX = 0; withinChunkX < GENERIC_CHUNK_SIZE; ++withinChunkX) {
-      const packed = tileData[rowOffset + withinChunkX]!
-      if (packed === 0) continue
-
-      const itemType = unpackTileItemType(packed)
-      const itemCount = unpackTileItemCount(packed)
-      if (itemType === ItemType.None || itemCount === 0) continue
+      const itemType = readTileItemType(tileData[rowOffset + withinChunkX]!)
+      if (itemType === ItemType.None) continue
 
       const geometry = getGroundItemGeometry(itemType)
       if (geometry.vertexCount === 0) continue
 
       const tileX = baseTileX + withinChunkX
       const packedTile = ((tileX & TILE_COORD_MASK) | ((tileZ & TILE_COORD_MASK) << TILE_Z_SHIFT)) >>> 0
+      const variation = enableVariations ? computeTileVariation(tileX, tileZ, itemType) : IDENTITY_VARIATION
 
-      // TODO: add deterministic yaw rotation / subtle XZ jitter per tile later
       // TODO: render multi-item pile layout when count > 1
       const positions = geometry.positions
       const normals = geometry.normals
       const colors = geometry.colors
 
-      for (let i = 0; i < geometry.vertexCount; ++i) {
-        const srcOffset = i * 3
-        const localX = TILE_CENTER_OFFSET + positions[srcOffset + 0]!
-        const localY = positions[srcOffset + 1]!
-        const localZ = TILE_CENTER_OFFSET + positions[srcOffset + 2]!
+      for (let triStart = 0; triStart < geometry.vertexCount; triStart += 3) {
+        for (let corner = 0; corner < 3; ++corner) {
+          // Swap triangle corners 1 <-> 2 when Z-mirrored so outward CCW winding is preserved
+          const srcVertex = variation.mirrorZ && corner > 0 ? triStart + (3 - corner) : triStart + corner
+          const srcOffset = srcVertex * 3
 
-        const baseUint32 = vertexIndex * strideUint32
-        const baseUint16 = vertexIndex * strideUint16
-        const baseBytes = vertexIndex * strideBytes
+          const scaledX = positions[srcOffset + 0]! * variation.scaleX
+          const scaledY = positions[srcOffset + 1]! * variation.scaleY
+          const scaledZ = positions[srcOffset + 2]! * variation.scaleZ
 
-        u32[baseUint32 + elementOffsets.packedTile] = packedTile
+          const localX = variation.centerX + variation.cosYaw * scaledX + variation.sinYaw * scaledZ
+          const localY = scaledY
+          const localZ = variation.centerZ - variation.sinYaw * scaledX + variation.cosYaw * scaledZ
 
-        u16[baseUint16 + elementOffsets.localPosition + 0] = quantizeCoordinate(
-          localX,
-          GROUND_ITEM_LOCAL_XZ_MIN,
-          GROUND_ITEM_LOCAL_XZ_SPAN,
-        )
-        u16[baseUint16 + elementOffsets.localPosition + 1] = quantizeCoordinate(
-          localY,
-          GROUND_ITEM_LOCAL_Y_MIN,
-          GROUND_ITEM_LOCAL_Y_SPAN,
-        )
-        u16[baseUint16 + elementOffsets.localPosition + 2] = quantizeCoordinate(
-          localZ,
-          GROUND_ITEM_LOCAL_XZ_MIN,
-          GROUND_ITEM_LOCAL_XZ_SPAN,
-        )
+          const invNx = normals[srcOffset + 0]! * variation.invScaleX
+          const invNy = normals[srcOffset + 1]! * variation.invScaleY
+          const invNz = normals[srcOffset + 2]! * variation.invScaleZ
 
-        u8[baseBytes + elementOffsets.color + 0] = colors[srcOffset + 0]!
-        u8[baseBytes + elementOffsets.color + 1] = colors[srcOffset + 1]!
-        u8[baseBytes + elementOffsets.color + 2] = colors[srcOffset + 2]!
+          const rotNx = variation.cosYaw * invNx + variation.sinYaw * invNz
+          const rotNy = invNy
+          const rotNz = -variation.sinYaw * invNx + variation.cosYaw * invNz
+          const normalLength = Math.hypot(rotNx, rotNy, rotNz) || 1
 
-        u8[baseBytes + elementOffsets.normal + 0] = encodeNormalComponent(normals[srcOffset + 0]!)
-        u8[baseBytes + elementOffsets.normal + 1] = encodeNormalComponent(normals[srcOffset + 1]!)
-        u8[baseBytes + elementOffsets.normal + 2] = encodeNormalComponent(normals[srcOffset + 2]!)
+          const baseUint32 = vertexIndex * strideUint32
+          const baseUint16 = vertexIndex * strideUint16
+          const baseBytes = vertexIndex * strideBytes
 
-        vertexIndex++
+          u32[baseUint32 + elementOffsets.packedTile] = packedTile
+
+          u16[baseUint16 + elementOffsets.localPosition + 0] = quantizeLocalXZ(localX)
+          u16[baseUint16 + elementOffsets.localPosition + 1] = quantizeLocalY(localY)
+          u16[baseUint16 + elementOffsets.localPosition + 2] = quantizeLocalXZ(localZ)
+
+          u8[baseBytes + elementOffsets.color + 0] = clampColorByte(colors[srcOffset + 0]! * variation.redScale)
+          u8[baseBytes + elementOffsets.color + 1] = clampColorByte(colors[srcOffset + 1]! * variation.greenScale)
+          u8[baseBytes + elementOffsets.color + 2] = clampColorByte(colors[srcOffset + 2]! * variation.blueScale)
+
+          u8[baseBytes + elementOffsets.normal + 0] = encodeNormalComponent(rotNx / normalLength)
+          u8[baseBytes + elementOffsets.normal + 1] = encodeNormalComponent(rotNy / normalLength)
+          u8[baseBytes + elementOffsets.normal + 2] = encodeNormalComponent(rotNz / normalLength)
+
+          vertexIndex++
+        }
       }
     }
   }
@@ -153,11 +250,12 @@ export default async (
     env.world.sizeLevel,
     task.tileData,
     task.layout,
+    task.enableVariations,
   )
   return {
     type: TaskType.CreateGroundItemsChunkMesh,
     chunkIndex: task.chunkIndex,
-    modificationId: task.modificationId,
+    buildVersion: task.buildVersion,
     vertexData,
     vertexCount,
   }

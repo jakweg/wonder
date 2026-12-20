@@ -3,7 +3,7 @@ import { ActivityId } from '@game/entities/activities'
 import { finishActivity } from '@game/entities/activities/runner'
 import {
   beginReachDownAnimation,
-  isCardinalAdjacent,
+  canSteveReachTile,
   ItemInteractionPhase,
   resolveItemInteractionInterruption,
 } from '@game/entities/activities/steve/item-interaction'
@@ -28,6 +28,21 @@ const startReachingDown = (game: GameStateImplementation, self: EntityId, state:
   beginReachDownAnimation(game, self, state.targetX, state.targetZ)
 }
 
+const getPlaceableCarriedItem = (
+  game: GameStateImplementation,
+  self: EntityId,
+  targetX: number,
+  targetZ: number,
+): ItemType => {
+  const carried = game.entities.getCarriedItem(self)
+  if (carried === ItemType.None) return ItemType.None
+
+  const { x, z } = game.entities.getPosition(self)!
+  if (!canSteveReachTile(game, x, z, targetX, targetZ)) return ItemType.None
+  if (!canPlaceGroundItemOnTile(game.world, game.groundItems, targetX, targetZ, carried)) return ItemType.None
+  return carried
+}
+
 export const tryPush = (game: GameStateImplementation, self: EntityId, targetX: number, targetZ: number): boolean => {
   const carried = game.entities.getCarriedItem(self)
   if (carried === ItemType.None) return false
@@ -41,7 +56,7 @@ export const tryPush = (game: GameStateImplementation, self: EntityId, targetX: 
   }
   game.entities.pushActivityFrame<PlaceItemState>(self, ActivityId.Steve_PlaceItem, state, SLEEP_INDEFINITELY)
 
-  if (isCardinalAdjacent(x, z, targetX, targetZ)) {
+  if (canSteveReachTile(game, x, z, targetX, targetZ)) {
     startReachingDown(game, self, state)
   } else {
     SteveWalkPath.push(game, self, targetX, targetZ, true)
@@ -60,13 +75,7 @@ export const onChildFinished = (
     return
   }
 
-  const carried = game.entities.getCarriedItem(self)
-  const { x, z } = game.entities.getPosition(self)!
-  if (
-    carried === ItemType.None ||
-    !isCardinalAdjacent(x, z, state.targetX, state.targetZ) ||
-    !canPlaceGroundItemOnTile(game.world, game.groundItems, state.targetX, state.targetZ, carried)
-  ) {
+  if (getPlaceableCarriedItem(game, self, state.targetX, state.targetZ) === ItemType.None) {
     finishActivity(game, self, ActivityId.Steve_PlaceItem, false)
     return
   }
@@ -80,13 +89,8 @@ export const perform = (game: GameStateImplementation, self: EntityId, state: Pl
     return
   }
 
-  const carried = game.entities.getCarriedItem(self)
-  const { x, z } = game.entities.getPosition(self)!
-  if (
-    carried === ItemType.None ||
-    !isCardinalAdjacent(x, z, state.targetX, state.targetZ) ||
-    !canPlaceGroundItemOnTile(game.world, game.groundItems, state.targetX, state.targetZ, carried)
-  ) {
+  const carried = getPlaceableCarriedItem(game, self, state.targetX, state.targetZ)
+  if (carried === ItemType.None) {
     finishActivity(game, self, ActivityId.Steve_PlaceItem, false)
     return
   }
