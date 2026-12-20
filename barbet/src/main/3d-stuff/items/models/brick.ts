@@ -1,4 +1,4 @@
-import { BakedItemGeometry, bakeItemCuboids, ZERO_ROTATION } from '../model'
+import { BakedItemGeometry, bakeItemCuboids, GroundPileLayout, GroundPilePlacement, ZERO_ROTATION } from '../model'
 
 const BRICK_TERRACOTTA = 0xb84a32
 const BRICK_SIENNA = 0xa33f2a
@@ -104,3 +104,14 @@ const createBrickHeldGeometry = (): BakedItemGeometry => {
 
 export const brickGroundGeometry: BakedItemGeometry = /* @__PURE__ */ createBrickGroundGeometry()
 export const brickHeldGeometry: BakedItemGeometry = /* @__PURE__ */ createBrickHeldGeometry()
+
+const BRICK_SINGLE: GroundPilePlacement = { offset: [0, 0, 0], rotation: ZERO_ROTATION }
+const BRICK_BASE_LEFT: GroundPilePlacement = { offset: [-0.275, 0, -0.03], rotation: [0, 0.04, 0] }
+const BRICK_BASE_RIGHT: GroundPilePlacement = { offset: [0.275, 0, 0.04], rotation: [0, 1.52, 0] }
+const BRICK_TOP_BRIDGE: GroundPilePlacement = { offset: [0, 0.292, 0.005], rotation: [0, -0.08, 0] }
+
+export const brickPileLayout: GroundPileLayout = [
+  [BRICK_SINGLE],
+  [BRICK_BASE_LEFT, BRICK_BASE_RIGHT],
+  [BRICK_BASE_LEFT, BRICK_BASE_RIGHT, BRICK_TOP_BRIDGE],
+]

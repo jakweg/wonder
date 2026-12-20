@@ -21,7 +21,8 @@ export type CreateGroundItemsChunkMeshTask = {
   type: TaskType.CreateGroundItemsChunkMesh
   chunkIndex: number
   buildVersion: number
-  tileData: Uint16Array
+  itemTypes: Uint8Array
+  itemCounts: Uint8Array
   layout: GroundItemVertexLayout
   enableVariations: boolean
 }

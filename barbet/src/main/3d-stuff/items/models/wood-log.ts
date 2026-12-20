@@ -1,4 +1,4 @@
-import { BakedItemGeometry, bakeItemCuboids, ZERO_ROTATION } from '../model'
+import { BakedItemGeometry, bakeItemCuboids, GroundPileLayout, GroundPilePlacement, ZERO_ROTATION } from '../model'
 
 const BARK_DARK = 0x5c3a1e
 const BARK_MEDIUM = 0x6d4726
@@ -126,3 +126,13 @@ const createWoodLogGeometry = (): BakedItemGeometry =>
 
 export const woodLogGroundGeometry: BakedItemGeometry = /* @__PURE__ */ createWoodLogGeometry()
 export const woodLogHeldGeometry: BakedItemGeometry = woodLogGroundGeometry
+
+const LOG_SLOT_0: GroundPilePlacement = { offset: [0, 0, 0], rotation: ZERO_ROTATION }
+const LOG_SLOT_1: GroundPilePlacement = { offset: [0.04, 0, 0.37], rotation: [0, 0.06, 0] }
+const LOG_SLOT_2: GroundPilePlacement = { offset: [-0.03, 0.26, 0.185], rotation: [0, -0.09, 0] }
+
+export const woodLogPileLayout: GroundPileLayout = [
+  [LOG_SLOT_0],
+  [LOG_SLOT_0, LOG_SLOT_1],
+  [LOG_SLOT_0, LOG_SLOT_1, LOG_SLOT_2],
+]

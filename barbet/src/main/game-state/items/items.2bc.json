@@ -17,6 +17,10 @@
       "@held-geometry": {
         "from": "@3d/items/model",
         "property": "EMPTY_ITEM_GEOMETRY"
+      },
+      "@ground-pile-layout": {
+        "from": "@3d/items/model",
+        "property": "EMPTY_GROUND_PILE_LAYOUT"
       }
     },
     "WoodLog": {
@@ -33,6 +37,10 @@
       "@held-geometry": {
         "from": "@3d/items/models/wood-log",
         "property": "woodLogHeldGeometry"
+      },
+      "@ground-pile-layout": {
+        "from": "@3d/items/models/wood-log",
+        "property": "woodLogPileLayout"
       }
     },
     "Brick": {
@@ -49,6 +57,10 @@
       "@held-geometry": {
         "from": "@3d/items/models/brick",
         "property": "brickHeldGeometry"
+      },
+      "@ground-pile-layout": {
+        "from": "@3d/items/models/brick",
+        "property": "brickPileLayout"
       }
     },
     "Hay": {
@@ -65,6 +77,10 @@
       "@held-geometry": {
         "from": "@3d/items/models/hay",
         "property": "hayHeldGeometry"
+      },
+      "@ground-pile-layout": {
+        "from": "@3d/items/models/hay",
+        "property": "hayPileLayout"
       }
     }
   },
@@ -80,6 +96,9 @@
     },
     "getHeldItemGeometry": {
       "field": "held-geometry"
+    },
+    "getGroundItemPileLayout": {
+      "field": "ground-pile-layout"
     }
   }
 }

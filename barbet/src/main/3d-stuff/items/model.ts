@@ -16,6 +16,31 @@ export interface ItemCuboid {
   readonly rotation: Vec3
 }
 
+export interface GroundPilePlacement {
+  /** Local offset in pile space before tile yaw & jitter; item's y=0 base rests at offset[1] */
+  readonly offset: Vec3
+  /** Local Euler radians [rollX, yawY, pitchZ] matching eulerRadiansToQuaternion */
+  readonly rotation: Vec3
+}
+
+/** Indexed by (count - 1): 0 => 1 item, 1 => 2 items, 2 => 3 items */
+export type GroundPileLayout = readonly [
+  readonly [GroundPilePlacement],
+  readonly [GroundPilePlacement, GroundPilePlacement],
+  readonly [GroundPilePlacement, GroundPilePlacement, GroundPilePlacement],
+]
+
+const SINGLE_ORIGIN_PLACEMENT: GroundPilePlacement = {
+  offset: [0, 0, 0],
+  rotation: ZERO_ROTATION,
+}
+
+export const EMPTY_GROUND_PILE_LAYOUT: GroundPileLayout = [
+  [SINGLE_ORIGIN_PLACEMENT],
+  [SINGLE_ORIGIN_PLACEMENT, SINGLE_ORIGIN_PLACEMENT],
+  [SINGLE_ORIGIN_PLACEMENT, SINGLE_ORIGIN_PLACEMENT, SINGLE_ORIGIN_PLACEMENT],
+]
+
 export interface BakedItemGeometry {
   readonly positions: Float32Array
   readonly normals: Float32Array

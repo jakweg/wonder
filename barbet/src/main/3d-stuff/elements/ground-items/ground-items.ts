@@ -1,5 +1,6 @@
 import { NewRenderingPipelineElementCreator } from '@3d/new-render-context'
 import { CreateGroundItemsChunkMeshResult, TaskType } from '@3d/pipeline/work-scheduler'
+import { COUNT_BYTES_PER_CHUNK } from '@game/ground-items-index'
 import { TILES_PER_CHUNK } from '@game/world/size'
 import { createArray } from '@utils/array-utils'
 import CONFIG from '@utils/persistence/observable-settings'
@@ -21,7 +22,8 @@ export default (({ pipeline: { visibility, terrainSnapshot }, globals, game, sch
   const bufferByteOffset = new Int32Array(totalChunksCount)
   bufferByteOffset.fill(-1)
   const vertexCount = new Int32Array(totalChunksCount)
-  const chunkSnapshots = createArray<Uint16Array | null>(totalChunksCount, () => null)
+  const chunkItemTypesSnapshots = createArray<Uint8Array | null>(totalChunksCount, () => null)
+  const chunkItemCountsSnapshots = createArray<Uint8Array | null>(totalChunksCount, () => null)
 
   const chunksReadyToUpload: CreateGroundItemsChunkMeshResult[] = []
   const cacheFirstsBuffer = new Int32Array(totalChunksCount)
@@ -47,7 +49,8 @@ export default (({ pipeline: { visibility, terrainSnapshot }, globals, game, sch
 
       const rawChunkModificationIds = game.groundItems.chunkModificationIds
       const rawChunkOccupiedCounts = game.groundItems.chunkOccupiedCounts
-      const rawTileData = game.groundItems.rawTileData
+      const rawItemTypes = game.groundItems.rawItemTypes
+      const rawItemCounts = game.groundItems.rawItemCounts
 
       for (let chunkIndex = 0; chunkIndex < totalChunksCount; ++chunkIndex) {
         const modificationId = rawChunkModificationIds[chunkIndex]!
@@ -64,13 +67,21 @@ export default (({ pipeline: { visibility, terrainSnapshot }, globals, game, sch
         if (occupiedCount > 0) {
           // chunk got changed and there is something to draw
           needsRebuild[chunkIndex] = 1
-          let snapshot = chunkSnapshots[chunkIndex]!
-          if (snapshot === null) {
-            snapshot = new Uint16Array(TILES_PER_CHUNK)
-            chunkSnapshots[chunkIndex] = snapshot
+          let itemTypesSnapshot = chunkItemTypesSnapshots[chunkIndex]!
+          if (itemTypesSnapshot === null) {
+            itemTypesSnapshot = new Uint8Array(TILES_PER_CHUNK)
+            chunkItemTypesSnapshots[chunkIndex] = itemTypesSnapshot
           }
-          const tileOffset = game.groundItems.getChunkTileDataOffset(chunkIndex)
-          snapshot.set(rawTileData.subarray(tileOffset, tileOffset + TILES_PER_CHUNK))
+          const itemTypesOffset = game.groundItems.getChunkItemTypesOffset(chunkIndex)
+          itemTypesSnapshot.set(rawItemTypes.subarray(itemTypesOffset, itemTypesOffset + TILES_PER_CHUNK))
+
+          let itemCountsSnapshot = chunkItemCountsSnapshots[chunkIndex]!
+          if (itemCountsSnapshot === null) {
+            itemCountsSnapshot = new Uint8Array(COUNT_BYTES_PER_CHUNK)
+            chunkItemCountsSnapshots[chunkIndex] = itemCountsSnapshot
+          }
+          const itemCountsOffset = game.groundItems.getChunkItemCountsOffset(chunkIndex)
+          itemCountsSnapshot.set(rawItemCounts.subarray(itemCountsOffset, itemCountsOffset + COUNT_BYTES_PER_CHUNK))
         } else if (bufferByteOffset[chunkIndex]! >= 0) {
           // chunk got changed, but there is nothing to draw
           // marking as dirty anyway for gpu resources cleanup
@@ -127,14 +138,16 @@ export default (({ pipeline: { visibility, terrainSnapshot }, globals, game, sch
             inFlightVersion[chunkIndex] = buildVersion
             needsRebuild[chunkIndex] = 0
 
-            const tileDataCopy = chunkSnapshots[chunkIndex]!.slice()
+            const itemTypesCopy = chunkItemTypesSnapshots[chunkIndex]!.slice()
+            const itemCountsCopy = chunkItemCountsSnapshots[chunkIndex]!.slice()
 
             scheduler
               .scheduleTask({
                 type: TaskType.CreateGroundItemsChunkMesh,
                 chunkIndex,
                 buildVersion,
-                tileData: tileDataCopy,
+                itemTypes: itemTypesCopy,
+                itemCounts: itemCountsCopy,
                 layout,
                 enableVariations: lastVariationsEnabled,
               })

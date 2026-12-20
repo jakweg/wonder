@@ -1,5 +1,12 @@
 import { eulerRadiansToQuaternion, rotateVec3ByQuaternion, Vec3 } from '@3d/geometry/unit-cube'
-import { BakedItemGeometry, bakeItemCuboids, ItemCuboid, ZERO_ROTATION } from '../model'
+import {
+  BakedItemGeometry,
+  bakeItemCuboids,
+  GroundPileLayout,
+  GroundPilePlacement,
+  ItemCuboid,
+  ZERO_ROTATION,
+} from '../model'
 
 const STRAW_PALE = 0xf2df96
 const STRAW_LIGHT = 0xebd27a
@@ -137,3 +144,14 @@ const createHayHeldGeometry = (): BakedItemGeometry => {
 
 export const hayGroundGeometry: BakedItemGeometry = /* @__PURE__ */ createHayGroundGeometry()
 export const hayHeldGeometry: BakedItemGeometry = /* @__PURE__ */ createHayHeldGeometry()
+
+const HAY_SLOT_0: GroundPilePlacement = { offset: [0, 0, 0], rotation: ZERO_ROTATION }
+// Positive pitchZ drops the heavier -X tied butt onto the ground while lifting the lighter +X fanned straw over lower sheaves.
+const HAY_SLOT_1: GroundPilePlacement = { offset: [-0.04, 0.08, 0.16], rotation: [0.03, 1.08, 0.36] }
+const HAY_SLOT_2: GroundPilePlacement = { offset: [-0.08, 0.125, -0.18], rotation: [-0.04, -1.12, 0.46] }
+
+export const hayPileLayout: GroundPileLayout = [
+  [HAY_SLOT_0],
+  [HAY_SLOT_0, HAY_SLOT_1],
+  [HAY_SLOT_0, HAY_SLOT_1, HAY_SLOT_2],
+]

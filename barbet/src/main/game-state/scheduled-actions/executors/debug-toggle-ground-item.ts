@@ -1,5 +1,5 @@
 import { GameStateImplementation } from '@game'
-import { canPlaceGroundItemOnTile } from '@game/ground-items-index'
+import { canPlaceGroundItemOnTile, MAX_GROUND_ITEMS_PER_TILE } from '@game/ground-items-index'
 import { ItemType } from '@game/items'
 import { ScheduledActionId } from '../index'
 
@@ -13,19 +13,26 @@ export const execute = (action: Action, game: GameStateImplementation): void => 
   const x = action.x | 0
   const z = action.z | 0
   const currentItem = game.groundItems.getItem(x, z)
-  const nextItem = ((currentItem + 1) % ItemType.SIZE) as ItemType
 
+  if (currentItem === ItemType.None) {
+    const firstItem = (ItemType.None + 1) as ItemType
+    if (firstItem < ItemType.SIZE && canPlaceGroundItemOnTile(game.world, game.groundItems, x, z, firstItem)) {
+      game.groundItems.tryPlaceItem(x, z, firstItem)
+    }
+    return
+  }
+
+  const currentCount = game.groundItems.getItemCount(x, z)
+  if (currentCount < MAX_GROUND_ITEMS_PER_TILE) {
+    game.groundItems.setTileItems(x, z, currentItem, currentCount + 1)
+    return
+  }
+
+  const nextItem = ((currentItem + 1) % ItemType.SIZE) as ItemType
   if (nextItem === ItemType.None) {
     game.groundItems.clearTile(x, z)
     return
   }
 
-  if (currentItem !== ItemType.None) {
-    game.groundItems.setTileItems(x, z, nextItem, 1)
-    return
-  }
-
-  if (canPlaceGroundItemOnTile(game.world, game.groundItems, x, z, nextItem)) {
-    game.groundItems.tryPlaceItem(x, z, nextItem)
-  }
+  game.groundItems.setTileItems(x, z, nextItem, 1)
 }

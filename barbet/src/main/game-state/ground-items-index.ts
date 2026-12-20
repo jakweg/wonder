@@ -6,26 +6,29 @@ import { World } from '@game/world/world'
 import { decodeArray, encodeArray } from '@utils/persistence/serializers'
 import { createNewBuffer } from '@utils/shared-memory'
 
-// TODO: increase when supporting multiple items of same type per tile
-export const MAX_GROUND_ITEMS_PER_TILE = 1
+export const MAX_GROUND_ITEMS_PER_TILE = 3
+export const COUNT_BYTES_PER_CHUNK = TILES_PER_CHUNK / 4
 
-const ITEM_TYPE_MASK = 0xff
-const SHIFT_BITS_COUNT = 8
+const PACKED_COUNT_MASK = 0b11
+const MAX_ENCODABLE_ITEM_TYPES = 256
 
-export const unpackTileItemType = (packed: number): ItemType => {
-  return (packed & ITEM_TYPE_MASK) as ItemType
+if (ItemType.SIZE > MAX_ENCODABLE_ITEM_TYPES) {
+  throw new Error(`ItemType.SIZE (${ItemType.SIZE}) exceeds 8-bit limit (${MAX_ENCODABLE_ITEM_TYPES})`)
 }
 
-export const unpackTileItemCount = (packed: number): number => {
-  return packed >>> SHIFT_BITS_COUNT
+export const readPackedTileCount = (packedCounts: Uint8Array, tileIndex: number): number => {
+  return (packedCounts[tileIndex >>> 2]! >>> ((tileIndex & 3) << 1)) & PACKED_COUNT_MASK
+}
+
+export const writePackedTileCount = (packedCounts: Uint8Array, tileIndex: number, count: number): void => {
+  const byteIndex = tileIndex >>> 2
+  const bitShift = (tileIndex & 3) << 1
+  const cleared = packedCounts[byteIndex]! & ~(PACKED_COUNT_MASK << bitShift)
+  packedCounts[byteIndex] = cleared | ((count & PACKED_COUNT_MASK) << bitShift)
 }
 
 const isPlaceableItemType = (type: ItemType): boolean => {
-  return type !== ItemType.None && type < ItemType.SIZE
-}
-
-const packTileItem = (type: ItemType, count: number): number => {
-  return ((count & 0xff) << SHIFT_BITS_COUNT) | (type & ITEM_TYPE_MASK)
+  return type !== ItemType.None && (type | 0) === type && type > 0 && type < ItemType.SIZE
 }
 
 export class GroundItemsIndex implements GameStatePiece {
@@ -34,15 +37,12 @@ export class GroundItemsIndex implements GameStatePiece {
   private constructor(
     private readonly isNonUpdatable: boolean,
     public readonly sizeLevel: WorldSizeLevel,
-    public readonly rawTileData: Uint16Array,
-    private readonly tileDataBuffer: SharedArrayBuffer,
+    public readonly rawItemTypes: Uint8Array,
+    public readonly rawItemCounts: Uint8Array,
     /** Occupied tile count per chunk, used to skip empty chunks without scanning tiles. */
     public readonly chunkOccupiedCounts: Uint16Array,
-    private readonly chunkOccupiedCountsBuffer: SharedArrayBuffer,
     public readonly chunkModificationIds: Uint16Array,
-    private readonly chunkModificationIdsBuffer: SharedArrayBuffer,
     private readonly changeVersion: Uint32Array,
-    private readonly changeVersionBuffer: SharedArrayBuffer,
   ) {
     this.blocksPerAxis = sizeLevel * GENERIC_CHUNK_SIZE
   }
@@ -54,51 +54,34 @@ export class GroundItemsIndex implements GameStatePiece {
   public static createNew(sizeLevel: WorldSizeLevel): GroundItemsIndex {
     const numberOfChunks = sizeLevel * sizeLevel
     const numberOfTiles = numberOfChunks * TILES_PER_CHUNK
+    const numberOfCountBytes = numberOfChunks * COUNT_BYTES_PER_CHUNK
 
-    const tileDataBuffer = createNewBuffer(numberOfTiles * Uint16Array.BYTES_PER_ELEMENT)
-    const rawTileData = new Uint16Array(tileDataBuffer)
-
-    const chunkOccupiedCountsBuffer = createNewBuffer(numberOfChunks * Uint16Array.BYTES_PER_ELEMENT)
-    const chunkOccupiedCounts = new Uint16Array(chunkOccupiedCountsBuffer)
-
-    const chunkModificationIdsBuffer = createNewBuffer(numberOfChunks * Uint16Array.BYTES_PER_ELEMENT)
-    const chunkModificationIds = new Uint16Array(chunkModificationIdsBuffer)
-
-    const changeVersionBuffer = createNewBuffer(Uint32Array.BYTES_PER_ELEMENT)
-    const changeVersion = new Uint32Array(changeVersionBuffer)
+    const rawItemTypes = new Uint8Array(createNewBuffer(numberOfTiles * Uint8Array.BYTES_PER_ELEMENT))
+    const rawItemCounts = new Uint8Array(createNewBuffer(numberOfCountBytes * Uint8Array.BYTES_PER_ELEMENT))
+    const chunkOccupiedCounts = new Uint16Array(createNewBuffer(numberOfChunks * Uint16Array.BYTES_PER_ELEMENT))
+    const chunkModificationIds = new Uint16Array(createNewBuffer(numberOfChunks * Uint16Array.BYTES_PER_ELEMENT))
+    const changeVersion = new Uint32Array(createNewBuffer(Uint32Array.BYTES_PER_ELEMENT))
 
     return new GroundItemsIndex(
       false,
       sizeLevel,
-      rawTileData,
-      tileDataBuffer,
+      rawItemTypes,
+      rawItemCounts,
       chunkOccupiedCounts,
-      chunkOccupiedCountsBuffer,
       chunkModificationIds,
-      chunkModificationIdsBuffer,
       changeVersion,
-      changeVersionBuffer,
     )
   }
 
   public static fromReceived(object: any): GroundItemsIndex {
-    const sizeLevel = object.sizeLevel as WorldSizeLevel
-    const tileDataBuffer = object.tileDataBuffer as SharedArrayBuffer
-    const chunkOccupiedCountsBuffer = object.chunkOccupiedCountsBuffer as SharedArrayBuffer
-    const chunkModificationIdsBuffer = object.chunkModificationIdsBuffer as SharedArrayBuffer
-    const changeVersionBuffer = object.changeVersionBuffer as SharedArrayBuffer
-
     return new GroundItemsIndex(
       true,
-      sizeLevel,
-      new Uint16Array(tileDataBuffer),
-      tileDataBuffer,
-      new Uint16Array(chunkOccupiedCountsBuffer),
-      chunkOccupiedCountsBuffer,
-      new Uint16Array(chunkModificationIdsBuffer),
-      chunkModificationIdsBuffer,
-      new Uint32Array(changeVersionBuffer),
-      changeVersionBuffer,
+      object.sizeLevel as WorldSizeLevel,
+      new Uint8Array(object.itemTypesBuffer as SharedArrayBuffer),
+      new Uint8Array(object.itemCountsBuffer as SharedArrayBuffer),
+      new Uint16Array(object.chunkOccupiedCountsBuffer as SharedArrayBuffer),
+      new Uint16Array(object.chunkModificationIdsBuffer as SharedArrayBuffer),
+      new Uint32Array(object.changeVersionBuffer as SharedArrayBuffer),
     )
   }
 
@@ -106,60 +89,72 @@ export class GroundItemsIndex implements GameStatePiece {
     const sizeLevel = object['sizeLevel'] as WorldSizeLevel
     const numberOfChunks = sizeLevel * sizeLevel
     const numberOfTiles = numberOfChunks * TILES_PER_CHUNK
+    const numberOfCountBytes = numberOfChunks * COUNT_BYTES_PER_CHUNK
 
-    const rawTileData = decodeArray(object['rawTileData'], true, Uint16Array)
-    if (rawTileData.length !== numberOfTiles) {
-      throw new Error(`Expected ${numberOfTiles} ground item tiles, got ${rawTileData.length}`)
+    const rawItemTypes = decodeArray(object['rawItemTypes'], true, Uint8Array)
+    if (rawItemTypes.length !== numberOfTiles) {
+      throw new Error(`Expected ${numberOfTiles} ground item type tiles, got ${rawItemTypes.length}`)
     }
-    const tileDataBuffer = rawTileData['buffer'] as unknown as SharedArrayBuffer
 
-    const chunkOccupiedCountsBuffer = createNewBuffer(numberOfChunks * Uint16Array.BYTES_PER_ELEMENT)
-    const chunkOccupiedCounts = new Uint16Array(chunkOccupiedCountsBuffer)
+    const rawItemCounts = decodeArray(object['rawItemCounts'], true, Uint8Array)
+    if (rawItemCounts.length !== numberOfCountBytes) {
+      throw new Error(`Expected ${numberOfCountBytes} ground item count bytes, got ${rawItemCounts.length}`)
+    }
+
+    const chunkOccupiedCounts = new Uint16Array(createNewBuffer(numberOfChunks * Uint16Array.BYTES_PER_ELEMENT))
 
     for (let chunkIndex = 0; chunkIndex < numberOfChunks; chunkIndex++) {
       let occupiedCount = 0
       const startIndex = chunkIndex * TILES_PER_CHUNK
       const endIndex = startIndex + TILES_PER_CHUNK
       for (let tileIndex = startIndex; tileIndex < endIndex; tileIndex++) {
-        if (rawTileData[tileIndex]! !== 0) occupiedCount++
+        const type = rawItemTypes[tileIndex]! as ItemType
+        const count = readPackedTileCount(rawItemCounts, tileIndex)
+        if (type === ItemType.None) {
+          if (count !== 0) {
+            throw new Error(`Invalid serialized ground item count ${count} for empty tile at index ${tileIndex}`)
+          }
+          continue
+        }
+
+        if (!isPlaceableItemType(type) || count < 1 || count > MAX_GROUND_ITEMS_PER_TILE) {
+          throw new Error(`Invalid serialized ground item (${type}, ${count}) at index ${tileIndex}`)
+        }
+        occupiedCount++
       }
       chunkOccupiedCounts[chunkIndex] = occupiedCount
     }
 
-    const chunkModificationIdsBuffer = createNewBuffer(numberOfChunks * Uint16Array.BYTES_PER_ELEMENT)
-    const chunkModificationIds = new Uint16Array(chunkModificationIdsBuffer)
-
-    const changeVersionBuffer = createNewBuffer(Uint32Array.BYTES_PER_ELEMENT)
-    const changeVersion = new Uint32Array(changeVersionBuffer)
+    const chunkModificationIds = new Uint16Array(createNewBuffer(numberOfChunks * Uint16Array.BYTES_PER_ELEMENT))
+    const changeVersion = new Uint32Array(createNewBuffer(Uint32Array.BYTES_PER_ELEMENT))
 
     return new GroundItemsIndex(
       false,
       sizeLevel,
-      rawTileData,
-      tileDataBuffer,
+      rawItemTypes,
+      rawItemCounts,
       chunkOccupiedCounts,
-      chunkOccupiedCountsBuffer,
       chunkModificationIds,
-      chunkModificationIdsBuffer,
       changeVersion,
-      changeVersionBuffer,
     )
   }
 
   public [PASS](): unknown {
     return {
       sizeLevel: this.sizeLevel,
-      tileDataBuffer: this.tileDataBuffer,
-      chunkOccupiedCountsBuffer: this.chunkOccupiedCountsBuffer,
-      chunkModificationIdsBuffer: this.chunkModificationIdsBuffer,
-      changeVersionBuffer: this.changeVersionBuffer,
+      itemTypesBuffer: this.rawItemTypes['buffer'],
+      itemCountsBuffer: this.rawItemCounts['buffer'],
+      chunkOccupiedCountsBuffer: this.chunkOccupiedCounts['buffer'],
+      chunkModificationIdsBuffer: this.chunkModificationIds['buffer'],
+      changeVersionBuffer: this.changeVersion['buffer'],
     }
   }
 
   public [SERIALIZE](): unknown {
     return {
       'sizeLevel': this.sizeLevel,
-      'rawTileData': encodeArray(this.rawTileData),
+      'rawItemTypes': encodeArray(this.rawItemTypes),
+      'rawItemCounts': encodeArray(this.rawItemCounts),
     }
   }
 
@@ -167,21 +162,21 @@ export class GroundItemsIndex implements GameStatePiece {
     if (this.areCoordsInvalid(x, z)) return ItemType.None
     const chunkIndex = this.calculateChunkIndex_unsafe(x, z)
     const tileIndex = this.calculateTileIndex_unsafe(x, z, chunkIndex)
-    return unpackTileItemType(this.rawTileData[tileIndex]!)
+    return this.rawItemTypes[tileIndex]! as ItemType
   }
 
   public getItemCount(x: number, z: number): number {
     if (this.areCoordsInvalid(x, z)) return 0
     const chunkIndex = this.calculateChunkIndex_unsafe(x, z)
     const tileIndex = this.calculateTileIndex_unsafe(x, z, chunkIndex)
-    return unpackTileItemCount(this.rawTileData[tileIndex]!)
+    return readPackedTileCount(this.rawItemCounts, tileIndex)
   }
 
   public hasItem(x: number, z: number): boolean {
     if (this.areCoordsInvalid(x, z)) return false
     const chunkIndex = this.calculateChunkIndex_unsafe(x, z)
     const tileIndex = this.calculateTileIndex_unsafe(x, z, chunkIndex)
-    return this.rawTileData[tileIndex]! !== 0
+    return this.rawItemTypes[tileIndex]! !== ItemType.None
   }
 
   public canPlaceItem(x: number, z: number, type: ItemType): boolean {
@@ -190,12 +185,10 @@ export class GroundItemsIndex implements GameStatePiece {
 
     const chunkIndex = this.calculateChunkIndex_unsafe(x, z)
     const tileIndex = this.calculateTileIndex_unsafe(x, z, chunkIndex)
-    const packed = this.rawTileData[tileIndex]!
-    if (packed === 0) return true
+    const currentType = this.rawItemTypes[tileIndex]! as ItemType
+    if (currentType === ItemType.None) return true
 
-    const existingType = unpackTileItemType(packed)
-    const existingCount = unpackTileItemCount(packed)
-    return existingType === type && existingCount < MAX_GROUND_ITEMS_PER_TILE
+    return currentType === type && readPackedTileCount(this.rawItemCounts, tileIndex) < MAX_GROUND_ITEMS_PER_TILE
   }
 
   public getChunkOccupiedCount(chunkIndex: number): number {
@@ -208,9 +201,14 @@ export class GroundItemsIndex implements GameStatePiece {
     return this.chunkModificationIds[chunkIndex]!
   }
 
-  public getChunkTileDataOffset(chunkIndex: number): number {
+  public getChunkItemTypesOffset(chunkIndex: number): number {
     this.validateChunkIndex(chunkIndex)
     return (chunkIndex * TILES_PER_CHUNK) | 0
+  }
+
+  public getChunkItemCountsOffset(chunkIndex: number): number {
+    this.validateChunkIndex(chunkIndex)
+    return (chunkIndex * COUNT_BYTES_PER_CHUNK) | 0
   }
 
   public tryPlaceItem(x: number, z: number, type: ItemType): boolean {
@@ -220,17 +218,16 @@ export class GroundItemsIndex implements GameStatePiece {
 
     const chunkIndex = this.calculateChunkIndex_unsafe(x, z)
     const tileIndex = this.calculateTileIndex_unsafe(x, z, chunkIndex)
-    const packed = this.rawTileData[tileIndex]!
-    if (packed === 0) {
-      this.writeTilePacked(chunkIndex, tileIndex, packTileItem(type, 1))
+    const currentType = this.rawItemTypes[tileIndex]! as ItemType
+    if (currentType === ItemType.None) {
+      this.writeTileState(chunkIndex, tileIndex, type, 1)
       return true
     }
 
-    const existingType = unpackTileItemType(packed)
-    const existingCount = unpackTileItemCount(packed)
-    if (existingType !== type || existingCount >= MAX_GROUND_ITEMS_PER_TILE) return false
+    const currentCount = readPackedTileCount(this.rawItemCounts, tileIndex)
+    if (currentType !== type || currentCount >= MAX_GROUND_ITEMS_PER_TILE) return false
 
-    this.writeTilePacked(chunkIndex, tileIndex, packTileItem(existingType, existingCount + 1))
+    this.writeTileState(chunkIndex, tileIndex, currentType, currentCount + 1)
     return true
   }
 
@@ -241,16 +238,13 @@ export class GroundItemsIndex implements GameStatePiece {
 
     const chunkIndex = this.calculateChunkIndex_unsafe(x, z)
     const tileIndex = this.calculateTileIndex_unsafe(x, z, chunkIndex)
-    const packed = this.rawTileData[tileIndex]!
-    if (packed === 0) return false
+    const currentType = this.rawItemTypes[tileIndex]! as ItemType
+    const currentCount = readPackedTileCount(this.rawItemCounts, tileIndex)
+    if (currentType !== expectedType || currentCount <= 0) return false
 
-    const existingType = unpackTileItemType(packed)
-    const existingCount = unpackTileItemCount(packed)
-    if (existingType !== expectedType || existingCount <= 0) return false
-
-    const nextCount = existingCount - 1
-    const nextPacked = nextCount === 0 ? 0 : packTileItem(existingType, nextCount)
-    this.writeTilePacked(chunkIndex, tileIndex, nextPacked)
+    const nextCount = currentCount - 1
+    const nextType = nextCount === 0 ? ItemType.None : currentType
+    this.writeTileState(chunkIndex, tileIndex, nextType, nextCount)
     return true
   }
 
@@ -270,8 +264,7 @@ export class GroundItemsIndex implements GameStatePiece {
 
     const chunkIndex = this.calculateChunkIndex_unsafe(x, z)
     const tileIndex = this.calculateTileIndex_unsafe(x, z, chunkIndex)
-    const nextPacked = count === 0 ? 0 : packTileItem(type, count)
-    this.writeTilePacked(chunkIndex, tileIndex, nextPacked)
+    this.writeTileState(chunkIndex, tileIndex, type, count)
   }
 
   public clearTile(x: number, z: number): void {
@@ -280,17 +273,24 @@ export class GroundItemsIndex implements GameStatePiece {
 
     const chunkIndex = this.calculateChunkIndex_unsafe(x, z)
     const tileIndex = this.calculateTileIndex_unsafe(x, z, chunkIndex)
-    this.writeTilePacked(chunkIndex, tileIndex, 0)
+    this.writeTileState(chunkIndex, tileIndex, ItemType.None, 0)
   }
 
-  private writeTilePacked(chunkIndex: number, tileIndex: number, nextPacked: number): void {
-    const previousPacked = this.rawTileData[tileIndex]!
-    if (previousPacked === nextPacked) return
+  private writeTileState(chunkIndex: number, tileIndex: number, nextType: ItemType, nextCount: number): void {
+    const previousType = this.rawItemTypes[tileIndex]! as ItemType
+    const previousCount = readPackedTileCount(this.rawItemCounts, tileIndex)
+    if (previousType === nextType && previousCount === nextCount) return
 
-    this.rawTileData[tileIndex] = nextPacked
-    if (previousPacked === 0 && nextPacked !== 0) {
+    if (previousType !== nextType) {
+      this.rawItemTypes[tileIndex] = nextType
+    }
+    if (previousCount !== nextCount) {
+      writePackedTileCount(this.rawItemCounts, tileIndex, nextCount)
+    }
+
+    if (previousType === ItemType.None && nextType !== ItemType.None) {
       this.chunkOccupiedCounts[chunkIndex]!++
-    } else if (previousPacked !== 0 && nextPacked === 0) {
+    } else if (previousType !== ItemType.None && nextType === ItemType.None) {
       this.chunkOccupiedCounts[chunkIndex]!--
     }
 

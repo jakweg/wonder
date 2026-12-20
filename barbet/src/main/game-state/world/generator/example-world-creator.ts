@@ -147,15 +147,22 @@ const placeDebugFeatures = (game: GameStateImplementation) => {
 
   for (const index of game.world.rawHeightData.keys()) game.world.rawHeightData[index]! += 3
 
-  groundItems.setTileItems(8, 8, ItemType.WoodLog, 1)
-  groundItems.setTileItems(9, 8, ItemType.Brick, 1)
-  groundItems.setTileItems(10, 8, ItemType.Hay, 1)
+  // Showcase 1/2/3-item stacks for WoodLog, Brick, and Hay near the starting Steves
+  groundItems.setTileItems(8, 6, ItemType.WoodLog, 1)
+  groundItems.setTileItems(9, 6, ItemType.WoodLog, 2)
+  groundItems.setTileItems(10, 6, ItemType.WoodLog, 3)
+  groundItems.setTileItems(8, 7, ItemType.Brick, 1)
+  groundItems.setTileItems(9, 7, ItemType.Brick, 2)
+  groundItems.setTileItems(10, 7, ItemType.Brick, 3)
+  groundItems.setTileItems(8, 8, ItemType.Hay, 1)
+  groundItems.setTileItems(9, 8, ItemType.Hay, 2)
+  groundItems.setTileItems(10, 8, ItemType.Hay, 3)
   groundItems.setTileItems(17, 14, ItemType.WoodLog, 1)
-  groundItems.setTileItems(16, 14, ItemType.Brick, 1)
-  groundItems.setTileItems(15, 14, ItemType.Hay, 1)
-  groundItems.setTileItems(14, 14, ItemType.WoodLog, 1)
+  groundItems.setTileItems(16, 14, ItemType.Brick, 2)
+  groundItems.setTileItems(15, 14, ItemType.Hay, 3)
+  groundItems.setTileItems(14, 14, ItemType.WoodLog, 3)
   groundItems.setTileItems(13, 14, ItemType.Brick, 1)
-  groundItems.setTileItems(3, 3, ItemType.Hay, 1)
+  groundItems.setTileItems(3, 3, ItemType.Hay, 2)
 
   // Test slimes within SuperTiny world bounds (0..31) covering the 16-step size spectrum (0..15 -> 0.4x..1.9x)
   spawnSlimeEntity(game, { x: 12, z: 10, size: 15, color: SlimeColorId.Purple, facing: Direction.PositiveXNegativeZ })
@@ -212,8 +219,14 @@ const placeMoreRealTerrain = (game: GameStateImplementation) => {
     })
   }
   groundItems.setTileItems(67, 77, ItemType.WoodLog, 1)
-  groundItems.setTileItems(68, 77, ItemType.Brick, 1)
-  groundItems.setTileItems(69, 77, ItemType.Hay, 1)
+  groundItems.setTileItems(68, 77, ItemType.WoodLog, 2)
+  groundItems.setTileItems(69, 77, ItemType.WoodLog, 3)
+  groundItems.setTileItems(67, 78, ItemType.Brick, 1)
+  groundItems.setTileItems(68, 78, ItemType.Brick, 2)
+  groundItems.setTileItems(69, 78, ItemType.Brick, 3)
+  groundItems.setTileItems(67, 79, ItemType.Hay, 1)
+  groundItems.setTileItems(68, 79, ItemType.Hay, 2)
+  groundItems.setTileItems(69, 79, ItemType.Hay, 3)
 }
 
 export function fillEmptyWorldWithDefaultData(game: GameStateImplementation) {
