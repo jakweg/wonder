@@ -34,6 +34,7 @@ Rigged entities in `barbet/` evaluate animations on the GPU from a single shared
 2. **Author the clip in `@3d/elements/<entity>/animations/`:**
    - Use `defineAnimationClip<EntityBoneName>({ blendInTicks, stepMovement, ambientWeight, rootOffset, tracks, evaluate })`.
    - Use `oscillateBoneTrack` for repeated swings (waving, chopping, harvesting, rowing) and `mirrorClipLeftRight(rightClip, MIRROR_BONES)` for left/right symmetry.
+   - For derivative locomotion sets (e.g. carry poses in `elements/steve/animations/carry.ts`), compose at bake time by calling `baseClip.evaluate?.(progress, pose)` and layering upper-body/torso overrides — zero `@3d/skeletal/` core changes, automatic freeze-frame `nlerp` cross-fading (e.g. `ReachDown → Carry*Idle`), and exact held-item FK sync.
    - Register in `animations/index.ts`: `registerClipRecord` checks exhaustiveness against `<Entity>AnimationId.SIZE` at compile time.
 3. **Trigger from CPU activity (`game-state/entities/activities/<entity>/`):**
    - Call `game.entities.setSkeletalAnimation(self, <Entity>AnimationId.NewClip, game.currentTick)` (and `game.entities.resetHeadLook(self, game.currentTick)` if idle head glances should recenter).
@@ -47,7 +48,7 @@ Rigged entities in `barbet/` evaluate animations on the GPU from a single shared
    - Add `case EntityKind.<Entity>:` to `getSkeletalAnimationDuration` and `isSkeletalAnimationLooping` in `stores/skeletal-animation.ts`.
 2. **Skeleton & Mesh (`@3d/elements/<entity>/mesh.ts`):**
    - Declare bones in `defineSkeleton({ ... })` with **parents listed before children**.
-   - Reference parents with mangle-safe `BoneRef` objects (`parent: { Hull: true }`), **never** string literals (`parent: 'Hull'`).
+   - Reference parents and config targets as mangle-safe `BoneRef` objects (`parent: { Hull: true }`), **never** string literals (`parent: 'Hull'`). When reading bone indices directly in TS/shaders, dot-access `skeleton.boneIndexByName.Head` IS mangle-safe (both sides mangle identically — no `resolveBoneIndex` wrapper needed).
    - `paletteSlot` on each cube is an integer material/palette slot resolved per-instance in GLSL (overlap joints by ~`0.5–0.8` model pixels so pitching/bending never opens seam gaps).
 3. **Clips (`@3d/elements/<entity>/animations/index.ts`):**
    - Call `registerClipRecord(skeleton, <Entity>AnimationId.SIZE, { ... }, getDuration, isLooping)`.
@@ -64,3 +65,4 @@ Rigged entities in `barbet/` evaluate animations on the GPU from a single shared
 - **Current Pose Atlas channels:** Bone tracks currently bake pivot rotations (`pitch`, `yaw`, `roll` -> 1 quaternion row per bone) plus clip-level `rootOffset` (`1 + boneCount` rows per clip); per-bone `offset` and `scale` channels are not yet supported.
 - **Portable WebGL2 limits & zero-gap layout:** Chrome/ANGLE enforces `MAX_VERTEX_ATTRIBS = 16`. Keep total vertex + instance attribute count `<= 16` by packing related scalars into `uvec2`/`uvec3`/`uvec4`, and preserve `4B -> 2B -> 1B` component-size ordering so interleaved strides have zero alignment gaps.
 - **Core WebGL 2.0 (`#version 300 es`) only:** Rely only on standard ES 3.0 features (`RGBA16F` + `RGBA` + `FLOAT` with `LINEAR` filtering, `textureLod(..., 0.0)`, `textureSize(..., 0)`). Never assume optional extensions without a fallback.
+- **Shared helpers & rigid attachment passes:** `ultimate-gpu-pipeline.ts` injects `PI` and `rotationVectors` globally into every shader; reuse `generateSkeletalCommonHelpersGlsl()` (`skeletal/glsl-rig.ts`) and Steve's `steveBodyProportionHelpersGlsl` / `steveArmBreathingHelperGlsl` (`elements/steve/shaders.ts`). See `elements/steve-held-items/` for attaching rigid meshes to skeleton bones using a single static mega-VBO + `drawArraysInstancedRange`.

@@ -8,61 +8,74 @@ description: >-
 
 # `barbet` Build, Property Mangling, and Verification
 
-`barbet/` has no `package.json`; build tooling lives in `/workspaces/wonder/encytem` (`esbuild` + `compile-enums.ts`), and formatting config lives in `/workspaces/wonder/barbet/.prettierrc.json`. Avoid `/workspaces/wonder/slimeworm/node_modules/.bin/{tsc,prettier}` (outdated TS 4.7 / Prettier 2).
+`barbet/` has no `package.json`; build tooling lives in `encytem/` (`esbuild` + `compile-enums.ts`), and formatting config lives in `barbet/.prettierrc.json`. Avoid `slimeworm/node_modules/.bin/{tsc,prettier}` (outdated TS 4.7 / Prettier 2).
+
+If the host `PATH` has no `node`, run commands inside the dev-compiler container where `/app/barbet` maps to `barbet/` (Node v24+, `prettier`, `esbuild`):
+
+```bash
+docker exec -u 1000:1000 encytem-dev-compiler-1 sh -c 'cd /app/barbet && ...'
+```
 
 ## 1. Property Mangling Guardrails (`mangleProps: /./`)
 
-Production builds (`encytem/src/build/index.ts`) run a second `esbuild` pass with `mangleProps: /./` reserved against `barbet/src/build/exclude-from-mangling.txt`:
+Production builds (`encytem/src/build/index.ts`) run a second `esbuild` pass across all **7 entrypoints** (`main`, `network-worker`, `update-worker`, `render-worker`, `render-helper-worker`, `feature-environments/{single,multi}-threaded`) in one call with a **shared `mangleCache`** reserved against `barbet/src/build/exclude-from-mangling.txt`:
 
-- **Never look up object properties via string literals** (e.g. `bones['Torso']` breaks when `{ Torso: ... }` mangles to `{ Xt: ... }`). Use single-key object references (`{ Torso: true }`) extracted via `Object.keys(ref)[0]` so definition and usage mangle identically, or numeric `const enum` indices.
-- **Keep `exclude-from-mangling.txt` up to date:** When introducing a standard WebGL2, DOM, or JS built-in property/method not yet listed in `barbet/src/build/exclude-from-mangling.txt`, add it in alphabetical order (or bracket-quote one-off dynamic accesses like `Object['assign']`).
+- **Dot-access vs. string lookups:** Direct dot-access on mangled objects (e.g. `steveSkeleton.boneIndexByName.Head`, or `task.layout.elementOffsets.packedTile` structured-cloned across workers) is **mangle-safe** because all entrypoints share one `mangleCache`. Never look up mangled properties via dynamic string literals (`bones['Head']` breaks); use `BoneRef` (`{ Torso: true }`) when passing bone names as values, or numeric `const enum` indices.
+- **Keep `exclude-from-mangling.txt` ASCII-sorted and current:** When introducing a standard WebGL2, DOM, or JS built-in property/method not yet listed in `barbet/src/build/exclude-from-mangling.txt`, add it in ASCII alphabetical order (`LC_ALL=C sort -c barbet/src/build/exclude-from-mangling.txt`) or bracket-quote one-off accesses (`arr['buffer']`, `Object['assign']`). Note `TypedArray.prototype.buffer` is **not** excluded — always write `arr['buffer']`.
+- **Single-level `/* @__PURE__ */` & worker tree-shaking:** When `.2bc.json` files in `game-state/` reference pure-TS `@3d` geometry (e.g. `items.2bc.json`), wrap each exported geometry builder in a single `/* @__PURE__ */` call and verify prod `main.js`, `update-worker.js`, `network-worker.js`, and `multi-threaded.js` contain **0 bytes** of `3d-stuff`, while `render-helper-worker.js` pulls **0** WebGL/DOM/UI code.
+- **Known `ultimate-gpu-pipeline.ts` notes:** `getGlName` ignores `normalize: true` (emits `in uvec*` while binding float `vertexAttribPointer`) — prefer unnormalized integer attributes scaled in the vertex shader. Use `program.drawArraysInstancedRange(firstVertex, vertexCount, baseInstance, instanceCount)` for core-WebGL2 base-instance offsets.
 
 ## 2. Compile `.2bc.json` Without Clobbering Other Files
 
 See the `enum-compiler-2bc` skill for schema details. Because `barbet/` has no local `node_modules/.bin/prettier`, running `compile-enums.ts` directly inside `barbet/` overwrites **all** generated `.ts` files unformatted. Compile modified `.2bc.json` files in an isolated `/tmp` directory, copy the output `.ts` back, and format with `barbet/.prettierrc.json`:
 
 ```bash
-ESBUILD="/workspaces/wonder/encytem/node_modules/.bin/esbuild"
-"$ESBUILD" /workspaces/wonder/encytem/src/build/compile-enums.ts \
+# Run from repo root (or /app inside encytem-dev-compiler-1):
+ESBUILD="encytem/node_modules/.bin/esbuild"
+"$ESBUILD" encytem/src/build/compile-enums.ts \
   --bundle --platform=node --format=esm --outfile=/tmp/compile-enums.mjs
 rm -rf /tmp/compile-2bc && mkdir -p /tmp/compile-2bc/src
-cp /workspaces/wonder/barbet/src/path/to/file.2bc.json /tmp/compile-2bc/src/
+cp barbet/src/path/to/file.2bc.json /tmp/compile-2bc/src/
 (cd /tmp/compile-2bc && node /tmp/compile-enums.mjs)
-cp /tmp/compile-2bc/src/<output-file>.ts /workspaces/wonder/barbet/src/path/to/<output-file>.ts
+cp /tmp/compile-2bc/src/<output-file>.ts barbet/src/path/to/<output-file>.ts
 rm -rf /tmp/compile-2bc /tmp/compile-enums.mjs
-npx --yes -p prettier prettier --config /workspaces/wonder/barbet/.prettierrc.json \
-  --write /workspaces/wonder/barbet/src/path/to/<output-file>.ts
+npx --yes -p prettier prettier --config barbet/.prettierrc.json \
+  --write barbet/src/path/to/<output-file>.ts
 ```
 
 ## 3. Format & Typecheck (`prettier` + `tsc --noEmit`)
 
-Always pass `--config /workspaces/wonder/barbet/.prettierrc.json` (especially for files outside `barbet/`):
+Always pass `--config barbet/.prettierrc.json` (especially for files outside `barbet/`):
 
 ```bash
-cd /workspaces/wonder/barbet && \
+cd barbet && \
 npx --yes -p prettier prettier --config .prettierrc.json --write <touched-files...> && \
-npx --yes -p typescript tsc --noEmit
+HOME=/tmp npx --yes -p typescript tsc --noEmit
 ```
 
-## 4. Bundle Entrypoints & Run Headless Node Verification
+## 4. Bundle Entrypoints & 3-Mode Headless Node Verification
 
-Bundling `barbet` modules with `esbuild` requires `_C_*` build constants. When running headless tests in Node, stub browser globals (`location`, `self`, `localStorage`) read at module init:
+Bundling `barbet` modules with `esbuild` requires `_C_*` build constants. When running headless tests in Node, stub browser globals (`location`, `self`, `localStorage`) read at module init. For non-trivial changes, run headless verification in **all 3 modes**: `DEBUG=true`, `DEBUG=false`, and a 2-pass prod `mangleProps: /./` build using `barbet/src/build/exclude-from-mangling.txt` (cleaning up `/tmp` scratch files afterward).
 
 ```bash
-ESBUILD="/workspaces/wonder/encytem/node_modules/.bin/esbuild"
+ESBUILD="encytem/node_modules/.bin/esbuild" # or /app/encytem/node_modules/.bin/esbuild in container
 DEFINES="--define:_C_DEBUG=true --define:_C_JS_ROOT='\"\"' --define:_C_COMMIT_HASH='\"dev\"' --define:_C_CODE_STATS_LINES_COUNT=0"
 BANNER="--banner:js=globalThis.location={};globalThis.self=globalThis;globalThis.localStorage={getItem:()=>null,setItem:()=>{}};"
 
 # Bundle and run a scratch verification script in Node:
-cd /workspaces/wonder/barbet && \
-"$ESBUILD" /path/to/verify.ts --bundle --platform=node --format=esm \
-  --tsconfig=/workspaces/wonder/barbet/tsconfig.json $DEFINES $BANNER \
+cd barbet && \
+"$ESBUILD" /tmp/verify.ts --bundle --platform=node --format=esm \
+  --tsconfig=tsconfig.json $DEFINES $BANNER \
   --outfile=/tmp/verify.mjs && \
 node /tmp/verify.mjs
 
-# Verify all browser/worker entrypoints bundle cleanly:
-cd /workspaces/wonder/barbet && \
-"$ESBUILD" src/main/entry-points/main.ts src/main/entry-points/update-worker.ts src/main/entry-points/render-worker.ts \
-  --bundle --format=esm --tsconfig=/workspaces/wonder/barbet/tsconfig.json $DEFINES \
+# Verify all 7 browser/worker entrypoints bundle cleanly:
+cd barbet && \
+"$ESBUILD" src/main/entry-points/main.ts src/main/entry-points/network-worker.ts \
+  src/main/entry-points/update-worker.ts src/main/entry-points/render-worker.ts \
+  src/main/entry-points/render-helper-worker.ts \
+  src/main/entry-points/feature-environments/single-threaded.ts \
+  src/main/entry-points/feature-environments/multi-threaded.ts \
+  --bundle --format=esm --tsconfig=tsconfig.json $DEFINES \
   --outdir=/tmp/barbet-dist-check
 ```
