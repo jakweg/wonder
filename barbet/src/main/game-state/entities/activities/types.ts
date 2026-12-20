@@ -13,9 +13,13 @@ export const enum InterruptionResolution {
  * Maps parameterized ActivityIds to their child -> parent completion result types.
  * Activities omitted from this interface default to `null`.
  */
+// TODO: move ActivityResultById into activities.2bc.json once compile-enums supports type maps
 export interface ActivityResultById {
   [ActivityId.Slime_Idle]: unknown
   [ActivityId.Slime_Jump]: number
+  [ActivityId.Steve_WalkPath]: boolean
+  [ActivityId.Steve_PickupItem]: boolean
+  [ActivityId.Steve_PlaceItem]: boolean
 }
 
 export type ActivityResult<Id extends ActivityId> = Id extends keyof ActivityResultById ? ActivityResultById[Id] : null

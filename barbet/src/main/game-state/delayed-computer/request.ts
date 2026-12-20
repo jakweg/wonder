@@ -15,6 +15,7 @@ export interface PathRequest {
   readonly destinationXMax: number
   readonly destinationZMin: number
   readonly destinationZMax: number
+  readonly onlyCardinalAdjacent: boolean
 }
 
 export interface ItemRequest {
@@ -41,6 +42,7 @@ export const encode = (req: Request, destination: Int32Array, offset: number): n
       destination[offset++] = req.destinationXMax
       destination[offset++] = req.destinationZMin
       destination[offset++] = req.destinationZMax
+      destination[offset++] = req.onlyCardinalAdjacent ? 1 : 0
       break
     }
     case RequestType.FindItem: {
@@ -72,6 +74,7 @@ export const decode = (source: Int32Array, offset: number): [Request, number] =>
         destinationXMax: source[offset++]!,
         destinationZMin: source[offset++]!,
         destinationZMax: source[offset++]!,
+        onlyCardinalAdjacent: source[offset++]! === 1,
       }
       break
     }

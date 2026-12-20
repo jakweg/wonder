@@ -9,6 +9,8 @@ export const enum InterruptionType {
   Hungry = 2,
   MoveToPosition = 3,
   Attacked = 4,
+  PickupItem = 5,
+  PlaceItem = 6,
   // Highest-priority cooperative death signal; unwinds active child activities via onAbort
   // so the root handler can clean up and mark the entity for end-of-tick removal.
   Die = 100,
@@ -19,6 +21,8 @@ export type Interruption =
   | { readonly type: InterruptionType.Hungry }
   | { readonly type: InterruptionType.MoveToPosition; readonly targetX: number; readonly targetZ: number }
   | { readonly type: InterruptionType.Attacked; readonly attackerId: EntityId }
+  | { readonly type: InterruptionType.PickupItem; readonly targetX: number; readonly targetZ: number }
+  | { readonly type: InterruptionType.PlaceItem; readonly targetX: number; readonly targetZ: number }
   | { readonly type: InterruptionType.Die }
 
 interface PendingInterruptionRecord {

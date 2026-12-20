@@ -52,12 +52,15 @@ export const decode = (source: Int32Array, offset: number): [Result, number] => 
     case RequestType.FindPath: {
       const found = source[offset++]! === 1
       const directionsLength = source[offset++]!
-      const directions = [...new Array(directionsLength)].map(() => source[offset++]!)
+      const directions: Direction[] = []
+      for (let i = 0; i < directionsLength; i++) {
+        directions.push(source[offset++]! as Direction)
+      }
       object = {
         id,
         type,
         computedAt,
-        found: found,
+        found,
         directions,
       }
       break

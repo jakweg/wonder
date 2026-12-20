@@ -1,6 +1,7 @@
 import { CreateGameResult } from '@entry/feature-environments/loader'
-import { ScheduledAction } from '@game/scheduled-actions'
-import EntityId from 'src/main/game-state/entities/id'
+import { ScheduledAction, ScheduledActionId } from '@game/scheduled-actions'
+import EntityId, { entityId_extractKind } from 'src/main/game-state/entities/id'
+import { EntityKind } from 'src/main/game-state/entities/kind'
 import { onDispose, RoSignal, SideEffect, Transform, Variable } from 'src/main/ui/framework'
 import { QueriesMappedIntoResults } from 'src/main/ui/query'
 import { decodeHoveredEntityIdOrBlock, HoveredTarget, HoveredTargetType } from 'src/main/util/frontend-variables'
@@ -154,10 +155,24 @@ export const createEntitySelection = (dependencies: EntitySelectionDependencies)
     setRequestedIds(EMPTY_ENTITY_IDS)
   }
 
-  const handleRightClick = (_target: HoveredTarget, _event: PointerClickEvent): void => {
-    if (selectedIds.get().length === 0) return
-    // Smart contextual actions (walk/attack/build) will emit semantic ScheduledActions here
-    void dependencies.dispatchAction
+  const findFirstSelectedSteve = (entityIds: readonly EntityId[]): EntityId | null => {
+    for (const entityId of entityIds) {
+      if (entityId_extractKind(entityId) === EntityKind.Steve) return entityId
+    }
+    return null
+  }
+
+  const handleRightClick = (target: HoveredTarget, _event: PointerClickEvent): void => {
+    if (target.type !== HoveredTargetType.Block) return
+    const steveId = findFirstSelectedSteve(selectedIds.get())
+    if (steveId === null) return
+
+    dependencies.dispatchAction({
+      type: ScheduledActionId.CommandSteveToTile,
+      entityId: steveId,
+      targetX: target.x,
+      targetZ: target.z,
+    })
   }
 
   const onPointerClick = (event: PointerClickEvent): void => {

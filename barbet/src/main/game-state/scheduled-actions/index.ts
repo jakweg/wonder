@@ -1,4 +1,5 @@
 import { GameStateImplementation } from '@game'
+import * as CommandSteveToTile from './executors/command-steve-to-tile'
 import * as DebugToggleCarriedItem from './executors/debug-toggle-carried-item'
 import * as DebugToggleGroundItem from './executors/debug-toggle-ground-item'
 import * as KillEntities from './executors/kill-entities'
@@ -9,10 +10,15 @@ export const enum ScheduledActionId {
   TeleportEntities,
   DebugToggleGroundItem,
   DebugToggleCarriedItem,
+  CommandSteveToTile,
 }
 
 export type ScheduledAction =
-  KillEntities.Action | TeleportEntities.Action | DebugToggleGroundItem.Action | DebugToggleCarriedItem.Action
+  | KillEntities.Action
+  | TeleportEntities.Action
+  | DebugToggleGroundItem.Action
+  | DebugToggleCarriedItem.Action
+  | CommandSteveToTile.Action
 
 export const execute = (action: ScheduledAction, game: GameStateImplementation): void => {
   switch (action.type) {
@@ -27,6 +33,9 @@ export const execute = (action: ScheduledAction, game: GameStateImplementation):
       return
     case ScheduledActionId.DebugToggleCarriedItem:
       DebugToggleCarriedItem.execute(action, game)
+      return
+    case ScheduledActionId.CommandSteveToTile:
+      CommandSteveToTile.execute(action, game)
       return
     default:
       throw new Error()

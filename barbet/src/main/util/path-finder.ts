@@ -1,132 +1,158 @@
 import { PathRequest } from '@game/delayed-computer/request'
-import { Direction } from './direction'
-import SortedList from './sorted-list'
+import { Direction, getChangeInXByRotation, getChangeInZByRotation } from './direction'
+import { MinHeap } from './min-heap'
 
 /**
- * Checks if node is walkable
- * Must return true if node exists and is walkable
- * Must return false otherwise
+ * Checks if a single tile is walkable.
  */
-export type WalkableTester = (x: number, y: number) => boolean
+export type WalkableTester = (x: number, z: number) => boolean
 
 /**
- * Simple entity that represents point in 2D
+ * Checks if an entity can step from (fromX, fromZ) in the given 8-way direction.
  */
-export interface Position {
-  x: number
-  y: number
+export type StepWalkableTester = (fromX: number, fromZ: number, direction: Direction) => boolean
+
+const MAX_EXPANDED_NODES = 2048
+const CARDINAL_STEP_COST = 10
+const DIAGONAL_STEP_COST = 14
+
+interface PathNode {
+  readonly x: number
+  readonly z: number
+  readonly costG: number
+  readonly costH: number
+  readonly costF: number
+  readonly parent: PathNode | null
+  readonly directionFromParent: Direction
 }
 
-interface Node extends Position {
-  /**
-   * Distance from starting node
-   */
-  costG: number
-  /**
-   * Distance from end node (heuristic)
-   */
-  costH: number
-  /**
-   * costG + costH
-   */
-  costF: number
-  parent?: Node
-  directionToGetFromParent?: Direction
+const calculateTileKey = (x: number, z: number): number => (x << 16) | (z & 0xffff)
+
+const calculateOctileDistance = (offsetX: number, offsetZ: number): number => {
+  return Math.abs(offsetX - offsetZ) * CARDINAL_STEP_COST + Math.min(offsetX, offsetZ) * DIAGONAL_STEP_COST
 }
 
-export const findPathDirectionsToArea = (req: PathRequest, tester: WalkableTester): Direction[] | null => {
-  const calculateCost = (x1: number, y1: number, x2: number, y2: number): number => {
-    const offsetX = Math.abs(x1 - x2)
-    const offsetY = Math.abs(y1 - y2)
-    const nonDiagonalMoves = Math.abs(offsetX - offsetY)
-    return nonDiagonalMoves * 10 + Math.min(offsetX, offsetY) * 14
+const calculateHeuristic = (x: number, z: number, req: PathRequest): number => {
+  if (req.onlyCardinalAdjacent) {
+    const octile = calculateOctileDistance(Math.abs(x - req.destinationXCenter), Math.abs(z - req.destinationZCenter))
+    return Math.max(0, octile - CARDINAL_STEP_COST)
   }
 
-  const calculateCostG = (x: number, y: number) => calculateCost(x, y, req.startX, req.startZ)
-  const calculateCostH = (x: number, y: number) => calculateCost(x, y, req.destinationXCenter, req.destinationZCenter)
+  const clampedX = Math.max(req.destinationXMin, Math.min(req.destinationXMax, x))
+  const clampedZ = Math.max(req.destinationZMin, Math.min(req.destinationZMax, z))
+  return calculateOctileDistance(Math.abs(x - clampedX), Math.abs(z - clampedZ))
+}
 
-  const createNode = (x: number, y: number, dir?: Direction): Node => {
-    const costG = calculateCostG(x, y)
-    const costH = calculateCostH(x, y)
-    return {
-      x,
-      y,
-      costH,
-      costG,
-      costF: costG + costH,
-      directionToGetFromParent: dir,
+const isGoalTile = (x: number, z: number, req: PathRequest): boolean => {
+  if (req.onlyCardinalAdjacent) {
+    return Math.abs(x - req.destinationXCenter) + Math.abs(z - req.destinationZCenter) === 1
+  }
+  return x >= req.destinationXMin && x <= req.destinationXMax && z >= req.destinationZMin && z <= req.destinationZMax
+}
+
+const hasAnyWalkableGoalTile = (req: PathRequest, canStandOn: WalkableTester): boolean => {
+  if (req.onlyCardinalAdjacent) {
+    const cx = req.destinationXCenter
+    const cz = req.destinationZCenter
+    return canStandOn(cx - 1, cz) || canStandOn(cx + 1, cz) || canStandOn(cx, cz - 1) || canStandOn(cx, cz + 1)
+  }
+
+  for (let x = req.destinationXMin; x <= req.destinationXMax; x++) {
+    for (let z = req.destinationZMin; z <= req.destinationZMax; z++) {
+      if (canStandOn(x, z)) return true
     }
   }
+  return false
+}
 
-  const fCostComparator = (o1: Node, o2: Node) => o1.costF < o2.costF
+const reconstructPath = (goalNode: PathNode): Direction[] => {
+  const directions: Direction[] = []
+  let node: PathNode | null = goalNode
+  while (node !== null && node.parent !== null) {
+    directions.push(node.directionFromParent)
+    node = node.parent
+  }
+  directions.reverse()
+  return directions
+}
 
-  const openNodes: SortedList<Node> = new SortedList<Node>(fCostComparator)
-  const closedNodes: Set<number> = new Set<number>()
-
-  const calculateSetKey = (x: number, y: number): number => (x << 16) | y
-
-  const executeWithWalkableNeighboursNotInClosed = (x: number, y: number, callback: (n: Node) => void) => {
-    const walkable1 = tester(x - 1, y)
-    const walkable2 = tester(x, y - 1)
-    const walkable3 = tester(x + 1, y)
-    const walkable4 = tester(x, y + 1)
-
-    if (walkable1 && !closedNodes.has(calculateSetKey(x - 1, y))) callback(createNode(x - 1, y, Direction.NegativeX))
-
-    if (walkable2 && !closedNodes.has(calculateSetKey(x, y - 1))) callback(createNode(x, y - 1, Direction.NegativeZ))
-
-    if (walkable3 && !closedNodes.has(calculateSetKey(x + 1, y))) callback(createNode(x + 1, y, Direction.PositiveX))
-
-    if (walkable4 && !closedNodes.has(calculateSetKey(x, y + 1))) callback(createNode(x, y + 1, Direction.PositiveZ))
-
-    if (walkable1 && walkable2 && tester(x - 1, y - 1) && !closedNodes.has(calculateSetKey(x - 1, y - 1)))
-      callback(createNode(x - 1, y - 1, Direction.NegativeXNegativeZ))
-
-    if (walkable1 && walkable4 && tester(x - 1, y + 1) && !closedNodes.has(calculateSetKey(x - 1, y + 1)))
-      callback(createNode(x - 1, y + 1, Direction.NegativeXPositiveZ))
-
-    if (walkable3 && walkable2 && tester(x + 1, y - 1) && !closedNodes.has(calculateSetKey(x + 1, y - 1)))
-      callback(createNode(x + 1, y - 1, Direction.PositiveXNegativeZ))
-
-    if (walkable3 && walkable4 && tester(x + 1, y + 1) && !closedNodes.has(calculateSetKey(x + 1, y + 1)))
-      callback(createNode(x + 1, y + 1, Direction.PositiveXPositiveZ))
+export const findPathDirectionsToArea = (
+  req: PathRequest,
+  canStep: StepWalkableTester,
+  canStandOn: WalkableTester,
+): Direction[] | null => {
+  if (isGoalTile(req.startX, req.startZ, req)) {
+    return []
   }
 
-  openNodes.add(createNode(req.startX, req.startZ))
+  if (!hasAnyWalkableGoalTile(req, canStandOn)) {
+    return null
+  }
 
-  while (true) {
-    const current = openNodes.getAndRemoveFirst()
-    if (!current) {
-      // unable to find path :/
+  const openHeap = new MinHeap<PathNode>((a, b) => a.costF < b.costF || (a.costF === b.costF && a.costH < b.costH))
+  // TODO: Since at most MAX_EXPANDED_NODES (2048) entries are visited, keys are <= 31 bits,
+  // and entries are never deleted, replace closedNodes + bestCostG with a custom fixed-size
+  // open-addressed typed-array table storing closed state and bestCostG together for faster, zero-GC lookups.
+  const closedNodes = new Set<number>()
+  const bestCostG = new Map<number, number>()
+
+  const startKey = calculateTileKey(req.startX, req.startZ)
+  const startH = calculateHeuristic(req.startX, req.startZ, req)
+  bestCostG.set(startKey, 0)
+  openHeap.push({
+    x: req.startX,
+    z: req.startZ,
+    costG: 0,
+    costH: startH,
+    costF: startH,
+    parent: null,
+    directionFromParent: Direction.PositiveX,
+  })
+
+  let expandedNodes = 0
+  while (openHeap.size > 0) {
+    const current = openHeap.pop()!
+    const currentKey = calculateTileKey(current.x, current.z)
+    if (closedNodes.has(currentKey)) continue
+
+    if (isGoalTile(current.x, current.z, req)) {
+      return reconstructPath(current)
+    }
+
+    if (++expandedNodes > MAX_EXPANDED_NODES) {
       return null
     }
+    closedNodes.add(currentKey)
 
-    const cx = current.x
-    const cy = current.y
-    if (
-      cx >= req.destinationXMin &&
-      cx <= req.destinationXMax &&
-      cy >= req.destinationZMin &&
-      cy <= req.destinationZMax
-    ) {
-      // found path!
-      const stack: Direction[] = []
-      let tmp: Node | undefined = current
-      while (tmp != null) {
-        stack.unshift(tmp.directionToGetFromParent!)
-        tmp = tmp.parent
-      }
-      stack.shift()
-      return stack
+    for (let direction = 0; direction < 8; direction++) {
+      const dir = direction as Direction
+      if (!canStep(current.x, current.z, dir)) continue
+
+      const deltaX = getChangeInXByRotation(dir)
+      const deltaZ = getChangeInZByRotation(dir)
+      const nextX = current.x + deltaX
+      const nextZ = current.z + deltaZ
+      const nextKey = calculateTileKey(nextX, nextZ)
+      if (closedNodes.has(nextKey)) continue
+
+      const stepCost = deltaX !== 0 && deltaZ !== 0 ? DIAGONAL_STEP_COST : CARDINAL_STEP_COST
+      const nextCostG = current.costG + stepCost
+      const previousBestG = bestCostG.get(nextKey)
+      if (previousBestG !== undefined && nextCostG >= previousBestG) continue
+
+      bestCostG.set(nextKey, nextCostG)
+      const nextCostH = calculateHeuristic(nextX, nextZ, req)
+      openHeap.push({
+        x: nextX,
+        z: nextZ,
+        costG: nextCostG,
+        costH: nextCostH,
+        costF: nextCostG + nextCostH,
+        parent: current,
+        directionFromParent: dir,
+      })
     }
-
-    closedNodes.add(calculateSetKey(current.x, current.y))
-
-    executeWithWalkableNeighboursNotInClosed(current.x, current.y, neighbour => {
-      if (!openNodes.has(e => e.x === neighbour.x && e.y === neighbour.y)) {
-        neighbour.parent = current
-        openNodes.add(neighbour)
-      }
-    })
   }
+
+  return null
 }

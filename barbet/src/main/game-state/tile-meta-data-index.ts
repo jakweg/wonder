@@ -1,5 +1,4 @@
 import { GENERIC_CHUNK_SIZE, WorldSizeLevel } from '@game/world/size'
-import { WalkableTester } from '@utils/path-finder'
 import { decodeArray, encodeArray } from '@utils/persistence/serializers'
 import { createNewBuffer } from '@utils/shared-memory'
 
@@ -49,19 +48,9 @@ export class TileMetaDataIndex {
       tileFlags: this.tileFlags,
     }
   }
-  public createWalkableTester(unitY: number): WalkableTester {
-    const expectedHeight = unitY - 1
-    return (x, z) => {
-      if (!this.areCoordsValid(x, z)) return false
-
-      const index = x + z * this.blocksPerAxis
-      const height = this.heightIndex[index]
-      if (height !== expectedHeight) return false
-
-      const flags = this.tileFlags[index]! as TileFlag
-
-      return flags === TileFlag.NoFlags
-    }
+  public canWalkOnTile(x: number, z: number): boolean {
+    if (!this.areCoordsValid(x, z)) return false
+    return this.tileFlags[x + z * this.blocksPerAxis]! === TileFlag.NoFlags
   }
 
   public canPlaceBuilding(x: number, z: number): boolean {

@@ -1,3 +1,6 @@
+import * as imported_steve_place_item_9 from './steve/place-item'
+import * as imported_steve_pickup_item_8 from './steve/pickup-item'
+import * as imported_steve_walk_path_7 from './steve/walk-path'
 import * as imported_steve_waving_hand_6 from './steve/waving-hand'
 import * as imported_steve_walk_5 from './steve/walk'
 import * as imported_steve_idle_4 from './steve/idle'
@@ -18,6 +21,9 @@ export const enum ActivityId {
   Steve_Idle,
   Steve_Walk,
   Steve_WavingHand,
+  Steve_WalkPath,
+  Steve_PickupItem,
+  Steve_PlaceItem,
   SIZE,
 }
 export const getActivityPerform = (value: ActivityId) => {
@@ -37,6 +43,12 @@ export const getActivityPerform = (value: ActivityId) => {
       return imported_steve_walk_5.perform
     case ActivityId.Steve_WavingHand:
       return imported_steve_waving_hand_6.perform
+    case ActivityId.Steve_WalkPath:
+      return imported_steve_walk_path_7.perform
+    case ActivityId.Steve_PickupItem:
+      return imported_steve_pickup_item_8.perform
+    case ActivityId.Steve_PlaceItem:
+      return imported_steve_place_item_9.perform
     default:
       throw new Error()
   }
@@ -58,6 +70,12 @@ export const getActivityOnInterruption = (value: ActivityId) => {
       return imported_steve_walk_5.onInterruption
     case ActivityId.Steve_WavingHand:
       return imported_steve_waving_hand_6.onInterruption
+    case ActivityId.Steve_WalkPath:
+      return imported_steve_walk_path_7.onInterruption
+    case ActivityId.Steve_PickupItem:
+      return imported_steve_pickup_item_8.onInterruption
+    case ActivityId.Steve_PlaceItem:
+      return imported_steve_place_item_9.onInterruption
     default:
       throw new Error()
   }
@@ -79,6 +97,12 @@ export const getActivityOnChildFinished = (value: ActivityId) => {
       return imported_steve_walk_5.onChildFinished
     case ActivityId.Steve_WavingHand:
       return imported_steve_waving_hand_6.onChildFinished
+    case ActivityId.Steve_WalkPath:
+      return imported_steve_walk_path_7.onChildFinished
+    case ActivityId.Steve_PickupItem:
+      return imported_steve_pickup_item_8.onChildFinished
+    case ActivityId.Steve_PlaceItem:
+      return imported_steve_place_item_9.onChildFinished
     default:
       throw new Error()
   }
@@ -100,6 +124,12 @@ export const getActivityOnAbort = (value: ActivityId) => {
       return imported_steve_walk_5.onAbort
     case ActivityId.Steve_WavingHand:
       return imported_steve_waving_hand_6.onAbort
+    case ActivityId.Steve_WalkPath:
+      return imported_steve_walk_path_7.onAbort
+    case ActivityId.Steve_PickupItem:
+      return imported_steve_pickup_item_8.onAbort
+    case ActivityId.Steve_PlaceItem:
+      return imported_steve_place_item_9.onAbort
     default:
       throw new Error()
   }

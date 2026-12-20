@@ -22,7 +22,7 @@ export const push = (game: GameStateImplementation, self: EntityId, direction?: 
   )
 }
 
-export const perform = (game: GameStateImplementation, self: EntityId, _state: undefined): void => {
+export const perform = (game: GameStateImplementation, self: EntityId, _state: unknown): void => {
   const currentDirection = game.entities.getFacing(self) ?? Direction.PositiveX
   game.entities.snapFacing(self, currentDirection)
   finishActivity(game, self, ActivityId.Slime_SlowRotate, null)
@@ -31,7 +31,7 @@ export const perform = (game: GameStateImplementation, self: EntityId, _state: u
 export const onInterruption = (
   _game: GameStateImplementation,
   _self: EntityId,
-  _state: undefined,
+  _state: unknown,
   interruption: Interruption,
 ): InterruptionResolution => {
   switch (interruption.type) {
@@ -42,7 +42,7 @@ export const onInterruption = (
   }
 }
 
-export const onAbort = (game: GameStateImplementation, self: EntityId, _state: undefined): void => {
+export const onAbort = (game: GameStateImplementation, self: EntityId, _state: unknown): void => {
   const currentDirection = game.entities.getFacing(self) ?? Direction.PositiveX
   game.entities.snapFacing(self, currentDirection)
 }

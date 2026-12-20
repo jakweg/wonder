@@ -32,7 +32,7 @@ export const push = (game: GameStateImplementation, self: EntityId, direction?: 
   game.entities.pushActivityFrame(self, ActivityId.Slime_Jump, undefined, (game.currentTick + JUMP_DURATION) >>> 0)
 }
 
-export const perform = (game: GameStateImplementation, self: EntityId, _state: undefined): void => {
+export const perform = (game: GameStateImplementation, self: EntityId, _state: unknown): void => {
   const currentDirection = game.entities.getFacing(self) ?? Direction.PositiveX
   game.entities.snapFacing(self, currentDirection)
   const randomJumpRoll = game.seededRandom.nextInt(100)

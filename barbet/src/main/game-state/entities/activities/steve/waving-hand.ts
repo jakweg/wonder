@@ -17,14 +17,14 @@ export const push = (game: GameStateImplementation, self: EntityId): void => {
   game.entities.pushActivityFrame(self, ActivityId.Steve_WavingHand, undefined, (game.currentTick + duration) >>> 0)
 }
 
-export const perform = (game: GameStateImplementation, self: EntityId, _state: undefined): void => {
+export const perform = (game: GameStateImplementation, self: EntityId, _state: unknown): void => {
   finishActivity(game, self, ActivityId.Steve_WavingHand, null)
 }
 
 export const onInterruption = (
   _game: GameStateImplementation,
   _self: EntityId,
-  _state: undefined,
+  _state: unknown,
   interruption: Interruption,
 ): InterruptionResolution => {
   return interruption.type === InterruptionType.Die

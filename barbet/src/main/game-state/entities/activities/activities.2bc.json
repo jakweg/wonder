@@ -136,6 +136,60 @@
             "from": "waving-hand",
             "property": "onAbort"
           }
+        },
+        "WalkPath": {
+          "@perform": {
+            "from": "walk-path",
+            "property": "perform"
+          },
+          "@onInterruption": {
+            "from": "walk-path",
+            "property": "onInterruption"
+          },
+          "@onChildFinished": {
+            "from": "walk-path",
+            "property": "onChildFinished"
+          },
+          "@onAbort": {
+            "from": "walk-path",
+            "property": "onAbort"
+          }
+        },
+        "PickupItem": {
+          "@perform": {
+            "from": "pickup-item",
+            "property": "perform"
+          },
+          "@onInterruption": {
+            "from": "pickup-item",
+            "property": "onInterruption"
+          },
+          "@onChildFinished": {
+            "from": "pickup-item",
+            "property": "onChildFinished"
+          },
+          "@onAbort": {
+            "from": "pickup-item",
+            "property": "onAbort"
+          }
+        },
+        "PlaceItem": {
+          "@perform": {
+            "from": "place-item",
+            "property": "perform"
+          },
+          "@onInterruption": {
+            "from": "place-item",
+            "property": "onInterruption"
+          },
+          "@onChildFinished": {
+            "from": "place-item",
+            "property": "onChildFinished"
+          },
+          "@onAbort": {
+            "from": "place-item",
+            "property": "onAbort"
+          }
         }
       }
     }

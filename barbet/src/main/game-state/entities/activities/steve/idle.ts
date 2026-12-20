@@ -1,6 +1,6 @@
 import { GameStateImplementation } from '@game'
 import { ActivityId } from '@game/entities/activities'
-import { selectSteveIdleAnimation } from '@game/entities/activities/steve/animations'
+import { isSteveIdleAnimation, selectSteveIdleAnimation } from '@game/entities/activities/steve/animations'
 import {
   IDLE_ACTION_INTERVAL_MAX,
   IDLE_ACTION_INTERVAL_MIN,
@@ -8,15 +8,19 @@ import {
   IDLE_WALK_CHANCE,
   IDLE_WAVE_HAND_CHANCE,
 } from '@game/entities/activities/steve/constants'
+import * as StevePickupItem from '@game/entities/activities/steve/pickup-item'
+import * as StevePlaceItem from '@game/entities/activities/steve/place-item'
 import * as SteveWalk from '@game/entities/activities/steve/walk'
+import * as SteveWalkPath from '@game/entities/activities/steve/walk-path'
 import * as SteveWavingHand from '@game/entities/activities/steve/waving-hand'
 import { CompletedChild, InterruptionResolution } from '@game/entities/activities/types'
 import EntityId from '@game/entities/id'
 import { CENTER_HEAD_POSE, HEAD_MAX_PITCH, HEAD_MAX_YAW } from '@game/entities/stores/head-look'
 import { Interruption, InterruptionType } from '@game/entities/stores/interruptions'
+import { SteveAnimationId } from '@game/entities/stores/steve-animation-id'
 import { getItemCarryStyle } from '@game/items'
 import { ItemCarryStyle } from '@game/items/carry-style'
-import { Direction, getRotationByChangeInCoords } from '@utils/direction'
+import { Direction } from '@utils/direction'
 
 export { onAbort } from '@game/entities/activities/defaults'
 
@@ -48,13 +52,17 @@ const pickIdleHeadLook = (game: GameStateImplementation, self: EntityId): void =
   game.entities.setHeadLook(self, targetYaw, targetPitch, game.currentTick)
 }
 
-export const push = (game: GameStateImplementation, self: EntityId): void => {
+const enterIdlePose = (game: GameStateImplementation, self: EntityId): void => {
   game.entities.setSkeletalAnimation(self, selectSteveIdleAnimation(getCarryStyle(game, self)), game.currentTick)
   game.entities.resetHeadLook(self, game.currentTick)
+}
+
+export const push = (game: GameStateImplementation, self: EntityId): void => {
+  enterIdlePose(game, self)
   game.entities.pushActivityFrame(self, ActivityId.Steve_Idle, undefined, computeNextIdleWakeTick(game))
 }
 
-export const perform = (game: GameStateImplementation, self: EntityId, _state: undefined): void => {
+export const perform = (game: GameStateImplementation, self: EntityId, _state: unknown): void => {
   const actionRoll = game.seededRandom.nextInt(100)
   if (actionRoll < IDLE_WALK_CHANCE) {
     if (SteveWalk.tryPush(game, self)) return
@@ -77,18 +85,24 @@ export const perform = (game: GameStateImplementation, self: EntityId, _state: u
 export const onChildFinished = (
   game: GameStateImplementation,
   self: EntityId,
-  _state: undefined,
+  _state: unknown,
   _child: CompletedChild,
 ): void => {
-  game.entities.setSkeletalAnimation(self, selectSteveIdleAnimation(getCarryStyle(game, self)), game.currentTick)
-  game.entities.resetHeadLook(self, game.currentTick)
+  enterIdlePose(game, self)
+  game.entities.setWakeTick(self, computeNextIdleWakeTick(game))
+}
+
+const ensureIdlePose = (game: GameStateImplementation, self: EntityId): void => {
+  if (!isSteveIdleAnimation(game.entities.getSkeletalAnimationId(self) as SteveAnimationId)) {
+    enterIdlePose(game, self)
+  }
   game.entities.setWakeTick(self, computeNextIdleWakeTick(game))
 }
 
 export const onInterruption = (
   game: GameStateImplementation,
   self: EntityId,
-  _state: undefined,
+  _state: unknown,
   interruption: Interruption,
 ): InterruptionResolution => {
   switch (interruption.type) {
@@ -99,15 +113,25 @@ export const onInterruption = (
 
     case InterruptionType.MoveToPosition: {
       const { x, z } = game.entities.getPosition(self)!
-      const deltaX = Math.sign(interruption.targetX - x)
-      const deltaZ = Math.sign(interruption.targetZ - z)
-      if (deltaX !== 0 || deltaZ !== 0) {
-        const direction = getRotationByChangeInCoords(deltaX, deltaZ)
-        const distance = Math.max(Math.abs(interruption.targetX - x), Math.abs(interruption.targetZ - z))
-        SteveWalk.tryPush(game, self, direction, distance)
+      if (x !== interruption.targetX || z !== interruption.targetZ) {
+        SteveWalkPath.push(game, self, interruption.targetX, interruption.targetZ, false)
+      } else {
+        ensureIdlePose(game, self)
       }
       return InterruptionResolution.Handled
     }
+
+    case InterruptionType.PickupItem:
+      if (!StevePickupItem.tryPush(game, self, interruption.targetX, interruption.targetZ)) {
+        ensureIdlePose(game, self)
+      }
+      return InterruptionResolution.Handled
+
+    case InterruptionType.PlaceItem:
+      if (!StevePlaceItem.tryPush(game, self, interruption.targetX, interruption.targetZ)) {
+        ensureIdlePose(game, self)
+      }
+      return InterruptionResolution.Handled
 
     case InterruptionType.Startle:
     case InterruptionType.Attacked:

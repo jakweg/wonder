@@ -1,4 +1,4 @@
-import { GameStateImplementation } from '@game'
+import { GameState, GameStateImplementation } from '@game'
 import { ActivityId } from '@game/entities/activities'
 import { finishActivity } from '@game/entities/activities/runner'
 import { selectSteveWalkAnimation } from '@game/entities/activities/steve/animations'
@@ -17,8 +17,18 @@ export interface WalkState {
   stepsRemaining: number
 }
 
-const isWalkableStep = (
-  game: GameStateImplementation,
+export const canSteveStandOn = (game: GameState, x: number, z: number): boolean => {
+  const height = game.world.getHighestBlockHeight_orElse(x, z, -1)
+  if (height <= 0) return false
+
+  const block = game.world.getBlock_unsafe(x, z)
+  if (block === BlockId.Air || block === BlockId.Water) return false
+
+  return game.tileMetaDataIndex.canWalkOnTile(x, z)
+}
+
+const canSteveStepAtHeight = (
+  game: GameState,
   fromX: number,
   fromZ: number,
   currentHeight: number,
@@ -29,11 +39,9 @@ const isWalkableStep = (
   const nextX = fromX + deltaX
   const nextZ = fromZ + deltaZ
 
-  const nextHeight = game.world.getHighestBlockHeight_orElse(nextX, nextZ, -1)
-  if (nextHeight <= 0 || Math.abs(nextHeight - currentHeight) > 1) return false
-
-  const block = game.world.getBlock_unsafe(nextX, nextZ)
-  if (block === BlockId.Air || block === BlockId.Water) return false
+  if (!canSteveStandOn(game, nextX, nextZ)) return false
+  const nextHeight = game.world.getHighestBlockHeight_unsafe(nextX, nextZ)
+  if (Math.abs(nextHeight - currentHeight) > 1) return false
 
   if (deltaX !== 0 && deltaZ !== 0) {
     const maxStepHeight = Math.max(currentHeight, nextHeight) + 1
@@ -45,6 +53,12 @@ const isWalkableStep = (
   return true
 }
 
+export const canSteveStepFrom = (game: GameState, fromX: number, fromZ: number, direction: Direction): boolean => {
+  const currentHeight = game.world.getHighestBlockHeight_orElse(fromX, fromZ, -1)
+  if (currentHeight <= 0) return false
+  return canSteveStepAtHeight(game, fromX, fromZ, currentHeight, direction)
+}
+
 const findWalkDirection = (
   game: GameStateImplementation,
   x: number,
@@ -53,7 +67,7 @@ const findWalkDirection = (
 ): Direction | null => {
   const currentHeight = game.world.getHighestBlockHeight_orElse(x, z, 0)
 
-  if (isWalkableStep(game, x, z, currentHeight, preferredDirection)) {
+  if (canSteveStepAtHeight(game, x, z, currentHeight, preferredDirection)) {
     return preferredDirection
   }
 
@@ -61,7 +75,7 @@ const findWalkDirection = (
   for (let i = 0; i < 7; ++i) {
     const offset = ((startOffset + i) % 7) + 1
     const candidateDirection = ((preferredDirection + offset) & 7) as Direction
-    if (isWalkableStep(game, x, z, currentHeight, candidateDirection)) {
+    if (canSteveStepAtHeight(game, x, z, currentHeight, candidateDirection)) {
       return candidateDirection
     }
   }
@@ -69,7 +83,7 @@ const findWalkDirection = (
   return null
 }
 
-const beginWalkStep = (
+export const beginWalkStep = (
   game: GameStateImplementation,
   self: EntityId,
   x: number,
@@ -90,18 +104,13 @@ const beginWalkStep = (
   return getSteveAnimationDuration(animationId)
 }
 
-export const tryPush = (
-  game: GameStateImplementation,
-  self: EntityId,
-  direction?: Direction,
-  steps?: number,
-): boolean => {
+export const tryPush = (game: GameStateImplementation, self: EntityId): boolean => {
   const { x, z } = game.entities.getPosition(self)!
-  const preferredDirection = direction ?? (game.seededRandom.nextInt(8) as Direction)
+  const preferredDirection = game.seededRandom.nextInt(8) as Direction
   const chosenDirection = findWalkDirection(game, x, z, preferredDirection)
   if (chosenDirection === null) return false
 
-  const totalSteps = Math.max(1, steps ?? game.seededRandom.nextIntRange(WALK_STEPS_MIN, WALK_STEPS_MAX))
+  const totalSteps = game.seededRandom.nextIntRange(WALK_STEPS_MIN, WALK_STEPS_MAX)
   const stepDuration = beginWalkStep(game, self, x, z, chosenDirection)
 
   game.entities.pushActivityFrame<WalkState>(
@@ -113,8 +122,8 @@ export const tryPush = (
   return true
 }
 
-export const perform = (game: GameStateImplementation, self: EntityId, state: WalkState | undefined): void => {
-  if (!state || state.stepsRemaining <= 0 || game.entities.getPendingInterruption(self) !== undefined) {
+export const perform = (game: GameStateImplementation, self: EntityId, state: WalkState): void => {
+  if (state.stepsRemaining <= 0 || game.entities.getPendingInterruption(self) !== undefined) {
     finishActivity(game, self, ActivityId.Steve_Walk, null)
     return
   }
@@ -135,7 +144,7 @@ export const perform = (game: GameStateImplementation, self: EntityId, state: Wa
 export const onInterruption = (
   _game: GameStateImplementation,
   _self: EntityId,
-  _state: WalkState | undefined,
+  _state: WalkState,
   interruption: Interruption,
 ): InterruptionResolution => {
   return interruption.type === InterruptionType.Die

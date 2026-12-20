@@ -27,7 +27,7 @@ export const push = (game: GameStateImplementation, self: EntityId): void => {
   game.entities.pushActivityFrame(self, ActivityId.Slime_Idle, undefined, computeNextIdleWakeTick(game))
 }
 
-export const perform = (game: GameStateImplementation, self: EntityId, _state: undefined): void => {
+export const perform = (game: GameStateImplementation, self: EntityId, _state: unknown): void => {
   if (game.seededRandom.nextInt(100) < JOB_CHANCE_TO_JUMP_INSTEAD_OF_JUST_ROTATE) {
     SlimeJump.push(game, self)
   } else {
@@ -38,7 +38,7 @@ export const perform = (game: GameStateImplementation, self: EntityId, _state: u
 export const onChildFinished = (
   game: GameStateImplementation,
   self: EntityId,
-  _state: undefined,
+  _state: unknown,
   child: CompletedChild,
 ): void => {
   if (child.finishedActivityId === ActivityId.Slime_Jump) {
@@ -53,7 +53,7 @@ export const onChildFinished = (
 export const onInterruption = (
   game: GameStateImplementation,
   self: EntityId,
-  _state: undefined,
+  _state: unknown,
   interruption: Interruption,
 ): InterruptionResolution => {
   switch (interruption.type) {

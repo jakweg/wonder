@@ -2,17 +2,28 @@ import { GameState } from '@game'
 import { decodeArray, encodeArray } from '@utils/persistence/serializers'
 import handleItemRequest from './handlers/item'
 import handlePathRequest from './handlers/path'
-import { decode as decodeRequest, encode as encodeRequest, Request, RequestType } from './request'
-import { decode as decodeResult, encode as encodeResult, Result } from './result'
+import {
+  decode as decodeRequest,
+  encode as encodeRequest,
+  ItemRequest,
+  PathRequest,
+  Request,
+  RequestType,
+} from './request'
+import { decode as decodeResult, encode as encodeResult, ItemResult, PathResult, Result } from './result'
 
 export interface DelayedComputer {
   tick(game: GameState): void
 
   serialize(): unknown
 
-  request(request: Request): number
+  request(request: PathRequest | ItemRequest): number
+
+  hasPendingRequest(requestId: number): boolean
 
   getResult(requestId: number): Result | null
+
+  consumeResult(requestId: number): Result | null
 }
 
 class DelayedComputerImpl implements DelayedComputer {
@@ -22,14 +33,27 @@ class DelayedComputerImpl implements DelayedComputer {
     private readonly results: Map<number, Result>,
   ) {}
 
-  public request(request: Request): number {
+  public request(request: PathRequest | ItemRequest): number {
     const id = this.nextRequestId++
     this.requestsQueue.push({ ...request, id })
     return id
   }
 
+  public hasPendingRequest(requestId: number): boolean {
+    for (const req of this.requestsQueue) {
+      if (req.id === requestId) return true
+    }
+    return false
+  }
+
   public getResult(requestId: number): Result | null {
     return this.results.get(requestId) ?? null
+  }
+
+  public consumeResult(requestId: number): Result | null {
+    const result = this.results.get(requestId) ?? null
+    if (result !== null) this.results.delete(requestId)
+    return result
   }
 
   public tick(game: GameState): void {
@@ -45,7 +69,7 @@ class DelayedComputerImpl implements DelayedComputer {
 
     index = 1
     const resultsArray: number[] = []
-    requestsArray.push(this.results['size'])
+    resultsArray.push(this.results['size'])
     for (const item of this.results.values()) index += encodeResult(item, resultsArray as unknown as Int32Array, index)
 
     return {
@@ -55,21 +79,18 @@ class DelayedComputerImpl implements DelayedComputer {
     }
   }
 
-  private deleteOldResults(game: GameState) {
-    const now = game.currentTick
-    const clearOlderThen = now - 20 * 60 * 2
-    for (const [key, value] of [...this.results.entries()]) {
-      if (value.computedAt < clearOlderThen) this.results.delete(key)
+  private deleteOldResults(game: GameState): void {
+    const clearOlderThan = game.currentTick - 20 * 60 * 2
+    for (const [key, value] of this.results) {
+      if (value.computedAt < clearOlderThan) this.results.delete(key)
     }
   }
 
-  private processSomeRequests(game: GameState) {
+  private processSomeRequests(game: GameState): void {
     const now = game.currentTick
-    const requestsCount = this.requestsQueue.length
-    for (let i = 0; i < requestsCount; i++) {
-      const request = this.requestsQueue.shift()!
-
-      let result: any
+    const pending = this.requestsQueue.splice(0, this.requestsQueue.length)
+    for (const request of pending) {
+      let result: PathResult | ItemResult
       switch (request.type) {
         case RequestType.FindPath:
           result = handlePathRequest(request, game)
@@ -105,7 +126,7 @@ export const deserializeDelayedComputer = (object: any): DelayedComputer => {
   length = resultsArray[0]!
   offset = 1
   for (let i = 0; i < length; i++) {
-    const [res, o] = decodeResult(requestsQueue, offset)
+    const [res, o] = decodeResult(resultsArray, offset)
     offset += o
     results.set(res.id, res)
   }
