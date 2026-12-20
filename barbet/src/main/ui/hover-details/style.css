@@ -11,6 +11,6 @@
   transition: opacity 80ms ease;
 }
 
-._css_hover-details._css_visible {
+._css_hover-details._css_hover-visible {
   opacity: 1;
 }

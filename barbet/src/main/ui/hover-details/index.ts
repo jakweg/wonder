@@ -28,7 +28,7 @@ export default (canvas: ReturnType<typeof CanvasBackground>) => {
   })
 
   const element = Div({
-    classNames: { '_css_hover-details': true, '_css_visible': NotNull(text) },
+    classNames: { '_css_hover-details': true, '_css_hover-visible': NotNull(text) },
     textContent: displayedText,
   })
 

@@ -64,12 +64,12 @@ description: >-
 Production builds (`encytem/src/build/index.ts`) apply two aggressive passes that UI code must respect:
 
 1. **Property mangling (`mangleProps: /./` against `barbet/src/build/exclude-from-mangling.txt`):**
-   - **Always quote keys** in `options.classNames` (`{ '_css_hover-details': true, '_css_visible': sig }`), `options.attributes` (`{ 'type': 'range', 'min': '1', 'value': sig }`), and `options.style` (`{ '--_css_progress': sig }`). `barbet/.prettierrc.json` sets `"quoteProps": "preserve"`; unquoted keys get mangled in production and silently fail.
+   - **Always quote keys** in `options.classNames` (`{ '_css_hover-details': true, '_css_hover-visible': sig }`), `options.attributes` (`{ 'type': 'range', 'min': '1', 'value': sig }`), and `options.style` (`{ '--_css_progress': sig }`). `barbet/.prettierrc.json` sets `"quoteProps": "preserve"`; unquoted keys get mangled in production and silently fail.
    - **Bracket-quote DOM APIs** not listed in `exclude-from-mangling.txt`: `['textContent']`, `['className']`, `['appendChild']`, `['insertBefore']`, `['remove']`, `['parentNode']`, `['classList']['remove']`, `['classList']['contains']`, `['style']['setProperty']`, `['setAttribute']`, `['removeAttribute']`, `['createElementNS']`, `['createTextNode']`, `['createComment']`, `['target']`, `['value']`, `['offsetX']`, `['clientWidth']`, `document['body']`.
    - Avoid unexcluded JS array/object methods like `Array.prototype.some` (use `for..of`), or add built-ins to `exclude-from-mangling.txt`.
 2. **CSS bundling & `_css_*` minification:**
    - Every `.css` file under `barbet/src/main/` is automatically concatenated into `main.css` (no JS import required).
-   - In production, `encytem` renames every `_css_<name>` token in `.css` and `.js` (including `--_css_<name>` CSS variables) to short generated names. Always write `_css_...` classes and `--_css_...` vars as **complete literal tokens**—never construct them dynamically via string concatenation.
+   - In production, `encytem/src/build/index.ts` renames every `_css_<name>` token in `.css` and `.js` (including `--_css_<name>` CSS variables) using `/[^a-z0-9_-]/gi` as the token delimiter and generates short alphanumeric names (without hyphens, so unquoted JS object keys stay valid). Always write `_css_...` classes and `--_css_...` vars as **complete literal tokens**—never construct them dynamically via string concatenation. Prefer hyphenated `_css_*` names in `options.classNames` object keys so `esbuild --minify` keeps them quoted even on older un-rebuilt compiler images.
 
 ## 5. Verification Checklist
 

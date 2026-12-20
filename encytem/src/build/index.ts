@@ -111,7 +111,7 @@ if (isProduction) {
     const mappings = new Map()
     const allowedAsFirstChar = 'qwertyuiopasdfghjklzxcvbnm'
     const allowedAsFirstCharLength = allowedAsFirstChar.length
-    const allowedAsFollowingChar = allowedAsFirstChar + '1234567890-'
+    const allowedAsFollowingChar = allowedAsFirstChar + '1234567890'
     const allowedAsFollowingCharLength = allowedAsFollowingChar.length
 
     const generateClassName = (number: number): string => {
@@ -156,7 +156,9 @@ if (isProduction) {
         className = source.substring(newIndex + prefixLength, source.indexOf(quot, newIndex + prefixLength))
         mapping = getNameFor(className)
       } else {
-        className = source.substring(newIndex + prefixLength, source.substring(newIndex).search(postfix) + newIndex)
+        const rest = source.substring(newIndex + prefixLength)
+        const endOffset = rest.search(postfix)
+        className = endOffset < 0 ? rest : rest.substring(0, endOffset)
         mapping = getNameFor(className)
       }
 
@@ -193,15 +195,7 @@ if (isProduction) {
   )
 
   const generator = createNameGenerator()
-  files.forEach(
-    f =>
-      (f.content = transformNames(
-        f.content,
-        '_css_',
-        f.name.endsWith('.css') ? /[\):\.{ >,]/gi : /['"` ]/gi,
-        generator,
-      )),
-  )
+  files.forEach(f => (f.content = transformNames(f.content, '_css_', /[^a-z0-9_-]/gi, generator)))
   await Promise.all(files.map(({ name, content }) => fs.writeFile(name, content, { encoding: 'utf8' })))
 }
 
