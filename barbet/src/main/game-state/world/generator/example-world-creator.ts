@@ -147,12 +147,15 @@ const placeDebugFeatures = (game: GameStateImplementation) => {
 
   for (const index of game.world.rawHeightData.keys()) game.world.rawHeightData[index]! += 3
 
+  groundItems.setTileItems(8, 8, ItemType.WoodLog, 1)
+  groundItems.setTileItems(9, 8, ItemType.Brick, 1)
+  groundItems.setTileItems(10, 8, ItemType.Hay, 1)
   groundItems.setTileItems(17, 14, ItemType.WoodLog, 1)
-  groundItems.setTileItems(16, 14, ItemType.WoodLog, 1)
-  groundItems.setTileItems(15, 14, ItemType.WoodLog, 1)
+  groundItems.setTileItems(16, 14, ItemType.Brick, 1)
+  groundItems.setTileItems(15, 14, ItemType.Hay, 1)
   groundItems.setTileItems(14, 14, ItemType.WoodLog, 1)
-  groundItems.setTileItems(13, 14, ItemType.WoodLog, 1)
-  groundItems.setTileItems(3, 3, ItemType.WoodLog, 1)
+  groundItems.setTileItems(13, 14, ItemType.Brick, 1)
+  groundItems.setTileItems(3, 3, ItemType.Hay, 1)
 
   // Test slimes within SuperTiny world bounds (0..31) covering the 16-step size spectrum (0..15 -> 0.4x..1.9x)
   spawnSlimeEntity(game, { x: 12, z: 10, size: 15, color: SlimeColorId.Purple, facing: Direction.PositiveXNegativeZ })
@@ -209,6 +212,8 @@ const placeMoreRealTerrain = (game: GameStateImplementation) => {
     })
   }
   groundItems.setTileItems(67, 77, ItemType.WoodLog, 1)
+  groundItems.setTileItems(68, 77, ItemType.Brick, 1)
+  groundItems.setTileItems(69, 77, ItemType.Hay, 1)
 }
 
 export function fillEmptyWorldWithDefaultData(game: GameStateImplementation) {

@@ -34,6 +34,38 @@
         "from": "@3d/items/models/wood-log",
         "property": "woodLogHeldGeometry"
       }
+    },
+    "Brick": {
+      "#comment": "Stack of fired clay bricks carried in both hands",
+      "@carry-style": {
+        "from": "./carry-style",
+        "property": "ItemCarryStyle.TwoHands"
+      },
+      "display-name": "Brick",
+      "@ground-geometry": {
+        "from": "@3d/items/models/brick",
+        "property": "brickGroundGeometry"
+      },
+      "@held-geometry": {
+        "from": "@3d/items/models/brick",
+        "property": "brickHeldGeometry"
+      }
+    },
+    "Hay": {
+      "#comment": "Bound sheaf of hay carried in one hand",
+      "@carry-style": {
+        "from": "./carry-style",
+        "property": "ItemCarryStyle.OneHand"
+      },
+      "display-name": "Hay",
+      "@ground-geometry": {
+        "from": "@3d/items/models/hay",
+        "property": "hayGroundGeometry"
+      },
+      "@held-geometry": {
+        "from": "@3d/items/models/hay",
+        "property": "hayHeldGeometry"
+      }
     }
   },
   "getters": {

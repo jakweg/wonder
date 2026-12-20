@@ -12,13 +12,20 @@ export type Action = {
 export const execute = (action: Action, game: GameStateImplementation): void => {
   const x = action.x | 0
   const z = action.z | 0
+  const currentItem = game.groundItems.getItem(x, z)
+  const nextItem = ((currentItem + 1) % ItemType.SIZE) as ItemType
 
-  if (game.groundItems.hasItem(x, z)) {
+  if (nextItem === ItemType.None) {
     game.groundItems.clearTile(x, z)
     return
   }
 
-  if (canPlaceGroundItemOnTile(game.world, game.groundItems, x, z, ItemType.WoodLog)) {
-    game.groundItems.tryPlaceItem(x, z, ItemType.WoodLog)
+  if (currentItem !== ItemType.None) {
+    game.groundItems.setTileItems(x, z, nextItem, 1)
+    return
+  }
+
+  if (canPlaceGroundItemOnTile(game.world, game.groundItems, x, z, nextItem)) {
+    game.groundItems.tryPlaceItem(x, z, nextItem)
   }
 }

@@ -17,7 +17,8 @@ export const execute = (action: Action, game: GameStateImplementation): void => 
     if (!game.entities.isEntityAlive(entityId)) continue
     if (entityId_extractKind(entityId) !== EntityKind.Steve) continue
 
-    const nextItem = game.entities.isCarryingItem(entityId) ? ItemType.None : ItemType.WoodLog
+    const currentItem = game.entities.getCarriedItem(entityId)
+    const nextItem = ((currentItem + 1) % ItemType.SIZE) as ItemType
     game.entities.setCarriedItem(entityId, nextItem)
 
     const nextCarryStyle = getItemCarryStyle(nextItem)

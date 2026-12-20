@@ -1,3 +1,5 @@
+import * as imported_3d_items_models_hay_4 from '@3d/items/models/hay'
+import * as imported_3d_items_models_brick_3 from '@3d/items/models/brick'
 import * as imported_3d_items_models_wood_log_2 from '@3d/items/models/wood-log'
 import * as imported_3d_items_model_1 from '@3d/items/model'
 import * as imported_carry_style_0 from './carry-style'
@@ -11,6 +13,10 @@ export const enum ItemType {
   None,
   /** Timber log carried over the shoulder */
   WoodLog,
+  /** Stack of fired clay bricks carried in both hands */
+  Brick,
+  /** Bound sheaf of hay carried in one hand */
+  Hay,
   SIZE,
 }
 export const getItemCarryStyle = (value: ItemType) => {
@@ -20,6 +26,10 @@ export const getItemCarryStyle = (value: ItemType) => {
       return imported_carry_style_0.ItemCarryStyle.None
     case ItemType.WoodLog:
       return imported_carry_style_0.ItemCarryStyle.Shoulder
+    case ItemType.Brick:
+      return imported_carry_style_0.ItemCarryStyle.TwoHands
+    case ItemType.Hay:
+      return imported_carry_style_0.ItemCarryStyle.OneHand
     default:
       throw new Error()
   }
@@ -31,6 +41,10 @@ export const getItemDisplayName = (value: ItemType) => {
       return 'None'
     case ItemType.WoodLog:
       return 'Wood Log'
+    case ItemType.Brick:
+      return 'Brick'
+    case ItemType.Hay:
+      return 'Hay'
     default:
       throw new Error()
   }
@@ -42,6 +56,10 @@ export const getGroundItemGeometry = (value: ItemType) => {
       return imported_3d_items_model_1.EMPTY_ITEM_GEOMETRY
     case ItemType.WoodLog:
       return imported_3d_items_models_wood_log_2.woodLogGroundGeometry
+    case ItemType.Brick:
+      return imported_3d_items_models_brick_3.brickGroundGeometry
+    case ItemType.Hay:
+      return imported_3d_items_models_hay_4.hayGroundGeometry
     default:
       throw new Error()
   }
@@ -53,6 +71,10 @@ export const getHeldItemGeometry = (value: ItemType) => {
       return imported_3d_items_model_1.EMPTY_ITEM_GEOMETRY
     case ItemType.WoodLog:
       return imported_3d_items_models_wood_log_2.woodLogHeldGeometry
+    case ItemType.Brick:
+      return imported_3d_items_models_brick_3.brickHeldGeometry
+    case ItemType.Hay:
+      return imported_3d_items_models_hay_4.hayHeldGeometry
     default:
       throw new Error()
   }

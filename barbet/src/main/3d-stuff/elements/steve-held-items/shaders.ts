@@ -22,7 +22,7 @@ const buildCarryAttachTablesGlsl = (): string => {
   anchors[ItemCarryStyle.TwoHands] = `vec3(${(7.4 * px).toFixed(6)}, ${(16.0 * px).toFixed(6)}, 0.0)`
 
   // Shoulder: flush atop right shoulder (y = 24 px, shoulder z = 4.22..8.68 px) clearing head/hair (z <= 4.22 px)
-  anchors[ItemCarryStyle.Shoulder] = `vec3(0.0, ${(24.0 * px).toFixed(6)}, ${(7.4 * px).toFixed(6)})`
+  anchors[ItemCarryStyle.Shoulder] = `vec3(0.0, ${(24.0 * px).toFixed(6)}, ${(7.9 * px).toFixed(6)})`
 
   return `
 const int CARRY_ATTACH_BONES[${ItemCarryStyle.SIZE}] = int[${ItemCarryStyle.SIZE}](${bones.join(', ')});

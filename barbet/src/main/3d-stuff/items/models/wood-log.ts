@@ -11,97 +11,110 @@ const END_HEARTWOOD = 0x8d5b30
 const KNOT_CUT_CAP = 0xcfa368
 
 const KNOT_ROLL_RADIANS = 0.28
-const KNOT_CENTER_X = 0.13
-const KNOT_CENTER_Y = 0.245
-const KNOT_CENTER_Z = 0.045
-const KNOT_CAP_ALONG_NORMAL = 0.041
+const KNOT_CENTER_X = 0.24
+const KNOT_CENTER_Y = 0.302
+const KNOT_CENTER_Z = 0.056
+const KNOT_CAP_ALONG_NORMAL = 0.05
 
+// Stout timber trunk resting flat on y = 0 (diameter 0.32, length 1.20 — extends naturally beyond one tile).
 const createWoodLogGeometry = (): BakedItemGeometry =>
   bakeItemCuboids([
-    // Stepped octagonal bark trunk resting flat on y = 0 (diameter 0.26, length 0.68)
+    // Stepped octagonal bark trunk
     {
       color: BARK_DARK,
-      size: [0.676, 0.26, 0.17],
-      offset: [0, 0.13, 0],
+      size: [1.194, 0.32, 0.21],
+      offset: [0, 0.16, 0],
       rotation: ZERO_ROTATION,
     },
     {
       color: BARK_MEDIUM,
-      size: [0.68, 0.17, 0.26],
-      offset: [0, 0.13, 0],
+      size: [1.2, 0.21, 0.32],
+      offset: [0, 0.16, 0],
       rotation: ZERO_ROTATION,
     },
 
     // Concentric cut end-grain rings on +X end
     {
       color: END_SAPWOOD,
-      size: [0.016, 0.19, 0.19],
-      offset: [0.348, 0.13, 0],
+      size: [0.02, 0.235, 0.235],
+      offset: [0.61, 0.16, 0],
       rotation: ZERO_ROTATION,
     },
     {
       color: END_GROWTH_RING,
-      size: [0.008, 0.125, 0.125],
-      offset: [0.36, 0.13, 0],
+      size: [0.01, 0.155, 0.155],
+      offset: [0.624, 0.16, 0],
       rotation: ZERO_ROTATION,
     },
     {
       color: END_HEARTWOOD,
-      size: [0.006, 0.056, 0.056],
-      offset: [0.367, 0.13, 0],
+      size: [0.008, 0.07, 0.07],
+      offset: [0.633, 0.16, 0],
       rotation: ZERO_ROTATION,
     },
 
     // Concentric cut end-grain rings on -X end
     {
       color: END_SAPWOOD,
-      size: [0.016, 0.19, 0.19],
-      offset: [-0.348, 0.13, 0],
+      size: [0.02, 0.235, 0.235],
+      offset: [-0.61, 0.16, 0],
       rotation: ZERO_ROTATION,
     },
     {
       color: END_GROWTH_RING,
-      size: [0.008, 0.125, 0.125],
-      offset: [-0.36, 0.13, 0],
+      size: [0.01, 0.155, 0.155],
+      offset: [-0.624, 0.16, 0],
       rotation: ZERO_ROTATION,
     },
     {
       color: END_HEARTWOOD,
-      size: [0.006, 0.056, 0.056],
-      offset: [-0.367, 0.13, 0],
+      size: [0.008, 0.07, 0.07],
+      offset: [-0.633, 0.16, 0],
       rotation: ZERO_ROTATION,
     },
 
-    // Longitudinal bark ridges for organic silhouette and contrast
+    // Longitudinal bark ridges staggered along the full trunk for rich grain contrast
     {
       color: BARK_RIDGE_DARK,
-      size: [0.46, 0.022, 0.044],
-      offset: [-0.04, 0.258, -0.044],
+      size: [0.64, 0.026, 0.052],
+      offset: [-0.14, 0.318, -0.052],
       rotation: ZERO_ROTATION,
     },
     {
       color: BARK_RIDGE_WARM,
-      size: [0.38, 0.036, 0.022],
-      offset: [0.07, 0.185, 0.128],
+      size: [0.56, 0.042, 0.026],
+      offset: [0.18, 0.228, 0.158],
       rotation: ZERO_ROTATION,
     },
     {
       color: BARK_RIDGE_DARK,
-      size: [0.4, 0.032, 0.02],
-      offset: [-0.08, 0.085, -0.128],
+      size: [0.6, 0.038, 0.024],
+      offset: [-0.22, 0.108, -0.158],
+      rotation: ZERO_ROTATION,
+    },
+    {
+      color: BARK_RIDGE_WARM,
+      size: [0.48, 0.024, 0.048],
+      offset: [0.28, 0.316, 0.048],
+      rotation: ZERO_ROTATION,
+    },
+    {
+      color: BARK_RIDGE_DARK,
+      size: [0.46, 0.038, 0.024],
+      offset: [-0.3, 0.224, 0.156],
       rotation: ZERO_ROTATION,
     },
 
     // Small sawn branch stub tilted outward for unmistakable top-down readability
     {
       color: BARK_KNOT,
-      size: [0.07, 0.07, 0.07],
+      size: [0.088, 0.088, 0.088],
       offset: [KNOT_CENTER_X, KNOT_CENTER_Y, KNOT_CENTER_Z],
       rotation: [KNOT_ROLL_RADIANS, 0, 0],
     },
     {
       color: KNOT_CUT_CAP,
-      size: [0.048, 0.012, 0.048],
+      size: [0.06, 0.014, 0.06],
       offset: [
         KNOT_CENTER_X,
         KNOT_CENTER_Y + KNOT_CAP_ALONG_NORMAL * Math.cos(KNOT_ROLL_RADIANS),
