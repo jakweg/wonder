@@ -1,7 +1,42 @@
+import { FACING_TURN_DURATION } from '@game/entities/stores/facing'
 import { ClipMetadataFlag, POSE_ATLAS_FRAMES, PoseAtlasAllocation } from './pose-atlas'
 import { CompiledSkeleton } from './skeleton'
 
 export const NO_CROSSFADE_FRAME = 255
+
+/**
+ * Generates shared GLSL math helpers for skeletal entity & attachment shaders
+ * (`rotateAroundY`, `quaternionFromPitchRoll`, and 8-way `computeFacingAngle`).
+ */
+export const generateSkeletalCommonHelpersGlsl = (): string => `
+mat3 rotateAroundY(float angle) {
+  float c = cos(angle);
+  float s = sin(angle);
+  return mat3(c, 0.0, -s, 0.0, 1.0, 0.0, s, 0.0, c);
+}
+
+vec4 quaternionFromPitchRoll(float pitch, float roll) {
+  vec4 qz = vec4(0.0, 0.0, sin(pitch * 0.5), cos(pitch * 0.5));
+  vec4 qx = vec4(sin(roll * 0.5), 0.0, 0.0, cos(roll * 0.5));
+  return multiplyQuaternions(qz, qx);
+}
+
+float computeFacingAngle(uint packedFacing, float facingElapsedTicks) {
+  int currentDirection = int(packedFacing & 7U);
+  int previousDirection = int((packedFacing >> 3U) & 7U);
+
+  int deltaSteps = currentDirection - previousDirection;
+  if (deltaSteps > 4) {
+    deltaSteps -= 8;
+  } else if (deltaSteps < -4) {
+    deltaSteps += 8;
+  }
+
+  float progress = smoothstep(0.0, ${FACING_TURN_DURATION.toFixed(1)}, facingElapsedTicks);
+  float interpolatedDirection = float(previousDirection) + float(deltaSteps) * progress;
+  return interpolatedDirection * (PI * 0.25);
+}
+`
 
 /**
  * Generates zero-branch skeletal sampling and forward-kinematics GLSL helpers for a compiled skeleton

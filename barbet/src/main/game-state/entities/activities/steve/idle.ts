@@ -80,6 +80,7 @@ export const onInterruption = (
 ): InterruptionResolution => {
   switch (interruption.type) {
     case InterruptionType.Die:
+      // TODO: drop carried item onto ground when Steve dies
       game.entities.markEntityForRemoval(self)
       return InterruptionResolution.Handled
 

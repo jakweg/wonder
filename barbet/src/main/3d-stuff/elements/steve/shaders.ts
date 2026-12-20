@@ -35,6 +35,31 @@ const LEFT_FOREARM_BONE = steveSkeleton.boneIndexByName.LeftForearm
 const RIGHT_UPPER_ARM_BONE = steveSkeleton.boneIndexByName.RightUpperArm
 const RIGHT_FOREARM_BONE = steveSkeleton.boneIndexByName.RightForearm
 
+export const steveBodyProportionHelpersGlsl = `
+uint getHeightStep(uint appearance) { return (appearance >> ${SteveAppearanceShift.HeightStep}U) & 7U; }
+uint getWidthStep(uint appearance) { return (appearance >> ${SteveAppearanceShift.WidthStep}U) & 3U; }
+
+void scaleSteveBodyProportions(inout vec3 model, uint appearance) {
+  float heightScale = ${STEVE_MIN_HEIGHT_SCALE.toFixed(3)} + float(getHeightStep(appearance)) * ${STEVE_HEIGHT_SCALE_STEP.toFixed(3)};
+  float widthScale = ${STEVE_MIN_WIDTH_SCALE.toFixed(3)} + float(getWidthStep(appearance)) * ${STEVE_WIDTH_SCALE_STEP.toFixed(3)};
+  model.y *= heightScale;
+  model.xz *= widthScale;
+}
+`
+
+export const steveArmBreathingHelperGlsl = `
+vec4 applyArmBreathing(int boneIndex, vec4 boneQuat, uint phaseSeed, float ambientWeight) {
+  if (boneIndex == ${LEFT_UPPER_ARM_BONE} || boneIndex == ${RIGHT_UPPER_ARM_BONE}) {
+    float armSign = (boneIndex == ${LEFT_UPPER_ARM_BONE}) ? 1.0 : -1.0;
+    float breathPhase = float(phaseSeed) + ${GameTickUniform} * 0.07;
+    float breathAbduction = (0.04 + (sin(breathPhase) * 0.5 + 0.5) * 0.035 * ambientWeight) * armSign;
+    float ambientSway = sin(breathPhase * 0.85 + 1.3) * 0.03 * ambientWeight * armSign;
+    return multiplyQuaternions(quaternionFromPitchRoll(ambientSway, breathAbduction), boneQuat);
+  }
+  return boneQuat;
+}
+`
+
 const stevePalettesGlsl = [
   /* @__PURE__ */ declareGlslPalette('shirtPalette', STEVE_SHIRT_PALETTE),
   /* @__PURE__ */ declareGlslPalette('pantsPalette', STEVE_PANTS_PALETTE),
@@ -58,8 +83,9 @@ uint getHairStyle(uint appearance) { return (appearance >> ${SteveAppearanceShif
 uint getShirtTrimStyle(uint appearance) { return (appearance >> ${SteveAppearanceShift.ShirtTrimStyle}U) & 3U; }
 bool hasBeard(uint appearance) { return ((appearance >> ${SteveAppearanceShift.HasBeard}U) & 1U) != 0U; }
 bool hasLongSleeves(uint appearance) { return ((appearance >> ${SteveAppearanceShift.HasLongSleeves}U) & 1U) != 0U; }
-uint getHeightStep(uint appearance) { return (appearance >> ${SteveAppearanceShift.HeightStep}U) & 7U; }
-uint getWidthStep(uint appearance) { return (appearance >> ${SteveAppearanceShift.WidthStep}U) & 3U; }
+
+${steveBodyProportionHelpersGlsl}
+${steveArmBreathingHelperGlsl}
 
 bool isArmBone(uint boneId) {
   return boneId >= ${LEFT_UPPER_ARM_BONE}U && boneId <= ${RIGHT_FOREARM_BONE}U;
@@ -123,17 +149,6 @@ void applyFaceMicroAnimation(inout vec3 model, SkeletalContext ctx) {
   }
 }
 
-vec4 applyArmBreathing(int boneIndex, vec4 boneQuat, uint phaseSeed, float ambientWeight) {
-  if (boneIndex == ${LEFT_UPPER_ARM_BONE} || boneIndex == ${RIGHT_UPPER_ARM_BONE}) {
-    float armSign = (boneIndex == ${LEFT_UPPER_ARM_BONE}) ? 1.0 : -1.0;
-    float breathPhase = float(phaseSeed) + ${GameTickUniform} * 0.07;
-    float breathAbduction = (0.04 + (sin(breathPhase) * 0.5 + 0.5) * 0.035 * ambientWeight) * armSign;
-    float ambientSway = sin(breathPhase * 0.85 + 1.3) * 0.03 * ambientWeight * armSign;
-    return multiplyQuaternions(quaternionFromPitchRoll(ambientSway, breathAbduction), boneQuat);
-  }
-  return boneQuat;
-}
-
 bool isFeatureHidden(uint boneId, uint paletteSlot, uint appearance) {
   if (paletteSlot == ${StevePaletteSlot.Beard}U && !hasBeard(appearance)) return true;
   if (paletteSlot == ${StevePaletteSlot.HairBangs}U && getHairStyle(appearance) == ${SteveHairStyle.Short}U) return true;
@@ -170,13 +185,6 @@ void applyAppearanceMorph(inout vec3 model, uint boneId, uint paletteSlot, uint 
     model.x *= 1.09;
     model.z = armCenterZ + (model.z - armCenterZ) * 1.09;
   }
-}
-
-void scaleSteveBodyProportions(inout vec3 model, uint appearance) {
-  float heightScale = ${STEVE_MIN_HEIGHT_SCALE.toFixed(3)} + float(getHeightStep(appearance)) * ${STEVE_HEIGHT_SCALE_STEP.toFixed(3)};
-  float widthScale = ${STEVE_MIN_WIDTH_SCALE.toFixed(3)} + float(getWidthStep(appearance)) * ${STEVE_WIDTH_SCALE_STEP.toFixed(3)};
-  model.y *= heightScale;
-  model.xz *= widthScale;
 }
 
 vec3 resolveShirtTrimColor(uint appearance, vec3 shirtColor) {

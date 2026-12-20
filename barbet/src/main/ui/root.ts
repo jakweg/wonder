@@ -2,7 +2,7 @@ import { CreateGameResult } from '@entry/feature-environments/loader'
 import { ScheduledAction, ScheduledActionId } from '@game/scheduled-actions'
 import { initRoot, SideEffect, Variable } from 'src/main/ui/framework'
 import { createQueryManager } from 'src/main/ui/query'
-import { decodeHoveredEntityIdOrBlock, FrontendVariable, HoveredTargetType } from 'src/main/util/frontend-variables'
+import { HoveredTargetType, readHoveredEntityIdOrBlock } from 'src/main/util/frontend-variables'
 import KeyboardController from 'src/main/util/keyboard-controller'
 import CanvasBackground from './canvas-background'
 import DebugInfo from './debug-info'
@@ -69,8 +69,7 @@ export const createUi = (props: Props) => {
         })
       })
       const removeTeleportListener = KeyboardController.INSTANCE?.addKeyReleasedListener('KeyT', () => {
-        const rawHovered = Atomics.load(canvas.getFrontendVariables(), FrontendVariable.HoveredEntityIdOrBlock)
-        const value = decodeHoveredEntityIdOrBlock(rawHovered)
+        const value = readHoveredEntityIdOrBlock(canvas.getFrontendVariables())
         if (value.type !== HoveredTargetType.Block) return
         props.dispatchAction({
           type: ScheduledActionId.TeleportEntities,
@@ -80,8 +79,7 @@ export const createUi = (props: Props) => {
         })
       })
       const removeToggleGroundItemListener = KeyboardController.INSTANCE?.addKeyReleasedListener('KeyG', () => {
-        const rawHovered = Atomics.load(canvas.getFrontendVariables(), FrontendVariable.HoveredEntityIdOrBlock)
-        const value = decodeHoveredEntityIdOrBlock(rawHovered)
+        const value = readHoveredEntityIdOrBlock(canvas.getFrontendVariables())
         if (value.type !== HoveredTargetType.Block) return
         props.dispatchAction({
           type: ScheduledActionId.DebugToggleGroundItem,
@@ -89,10 +87,27 @@ export const createUi = (props: Props) => {
           z: value.z,
         })
       })
+      const removeToggleCarriedItemListener = KeyboardController.INSTANCE?.addKeyReleasedListener('KeyH', () => {
+        const selected = selection.selectedIds.get()
+        if (selected.length > 0) {
+          props.dispatchAction({
+            type: ScheduledActionId.DebugToggleCarriedItem,
+            entityIds: selected,
+          })
+          return
+        }
+        const value = readHoveredEntityIdOrBlock(canvas.getFrontendVariables())
+        if (value.type !== HoveredTargetType.Entity) return
+        props.dispatchAction({
+          type: ScheduledActionId.DebugToggleCarriedItem,
+          entityIds: [value.entityId],
+        })
+      })
       return () => {
         removeKillListener?.()
         removeTeleportListener?.()
         removeToggleGroundItemListener?.()
+        removeToggleCarriedItemListener?.()
       }
     })
 

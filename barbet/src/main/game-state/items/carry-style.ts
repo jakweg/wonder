@@ -3,4 +3,5 @@ export const enum ItemCarryStyle {
   OneHand,
   TwoHands,
   Shoulder,
+  SIZE,
 }

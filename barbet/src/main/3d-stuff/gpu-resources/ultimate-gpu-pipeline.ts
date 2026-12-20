@@ -1,4 +1,10 @@
-import { GlobalUniformBlockDeclaration, PrecisionHeader, VersionHeader } from '@3d/common-shader'
+import {
+  GlobalUniformBlockDeclaration,
+  PIConstantHeader,
+  PrecisionHeader,
+  RotationVectorsDeclaration,
+  VersionHeader,
+} from '@3d/common-shader'
 import DrawingContext from '@3d/gpu-resources/drawing-context'
 import { createTicketAllocatedBuffer, TicketAllocatedBuffer } from '@3d/gpu-resources/ticket-allocated-buffer'
 import { TextureSlot } from '@3d/texture-slot-counter'
@@ -212,6 +218,22 @@ type AttributesBoundToBuffer<S extends AnySpec<S>, B> = {
 }[keyof S['programs']] &
   string
 
+interface BoundAttributePointer {
+  readonly index: number
+  readonly count: number
+  readonly glType: number
+  readonly isInteger: boolean
+  readonly normalize: boolean
+  readonly byteOffset: number
+}
+
+interface InstancedBufferBinding {
+  readonly buffer: WebGLBuffer
+  readonly strideBytes: number
+  readonly glStride: number
+  readonly attributes: readonly BoundAttributePointer[]
+}
+
 type Implementation<S extends AnySpec<S>> = {
   buffers: {
     [B in keyof S['buffers']]: (S['buffers'][B] extends { usesTicketBasedAllocations: true }
@@ -228,6 +250,12 @@ type Implementation<S extends AnySpec<S>> = {
     [P in keyof S['programs']]: {
       use: () => void
       finish: () => void
+      drawArraysInstancedRange: (
+        firstVertexIndex: number,
+        vertexCount: number,
+        baseInstance: number,
+        instanceCount: number,
+      ) => void
       unsafeUniformLocations: Record<
         S['programs'][P] extends { uniforms: infer U } ? keyof U : never,
         WebGLUniformLocation
@@ -320,6 +348,7 @@ function bindAttributesToBuffers(gl: WebGL2RenderingContext, buffers: any, progr
       const entries = Object.entries(group)
       const isInterleaved = entries.length > 1
       const glStride = isInterleaved ? layout.strideBytes : 0
+      const instancedAttributes: BoundAttributePointer[] = []
 
       // Set pointers for each active attribute in this buffer
       for (const [key, attribute] of entries) {
@@ -327,26 +356,41 @@ function bindAttributesToBuffers(gl: WebGL2RenderingContext, buffers: any, progr
         if (index === undefined) continue
 
         const type = attribute.type
+        const glType = getGlValue(gl, type)
         const offset = layout.byteOffsets[key]!
+        const isInteger = (attribute as any).normalize === undefined ? isInt(type) : false
+        const normalize = (attribute as any).normalize ?? false
 
         gl.enableVertexAttribArray(index)
 
-        if ((attribute as any).normalize === undefined ? isInt(type) : false) {
-          gl.vertexAttribIPointer(index, attribute.count, getGlValue(gl, type), glStride, offset)
+        if (isInteger) {
+          gl.vertexAttribIPointer(index, attribute.count, glType, glStride, offset)
         } else {
-          gl.vertexAttribPointer(
-            index,
-            attribute.count,
-            getGlValue(gl, type),
-            (attribute as any).normalize ?? false,
-            glStride,
-            offset,
-          )
+          gl.vertexAttribPointer(index, attribute.count, glType, normalize, glStride, offset)
         }
 
         if (attribute.divisor !== undefined) {
           gl.vertexAttribDivisor(index, attribute.divisor)
+          if (attribute.divisor > 0) {
+            instancedAttributes.push({
+              index,
+              count: attribute.count,
+              glType,
+              isInteger,
+              normalize,
+              byteOffset: offset,
+            })
+          }
         }
+      }
+
+      if (instancedAttributes.length > 0) {
+        ;(program as any).instancedBindings.push({
+          buffer: foundBuffer.unsafePointer,
+          strideBytes: layout.strideBytes,
+          glStride,
+          attributes: instancedAttributes,
+        })
       }
     }
 
@@ -405,7 +449,15 @@ function buildShaderSource(
 ) {
   const availableVariables: any = {}
   const parts: string[] = []
-  parts.push(VersionHeader(), PrecisionHeader(), GlobalUniformBlockDeclaration())
+  parts.push(
+    VersionHeader(),
+    PrecisionHeader(),
+    GlobalUniformBlockDeclaration(),
+    PIConstantHeader(),
+    '\n',
+    RotationVectorsDeclaration(),
+    '\n',
+  )
 
   for (const [n, u] of Object.entries(params.uniforms)) {
     const name = makeGlslNameValid(n)
@@ -638,7 +690,42 @@ function createPrograms<S extends AnySpec<S>>(
         }),
       )
 
+      const instancedBindings: InstancedBufferBinding[] = []
+      let hasNonZeroBaseInstance = false
+
+      // Core WebGL2 has no baseInstance, so shift instanced attribute byte offsets per draw and reset on finish().
+      const applyInstancedBaseOffset = (baseInstance: number): void => {
+        for (const binding of instancedBindings) {
+          const baseByteOffset = baseInstance * binding.strideBytes
+          gl.bindBuffer(gl.ARRAY_BUFFER, binding.buffer)
+          for (const attr of binding.attributes) {
+            const byteOffset = baseByteOffset + attr.byteOffset
+            if (attr.isInteger) {
+              gl.vertexAttribIPointer(attr.index, attr.count, attr.glType, binding.glStride, byteOffset)
+            } else {
+              gl.vertexAttribPointer(attr.index, attr.count, attr.glType, attr.normalize, binding.glStride, byteOffset)
+            }
+          }
+        }
+        gl.bindBuffer(gl.ARRAY_BUFFER, null)
+      }
+
       let isUsing = false
+      const use = () => {
+        if (isUsing) throw new Error(`Called use() on ${entry[0]} program, but finish() was not called before`)
+        isUsing = true
+        gl.useProgram(program)
+        gl.bindVertexArray(vao)
+      }
+      const finish = () => {
+        if (hasNonZeroBaseInstance) {
+          applyInstancedBaseOffset(0)
+          hasNonZeroBaseInstance = false
+        }
+        isUsing = false
+        gl.useProgram(null)
+        gl.bindVertexArray(null)
+      }
       return [
         entry[0],
         {
@@ -646,16 +733,21 @@ function createPrograms<S extends AnySpec<S>>(
           attributes,
           uniforms,
           spec: description,
-          use() {
-            if (isUsing) throw new Error(`Called use() on ${entry[0]} program, but finish() was not called before`)
-            isUsing = true
-            gl.useProgram(program)
-            gl.bindVertexArray(vao)
-          },
-          finish() {
-            isUsing = false
-            gl.useProgram(null)
-            gl.bindVertexArray(null)
+          instancedBindings,
+          use,
+          finish,
+          drawArraysInstancedRange(
+            firstVertexIndex: number,
+            vertexCount: number,
+            baseInstance: number,
+            instanceCount: number,
+          ) {
+            const manageBindings = !isUsing
+            if (manageBindings) use()
+            applyInstancedBaseOffset(baseInstance)
+            hasNonZeroBaseInstance = baseInstance !== 0
+            gl.drawArraysInstanced(gl.TRIANGLES, firstVertexIndex, vertexCount, instanceCount)
+            if (manageBindings) finish()
           },
           unsafeUniformLocations: uniforms,
           ...drawingObject,

@@ -1,10 +1,4 @@
-import {
-  GameTickUniform,
-  PIConstantHeader,
-  RenderTimeUniform,
-  RotationVectorsDeclaration,
-  TerrainHeightMultiplierUniform,
-} from '@3d/common-shader'
+import { GameTickUniform, RenderTimeUniform, TerrainHeightMultiplierUniform } from '@3d/common-shader'
 import { AttrType, createFromSpec, Spec } from '@3d/gpu-resources/ultimate-gpu-pipeline'
 import { JUMP_DURATION, SLOW_ROTATE_DURATION } from '@game/entities/activities/slime/constants'
 import { SlimeAnimationId } from '@game/entities/stores/slime-animation'
@@ -27,9 +21,6 @@ const slimePaletteGlsl = /* @__PURE__ */ SLIME_COLOR_PALETTE.map(hex => {
 })
 
 const utilDeclarations = () => `
-${PIConstantHeader()}
-${RotationVectorsDeclaration()}
-
 const vec3 slimePalette[${slimePaletteGlsl.length}] = vec3[${slimePaletteGlsl.length}](
   ${slimePaletteGlsl.join(',\n  ')}
 );

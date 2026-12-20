@@ -1,14 +1,8 @@
-import {
-  GameTickUniform,
-  PIConstantHeader,
-  RotationVectorsDeclaration,
-  TerrainHeightMultiplierUniform,
-} from '@3d/common-shader'
+import { GameTickUniform, TerrainHeightMultiplierUniform } from '@3d/common-shader'
 import { AttrType, Spec, TextureFormat } from '@3d/gpu-resources/ultimate-gpu-pipeline'
 import { TextureSlot } from '@3d/texture-slot-counter'
-import { FACING_TURN_DURATION } from '@game/entities/stores/facing'
 import { HEAD_CENTER_BYTE, HEAD_MAX_PITCH, HEAD_MAX_YAW, HEAD_TURN_DURATION } from '@game/entities/stores/head-look'
-import { generateSkeletalRigGlsl } from './glsl-rig'
+import { generateSkeletalCommonHelpersGlsl, generateSkeletalRigGlsl } from './glsl-rig'
 import { PoseAtlasAllocation } from './pose-atlas'
 import { BoneRef, CompiledSkeleton, resolveBoneIndex } from './skeleton'
 
@@ -177,9 +171,8 @@ vec2 decodeHeadPose(uint packedPose) {
     : ''
 
   const utilDeclarations = () => `
-${PIConstantHeader()}
-${RotationVectorsDeclaration()}
 ${generateSkeletalRigGlsl(skeleton, poseAtlasAllocation)}
+${generateSkeletalCommonHelpersGlsl()}
 
 struct SkeletalContext {
   uint boneId;
@@ -191,22 +184,10 @@ struct SkeletalContext {
   vec2 targetHeadAngles;
 };
 
-mat3 rotateAroundY(float angle) {
-  float c = cos(angle);
-  float s = sin(angle);
-  return mat3(c, 0.0, -s, 0.0, 1.0, 0.0, s, 0.0, c);
-}
-
 vec4 quaternionFromYawPitch(float yaw, float pitch) {
   vec4 qy = vec4(0.0, sin(yaw * 0.5), 0.0, cos(yaw * 0.5));
   vec4 qz = vec4(0.0, 0.0, sin(pitch * 0.5), cos(pitch * 0.5));
   return multiplyQuaternions(qy, qz);
-}
-
-vec4 quaternionFromPitchRoll(float pitch, float roll) {
-  vec4 qz = vec4(0.0, 0.0, sin(pitch * 0.5), cos(pitch * 0.5));
-  vec4 qx = vec4(sin(roll * 0.5), 0.0, 0.0, cos(roll * 0.5));
-  return multiplyQuaternions(qz, qx);
 }
 
 float smoothPulse(float riseStart, float riseEnd, float fallStart, float fallEnd, float value) {
@@ -220,22 +201,6 @@ float hashUintToSignedUnit(uint value) {
   value *= 0x27d4eb2dU;
   value = value ^ (value >> 15U);
   return float(value & 0xFFFFU) / 32767.5 - 1.0;
-}
-
-float computeFacingAngle(uint packedFacing, float facingElapsedTicks) {
-  int currentDirection = int(packedFacing & 7U);
-  int previousDirection = int((packedFacing >> 3U) & 7U);
-
-  int deltaSteps = currentDirection - previousDirection;
-  if (deltaSteps > 4) {
-    deltaSteps -= 8;
-  } else if (deltaSteps < -4) {
-    deltaSteps += 8;
-  }
-
-  float progress = smoothstep(0.0, ${FACING_TURN_DURATION.toFixed(1)}, facingElapsedTicks);
-  float interpolatedDirection = float(previousDirection) + float(deltaSteps) * progress;
-  return interpolatedDirection * (PI * 0.25);
 }
 ${headLookUtilGlsl}
 ${options.utilDeclarations ?? ''}

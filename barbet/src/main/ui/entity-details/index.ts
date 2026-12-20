@@ -28,6 +28,8 @@ export default (
 
   const [position, positionQuery] = game.entityPosition()
 
+  const [steveCarriedItem, steveCarriedItemQuery] = game.steveCarriedItem()
+
   const [groundItem, groundItemQuery] = game.tileGroundItem()
 
   const text = Transform(() => {
@@ -58,13 +60,18 @@ index: ${entityId_extractIndex(value.entityId)}`
     colorQuery({ slimeId: slimeHovered.get() as EntityId })
   })
 
+  let lastQueriedSteveId = INVALID_ENTITY_ID
   SideEffect(() => {
     const value = decodeHoveredEntityIdOrBlock(rawHovered.get())
-    if (value.type !== HoveredTargetType.Entity) {
-      positionQuery({ entityId: INVALID_ENTITY_ID })
-      return
+    const isEntity = value.type === HoveredTargetType.Entity
+    positionQuery({ entityId: isEntity ? value.entityId : INVALID_ENTITY_ID })
+
+    const nextSteveId =
+      isEntity && entityId_extractKind(value.entityId) === EntityKind.Steve ? value.entityId : INVALID_ENTITY_ID
+    if (nextSteveId !== lastQueriedSteveId) {
+      lastQueriedSteveId = nextSteveId
+      steveCarriedItemQuery({ entityId: nextSteveId })
     }
-    positionQuery({ entityId: value.entityId })
   })
 
   SideEffect(() => {
@@ -91,6 +98,16 @@ index: ${entityId_extractIndex(value.entityId)}`
     ConditionalElement(NotNull(position), () => {
       Br()
       Span({ textContent: Transform(() => `Position: x=${position.get()?.x} z=${position.get()?.z}`) })
+    })
+
+    ConditionalElement(NotNull(steveCarriedItem), () => {
+      Br()
+      Span({
+        textContent: Transform(() => {
+          const item = steveCarriedItem.get()
+          return item === null ? '' : `Carrying: ${getItemDisplayName(item)}`
+        }),
+      })
     })
 
     ConditionalElement(NotNull(groundItem), () => {

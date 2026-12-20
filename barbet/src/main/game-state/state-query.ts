@@ -1,4 +1,5 @@
-import EntityId from 'src/main/game-state/entities/id'
+import EntityId, { entityId_extractKind } from 'src/main/game-state/entities/id'
+import { EntityKind } from 'src/main/game-state/entities/kind'
 import { GameState } from 'src/main/game-state/game-state'
 import { ItemType } from 'src/main/game-state/items'
 
@@ -51,6 +52,12 @@ export const createQueryExecutor = (gameState: GameState) => {
       if (!gameState.entities.isEntityAlive(params.entityId)) return null
       const position = gameState.entities.getPosition(params.entityId)
       return position
+    },
+    steveCarriedItem(params: { entityId: EntityId }): ItemType | null {
+      if (!gameState.entities.isEntityAlive(params.entityId)) return null
+      if (entityId_extractKind(params.entityId) !== EntityKind.Steve) return null
+      const carriedItem = gameState.entities.getCarriedItem(params.entityId)
+      return carriedItem === ItemType.None ? null : carriedItem
     },
     tileGroundItem(params: { x: number; z: number }): TileGroundItemSnapshot | null {
       const type = gameState.groundItems.getItem(params.x, params.z)

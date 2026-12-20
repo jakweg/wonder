@@ -13,6 +13,10 @@
       "@ground-geometry": {
         "from": "@3d/items/model",
         "property": "EMPTY_ITEM_GEOMETRY"
+      },
+      "@held-geometry": {
+        "from": "@3d/items/model",
+        "property": "EMPTY_ITEM_GEOMETRY"
       }
     },
     "WoodLog": {
@@ -25,6 +29,10 @@
       "@ground-geometry": {
         "from": "@3d/items/models/wood-log",
         "property": "woodLogGroundGeometry"
+      },
+      "@held-geometry": {
+        "from": "@3d/items/models/wood-log",
+        "property": "woodLogHeldGeometry"
       }
     }
   },
@@ -37,6 +45,9 @@
     },
     "getGroundItemGeometry": {
       "field": "ground-geometry"
+    },
+    "getHeldItemGeometry": {
+      "field": "held-geometry"
     }
   }
 }
