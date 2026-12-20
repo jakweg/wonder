@@ -1,11 +1,13 @@
 import { GameStateImplementation } from '@game'
 import { ActivityId } from '@game/entities/activities'
 import { finishActivity } from '@game/entities/activities/runner'
+import { selectSteveWalkAnimation } from '@game/entities/activities/steve/animations'
 import { WALK_STEPS_MAX, WALK_STEPS_MIN } from '@game/entities/activities/steve/constants'
 import { InterruptionResolution } from '@game/entities/activities/types'
 import EntityId from '@game/entities/id'
 import { Interruption, InterruptionType } from '@game/entities/stores/interruptions'
-import { getSteveAnimationDuration, SteveAnimationId } from '@game/entities/stores/steve-animation-id'
+import { getSteveAnimationDuration } from '@game/entities/stores/steve-animation-id'
+import { getItemCarryStyle } from '@game/items'
 import { BlockId } from '@game/world/block'
 import { Direction, getChangeInXByRotation, getChangeInZByRotation } from '@utils/direction'
 
@@ -67,12 +69,6 @@ const findWalkDirection = (
   return null
 }
 
-const selectWalkAnimation = (heightDelta: number): SteveAnimationId => {
-  if (heightDelta > 0) return SteveAnimationId.WalkUp
-  if (heightDelta < 0) return SteveAnimationId.WalkDown
-  return SteveAnimationId.Walk
-}
-
 const beginWalkStep = (
   game: GameStateImplementation,
   self: EntityId,
@@ -84,7 +80,8 @@ const beginWalkStep = (
   const nextX = x + getChangeInXByRotation(direction)
   const nextZ = z + getChangeInZByRotation(direction)
   const nextHeight = game.world.getHighestBlockHeight_orElse(nextX, nextZ, currentHeight)
-  const animationId = selectWalkAnimation(nextHeight - currentHeight)
+  const carryStyle = getItemCarryStyle(game.entities.getCarriedItem(self))
+  const animationId = selectSteveWalkAnimation(nextHeight - currentHeight, carryStyle)
 
   game.entities.setFacing(self, direction, game.currentTick)
   game.entities.setPosition(self, nextX, nextZ)

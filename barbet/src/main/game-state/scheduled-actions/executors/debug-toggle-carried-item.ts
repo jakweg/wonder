@@ -1,7 +1,10 @@
 import { GameStateImplementation } from '@game'
+import { isSteveIdleAnimation, selectSteveIdleAnimation } from '@game/entities/activities/steve/animations'
 import EntityId, { entityId_extractKind } from '@game/entities/id'
 import { EntityKind } from '@game/entities/kind'
-import { ItemType } from '@game/items'
+import { SteveAnimationId } from '@game/entities/stores/steve-animation-id'
+import { getItemCarryStyle, ItemType } from '@game/items'
+import { ItemCarryStyle } from '@game/items/carry-style'
 import { ScheduledActionId } from '../index'
 
 export type Action = {
@@ -14,10 +17,17 @@ export const execute = (action: Action, game: GameStateImplementation): void => 
     if (!game.entities.isEntityAlive(entityId)) continue
     if (entityId_extractKind(entityId) !== EntityKind.Steve) continue
 
-    if (game.entities.isCarryingItem(entityId)) {
-      game.entities.clearCarriedItem(entityId)
-    } else {
-      game.entities.setCarriedItem(entityId, ItemType.WoodLog)
+    const nextItem = game.entities.isCarryingItem(entityId) ? ItemType.None : ItemType.WoodLog
+    game.entities.setCarriedItem(entityId, nextItem)
+
+    const nextCarryStyle = getItemCarryStyle(nextItem)
+    if (nextCarryStyle === ItemCarryStyle.Shoulder) {
+      game.entities.resetHeadLook(entityId, game.currentTick)
+    }
+
+    const currentAnimation = game.entities.getSkeletalAnimationId(entityId) as SteveAnimationId
+    if (isSteveIdleAnimation(currentAnimation)) {
+      game.entities.setSkeletalAnimation(entityId, selectSteveIdleAnimation(nextCarryStyle), game.currentTick)
     }
   }
 }

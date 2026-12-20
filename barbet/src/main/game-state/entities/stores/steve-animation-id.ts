@@ -16,6 +16,32 @@ export const enum SteveAnimationId {
   WavingHandRight,
   /** Friendly wave with the left forearm */
   WavingHandLeft,
+  /** Standing idle pose while carrying an item in one hand */
+  CarryOneHandIdle,
+  /** Flat-ground 1-tile walking stride while carrying an item in one hand */
+  CarryOneHandWalk,
+  /** Ascending +1 block terrain step while carrying an item in one hand */
+  CarryOneHandWalkUp,
+  /** Descending -1 block terrain step while carrying an item in one hand */
+  CarryOneHandWalkDown,
+  /** Standing idle pose while carrying an item with both hands */
+  CarryTwoHandsIdle,
+  /** Flat-ground 1-tile walking stride while carrying an item with both hands */
+  CarryTwoHandsWalk,
+  /** Ascending +1 block terrain step while carrying an item with both hands */
+  CarryTwoHandsWalkUp,
+  /** Descending -1 block terrain step while carrying an item with both hands */
+  CarryTwoHandsWalkDown,
+  /** Standing idle pose while carrying an item on the right shoulder */
+  CarryShoulderIdle,
+  /** Flat-ground 1-tile walking stride while carrying an item on the right shoulder */
+  CarryShoulderWalk,
+  /** Ascending +1 block terrain step while carrying an item on the right shoulder */
+  CarryShoulderWalkUp,
+  /** Descending -1 block terrain step while carrying an item on the right shoulder */
+  CarryShoulderWalkDown,
+  /** Crouching reach toward an adjacent ground tile for picking up or placing an item */
+  ReachDown,
   SIZE,
 }
 export const getSteveAnimationDuration = (value: SteveAnimationId) => {
@@ -33,6 +59,32 @@ export const getSteveAnimationDuration = (value: SteveAnimationId) => {
       return 50
     case SteveAnimationId.WavingHandLeft:
       return 50
+    case SteveAnimationId.CarryOneHandIdle:
+      return 80
+    case SteveAnimationId.CarryOneHandWalk:
+      return 20
+    case SteveAnimationId.CarryOneHandWalkUp:
+      return 25
+    case SteveAnimationId.CarryOneHandWalkDown:
+      return 18
+    case SteveAnimationId.CarryTwoHandsIdle:
+      return 80
+    case SteveAnimationId.CarryTwoHandsWalk:
+      return 20
+    case SteveAnimationId.CarryTwoHandsWalkUp:
+      return 25
+    case SteveAnimationId.CarryTwoHandsWalkDown:
+      return 18
+    case SteveAnimationId.CarryShoulderIdle:
+      return 80
+    case SteveAnimationId.CarryShoulderWalk:
+      return 20
+    case SteveAnimationId.CarryShoulderWalkUp:
+      return 25
+    case SteveAnimationId.CarryShoulderWalkDown:
+      return 18
+    case SteveAnimationId.ReachDown:
+      return 8
     default:
       throw new Error()
   }
@@ -51,6 +103,32 @@ export const isSteveAnimationLooping = (value: SteveAnimationId) => {
     case SteveAnimationId.WavingHandRight:
       return false
     case SteveAnimationId.WavingHandLeft:
+      return false
+    case SteveAnimationId.CarryOneHandIdle:
+      return true
+    case SteveAnimationId.CarryOneHandWalk:
+      return false
+    case SteveAnimationId.CarryOneHandWalkUp:
+      return false
+    case SteveAnimationId.CarryOneHandWalkDown:
+      return false
+    case SteveAnimationId.CarryTwoHandsIdle:
+      return true
+    case SteveAnimationId.CarryTwoHandsWalk:
+      return false
+    case SteveAnimationId.CarryTwoHandsWalkUp:
+      return false
+    case SteveAnimationId.CarryTwoHandsWalkDown:
+      return false
+    case SteveAnimationId.CarryShoulderIdle:
+      return true
+    case SteveAnimationId.CarryShoulderWalk:
+      return false
+    case SteveAnimationId.CarryShoulderWalkUp:
+      return false
+    case SteveAnimationId.CarryShoulderWalkDown:
+      return false
+    case SteveAnimationId.ReachDown:
       return false
     default:
       throw new Error()

@@ -1,5 +1,6 @@
 import { GameStateImplementation } from '@game'
 import { ActivityId } from '@game/entities/activities'
+import { selectSteveIdleAnimation } from '@game/entities/activities/steve/animations'
 import {
   IDLE_ACTION_INTERVAL_MAX,
   IDLE_ACTION_INTERVAL_MIN,
@@ -13,10 +14,17 @@ import { CompletedChild, InterruptionResolution } from '@game/entities/activitie
 import EntityId from '@game/entities/id'
 import { CENTER_HEAD_POSE, HEAD_MAX_PITCH, HEAD_MAX_YAW } from '@game/entities/stores/head-look'
 import { Interruption, InterruptionType } from '@game/entities/stores/interruptions'
-import { SteveAnimationId } from '@game/entities/stores/steve-animation-id'
+import { getItemCarryStyle } from '@game/items'
+import { ItemCarryStyle } from '@game/items/carry-style'
 import { Direction, getRotationByChangeInCoords } from '@utils/direction'
 
 export { onAbort } from '@game/entities/activities/defaults'
+
+const SHOULDER_CARRY_MAX_LEFT_YAW = 0.22
+
+const getCarryStyle = (game: GameStateImplementation, self: EntityId): ItemCarryStyle => {
+  return getItemCarryStyle(game.entities.getCarriedItem(self))
+}
 
 const computeNextIdleWakeTick = (game: GameStateImplementation): number => {
   const sleepTicks = game.seededRandom.nextIntRange(IDLE_ACTION_INTERVAL_MIN, IDLE_ACTION_INTERVAL_MAX)
@@ -30,13 +38,18 @@ const pickIdleHeadLook = (game: GameStateImplementation, self: EntityId): void =
     return
   }
 
-  const targetYaw = (game.seededRandom.next() * 2 - 1) * (HEAD_MAX_YAW * 0.9)
+  // Positive yaw turns Steve's head left (-Z), away from the right shoulder (+Z);
+  // cap at 0.22 rad so the back-right hair corner also stays clear of a shoulder-carried log.
+  const targetYaw =
+    getCarryStyle(game, self) === ItemCarryStyle.Shoulder
+      ? game.seededRandom.next() * SHOULDER_CARRY_MAX_LEFT_YAW
+      : (game.seededRandom.next() * 2 - 1) * (HEAD_MAX_YAW * 0.9)
   const targetPitch = (game.seededRandom.next() * 2 - 1) * (HEAD_MAX_PITCH * 0.75)
   game.entities.setHeadLook(self, targetYaw, targetPitch, game.currentTick)
 }
 
 export const push = (game: GameStateImplementation, self: EntityId): void => {
-  game.entities.setSkeletalAnimation(self, SteveAnimationId.Idle, game.currentTick)
+  game.entities.setSkeletalAnimation(self, selectSteveIdleAnimation(getCarryStyle(game, self)), game.currentTick)
   game.entities.resetHeadLook(self, game.currentTick)
   game.entities.pushActivityFrame(self, ActivityId.Steve_Idle, undefined, computeNextIdleWakeTick(game))
 }
@@ -52,7 +65,7 @@ export const perform = (game: GameStateImplementation, self: EntityId, _state: u
     return
   }
 
-  if (actionRoll < IDLE_WALK_CHANCE + IDLE_WAVE_HAND_CHANCE) {
+  if (actionRoll < IDLE_WALK_CHANCE + IDLE_WAVE_HAND_CHANCE && !game.entities.isCarryingItem(self)) {
     SteveWavingHand.push(game, self)
     return
   }
@@ -67,7 +80,7 @@ export const onChildFinished = (
   _state: undefined,
   _child: CompletedChild,
 ): void => {
-  game.entities.setSkeletalAnimation(self, SteveAnimationId.Idle, game.currentTick)
+  game.entities.setSkeletalAnimation(self, selectSteveIdleAnimation(getCarryStyle(game, self)), game.currentTick)
   game.entities.resetHeadLook(self, game.currentTick)
   game.entities.setWakeTick(self, computeNextIdleWakeTick(game))
 }

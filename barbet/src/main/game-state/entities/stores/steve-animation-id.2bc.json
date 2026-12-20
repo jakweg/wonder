@@ -32,6 +32,71 @@
       "#comment": "Friendly wave with the left forearm",
       "duration-ticks": 50,
       "loop": false
+    },
+    "CarryOneHandIdle": {
+      "#comment": "Standing idle pose while carrying an item in one hand",
+      "duration-ticks": 80,
+      "loop": true
+    },
+    "CarryOneHandWalk": {
+      "#comment": "Flat-ground 1-tile walking stride while carrying an item in one hand",
+      "duration-ticks": 20,
+      "loop": false
+    },
+    "CarryOneHandWalkUp": {
+      "#comment": "Ascending +1 block terrain step while carrying an item in one hand",
+      "duration-ticks": 25,
+      "loop": false
+    },
+    "CarryOneHandWalkDown": {
+      "#comment": "Descending -1 block terrain step while carrying an item in one hand",
+      "duration-ticks": 18,
+      "loop": false
+    },
+    "CarryTwoHandsIdle": {
+      "#comment": "Standing idle pose while carrying an item with both hands",
+      "duration-ticks": 80,
+      "loop": true
+    },
+    "CarryTwoHandsWalk": {
+      "#comment": "Flat-ground 1-tile walking stride while carrying an item with both hands",
+      "duration-ticks": 20,
+      "loop": false
+    },
+    "CarryTwoHandsWalkUp": {
+      "#comment": "Ascending +1 block terrain step while carrying an item with both hands",
+      "duration-ticks": 25,
+      "loop": false
+    },
+    "CarryTwoHandsWalkDown": {
+      "#comment": "Descending -1 block terrain step while carrying an item with both hands",
+      "duration-ticks": 18,
+      "loop": false
+    },
+    "CarryShoulderIdle": {
+      "#comment": "Standing idle pose while carrying an item on the right shoulder",
+      "duration-ticks": 80,
+      "loop": true
+    },
+    "CarryShoulderWalk": {
+      "#comment": "Flat-ground 1-tile walking stride while carrying an item on the right shoulder",
+      "duration-ticks": 20,
+      "loop": false
+    },
+    "CarryShoulderWalkUp": {
+      "#comment": "Ascending +1 block terrain step while carrying an item on the right shoulder",
+      "duration-ticks": 25,
+      "loop": false
+    },
+    "CarryShoulderWalkDown": {
+      "#comment": "Descending -1 block terrain step while carrying an item on the right shoulder",
+      "duration-ticks": 18,
+      "loop": false
+    },
+    "ReachDown": {
+      "#comment": "Crouching reach toward an adjacent ground tile for picking up or placing an item",
+      "duration-ticks": 8,
+      "loop": false
     }
   },
   "getters": {
