@@ -8,6 +8,7 @@ import CONFIG from '@utils/persistence/observable-settings'
 import { readSaveData } from '@utils/persistence/saves-database'
 import { ArrayEncodingType, setArrayEncodingType } from '@utils/persistence/serializers'
 import { UpdateDebugDataCollector } from '@utils/worker/debug-stats/update'
+import { FoliageIndex } from '../foliage-index'
 import { GroundItemsIndex } from '../ground-items-index'
 import { SurfaceResourcesIndex } from '../surface-resources/surface-resources-index'
 import { TileMetaDataIndex } from '../tile-meta-data-index'
@@ -20,6 +21,7 @@ export const createEmptyGame = (mutex: GameMutex): GameState => {
 
   const world = World.createEmpty(sizeLevel)
   const itemsOnGround = GroundItemsIndex.createNew(world.sizeLevel)
+  const foliage = FoliageIndex.createNew(world.sizeLevel)
   const tileMetaDataIndex = TileMetaDataIndex.createNew(world.sizeLevel, world.rawHeightData)
   const delayedComputer = createNewDelayedComputer()
   const entities = createEntityStore(false, null)
@@ -28,6 +30,7 @@ export const createEmptyGame = (mutex: GameMutex): GameState => {
   const gameState = GameStateImplementation.createNew(
     world,
     itemsOnGround,
+    foliage,
     entities,
     tileMetaDataIndex,
     delayedComputer,

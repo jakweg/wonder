@@ -1,0 +1,30 @@
+{
+  "name": "FoliageType",
+  "output-file": "index",
+  "add-size": true,
+  "values": {
+    "None": {
+      "#comment": "No foliage",
+      "display-name": "None",
+      "max-growth-stage": 0
+    },
+    "Grass": {
+      "#comment": "Wild grass tuft",
+      "display-name": "Grass",
+      "max-growth-stage": 0
+    },
+    "OakTree": {
+      "#comment": "Oak tree providing wood",
+      "display-name": "Oak Tree",
+      "max-growth-stage": 0
+    }
+  },
+  "getters": {
+    "getFoliageDisplayName": {
+      "field": "display-name"
+    },
+    "getFoliageMaxGrowthStage": {
+      "field": "max-growth-stage"
+    }
+  }
+}

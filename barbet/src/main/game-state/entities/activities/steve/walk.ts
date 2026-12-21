@@ -24,6 +24,7 @@ export const canSteveStandOn = (game: GameState, x: number, z: number): boolean 
   const block = game.world.getBlock_unsafe(x, z)
   if (block === BlockId.Air || block === BlockId.Water) return false
 
+  // TODO: foliage is currently walkable; check blocking foliage types via game.foliage later
   return game.tileMetaDataIndex.canWalkOnTile(x, z)
 }
 

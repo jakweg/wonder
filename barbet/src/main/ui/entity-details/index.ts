@@ -6,6 +6,7 @@ import EntityId, {
   INVALID_ENTITY_ID,
 } from 'src/main/game-state/entities/id'
 import { EntityKind, getEntityKindName } from 'src/main/game-state/entities/kind'
+import { getFoliageDisplayName, getFoliageMaxGrowthStage } from 'src/main/game-state/foliage'
 import { getItemDisplayName } from 'src/main/game-state/items'
 import CanvasBackground from 'src/main/ui/canvas-background'
 import { Br, ConditionalElement, Div, NotNull, SideEffect, Span, Transform } from 'src/main/ui/framework'
@@ -31,6 +32,8 @@ export default (
   const [steveCarriedItem, steveCarriedItemQuery] = game.steveCarriedItem()
 
   const [groundItem, groundItemQuery] = game.tileGroundItem()
+
+  const [foliage, foliageQuery] = game.tileFoliage()
 
   const text = Transform(() => {
     const value = decodeHoveredEntityIdOrBlock(rawHovered.get())
@@ -78,9 +81,11 @@ index: ${entityId_extractIndex(value.entityId)}`
     const value = decodeHoveredEntityIdOrBlock(rawHovered.get())
     if (value.type !== HoveredTargetType.Block) {
       groundItemQuery({ x: -1, z: -1 })
+      foliageQuery({ x: -1, z: -1 })
       return
     }
     groundItemQuery({ x: value.x, z: value.z })
+    foliageQuery({ x: value.x, z: value.z })
   })
 
   const slimeColor = Transform(() => {
@@ -116,6 +121,19 @@ index: ${entityId_extractIndex(value.entityId)}`
         textContent: Transform(() => {
           const item = groundItem.get()
           return item === null ? '' : `Ground item: ${getItemDisplayName(item.type)} (x${item.count})`
+        }),
+      })
+    })
+
+    ConditionalElement(NotNull(foliage), () => {
+      Br()
+      Span({
+        textContent: Transform(() => {
+          const tileFoliage = foliage.get()
+          if (tileFoliage === null) return ''
+          const name = getFoliageDisplayName(tileFoliage.type)
+          const maxStage = getFoliageMaxGrowthStage(tileFoliage.type)
+          return maxStage > 0 ? `Foliage: ${name} (stage ${tileFoliage.growthStage}/${maxStage})` : `Foliage: ${name}`
         }),
       })
     })

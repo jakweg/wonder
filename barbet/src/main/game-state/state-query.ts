@@ -1,5 +1,6 @@
 import EntityId, { entityId_extractKind } from 'src/main/game-state/entities/id'
 import { EntityKind } from 'src/main/game-state/entities/kind'
+import { FoliageType } from 'src/main/game-state/foliage'
 import { GameState } from 'src/main/game-state/game-state'
 import { ItemType } from 'src/main/game-state/items'
 
@@ -11,6 +12,11 @@ export interface SelectedEntitiesSnapshot {
 export interface TileGroundItemSnapshot {
   readonly type: ItemType
   readonly count: number
+}
+
+export interface TileFoliageSnapshot {
+  readonly type: FoliageType
+  readonly growthStage: number
 }
 
 const canSelectEntity = (gameState: GameState, entityId: EntityId): boolean => {
@@ -66,6 +72,15 @@ export const createQueryExecutor = (gameState: GameState) => {
       return {
         type,
         count,
+      }
+    },
+    tileFoliage(params: { x: number; z: number }): TileFoliageSnapshot | null {
+      const type = gameState.foliage.getFoliageType(params.x, params.z)
+      if (type === FoliageType.None) return null
+      const growthStage = gameState.foliage.getGrowthStage(params.x, params.z)
+      return {
+        type,
+        growthStage,
       }
     },
     selectedEntities(params: { requestId: number; entityIds: readonly EntityId[] }): SelectedEntitiesSnapshot {

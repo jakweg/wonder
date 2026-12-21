@@ -10,11 +10,15 @@ description: >-
 
 `barbet/` has no `package.json`; build tooling lives in `encytem/` (`esbuild` + `compile-enums.ts`), and formatting config lives in `barbet/.prettierrc.json`. Avoid `slimeworm/node_modules/.bin/{tsc,prettier}` (outdated TS 4.7 / Prettier 2).
 
-If the host `PATH` has no `node`, run commands inside the dev-compiler container where `/app/barbet` maps to `barbet/` (Node v24+, `prettier`, `esbuild`):
+## 0. Loading Host `node` / `npx` (NVM)
+
+Node (`v26+`, with `npm` and `npx`) is already installed on the host via **NVM** (`~/.nvm/nvm.sh`), which non-interactive shells do not source automatically. Prefix shell commands with:
 
 ```bash
-docker exec -u 1000:1000 encytem-dev-compiler-1 sh -c 'cd /app/barbet && ...'
+source "$HOME/.nvm/nvm.sh"
 ```
+
+Then run `node`, `npx --yes prettier`, `npx --yes -p typescript tsc`, and `npx --yes esbuild` directly on the host (no `docker exec` needed; Node 24+/26+ executes `.ts` scripts like `compile-enums.ts` natively). If you ever do run inside `encytem-dev-compiler-1`, `prettier` and `esbuild` are global binaries in `/usr/local/bin/`.
 
 ## 1. Property Mangling Guardrails (`mangleProps: /./`)
 
@@ -30,16 +34,15 @@ Production builds (`encytem/src/build/index.ts`) run a second `esbuild` pass acr
 See the `enum-compiler-2bc` skill for schema details. Because `barbet/` has no local `node_modules/.bin/prettier`, running `compile-enums.ts` directly inside `barbet/` overwrites **all** generated `.ts` files unformatted. Compile modified `.2bc.json` files in an isolated `/tmp` directory, copy the output `.ts` back, and format with `barbet/.prettierrc.json`:
 
 ```bash
-# Run from repo root (or /app inside encytem-dev-compiler-1):
-ESBUILD="encytem/node_modules/.bin/esbuild"
-"$ESBUILD" encytem/src/build/compile-enums.ts \
-  --bundle --platform=node --format=esm --outfile=/tmp/compile-enums.mjs
+# Run from repo root:
+source "$HOME/.nvm/nvm.sh"
+COMPILER="$PWD/encytem/src/build/compile-enums.ts"
 rm -rf /tmp/compile-2bc && mkdir -p /tmp/compile-2bc/src
 cp barbet/src/path/to/file.2bc.json /tmp/compile-2bc/src/
-(cd /tmp/compile-2bc && node /tmp/compile-enums.mjs)
+(cd /tmp/compile-2bc && node "$COMPILER")
 cp /tmp/compile-2bc/src/<output-file>.ts barbet/src/path/to/<output-file>.ts
-rm -rf /tmp/compile-2bc /tmp/compile-enums.mjs
-npx --yes -p prettier prettier --config barbet/.prettierrc.json \
+rm -rf /tmp/compile-2bc
+npx --yes prettier --config barbet/.prettierrc.json \
   --write barbet/src/path/to/<output-file>.ts
 ```
 
@@ -48,9 +51,9 @@ npx --yes -p prettier prettier --config barbet/.prettierrc.json \
 Always pass `--config barbet/.prettierrc.json` (especially for files outside `barbet/`):
 
 ```bash
-cd barbet && \
-npx --yes -p prettier prettier --config .prettierrc.json --write <touched-files...> && \
-HOME=/tmp npx --yes -p typescript tsc --noEmit
+source "$HOME/.nvm/nvm.sh" && cd barbet && \
+npx --yes prettier --config .prettierrc.json --write <touched-files...> && \
+npx --yes -p typescript tsc --noEmit
 ```
 
 ## 4. Bundle Entrypoints & 3-Mode Headless Node Verification
@@ -58,20 +61,20 @@ HOME=/tmp npx --yes -p typescript tsc --noEmit
 Bundling `barbet` modules with `esbuild` requires `_C_*` build constants. When running headless tests in Node, stub browser globals (`location`, `self`, `localStorage`) read at module init. For non-trivial changes, run headless verification in **all 3 modes**: `DEBUG=true`, `DEBUG=false`, and a 2-pass prod `mangleProps: /./` build using `barbet/src/build/exclude-from-mangling.txt` (cleaning up `/tmp` scratch files afterward).
 
 ```bash
-ESBUILD="encytem/node_modules/.bin/esbuild" # or /app/encytem/node_modules/.bin/esbuild in container
+source "$HOME/.nvm/nvm.sh"
 DEFINES="--define:_C_DEBUG=true --define:_C_JS_ROOT='\"\"' --define:_C_COMMIT_HASH='\"dev\"' --define:_C_CODE_STATS_LINES_COUNT=0"
 BANNER="--banner:js=globalThis.location={};globalThis.self=globalThis;globalThis.localStorage={getItem:()=>null,setItem:()=>{}};"
 
 # Bundle and run a scratch verification script in Node:
 cd barbet && \
-"$ESBUILD" /tmp/verify.ts --bundle --platform=node --format=esm \
+npx --yes esbuild /tmp/verify.ts --bundle --platform=node --format=esm \
   --tsconfig=tsconfig.json $DEFINES $BANNER \
   --outfile=/tmp/verify.mjs && \
 node /tmp/verify.mjs
 
 # Verify all 7 browser/worker entrypoints bundle cleanly:
 cd barbet && \
-"$ESBUILD" src/main/entry-points/main.ts src/main/entry-points/network-worker.ts \
+npx --yes esbuild src/main/entry-points/main.ts src/main/entry-points/network-worker.ts \
   src/main/entry-points/update-worker.ts src/main/entry-points/render-worker.ts \
   src/main/entry-points/render-helper-worker.ts \
   src/main/entry-points/feature-environments/single-threaded.ts \

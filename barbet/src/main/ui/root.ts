@@ -87,6 +87,15 @@ export const createUi = (props: Props) => {
           z: value.z,
         })
       })
+      const removeToggleFoliageListener = KeyboardController.INSTANCE?.addKeyReleasedListener('KeyF', () => {
+        const value = readHoveredEntityIdOrBlock(canvas.getFrontendVariables())
+        if (value.type !== HoveredTargetType.Block) return
+        props.dispatchAction({
+          type: ScheduledActionId.DebugToggleFoliage,
+          x: value.x,
+          z: value.z,
+        })
+      })
       const removeToggleCarriedItemListener = KeyboardController.INSTANCE?.addKeyReleasedListener('KeyH', () => {
         const selected = selection.selectedIds.get()
         if (selected.length > 0) {
@@ -107,6 +116,7 @@ export const createUi = (props: Props) => {
         removeKillListener?.()
         removeTeleportListener?.()
         removeToggleGroundItemListener?.()
+        removeToggleFoliageListener?.()
         removeToggleCarriedItemListener?.()
       }
     })

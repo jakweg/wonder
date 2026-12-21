@@ -23,6 +23,7 @@ import { GENERIC_CHUNK_SIZE } from '@game/world/size'
 import fillTerrain from '@sync-operations/fill-terrain'
 import { Direction } from '@utils/direction'
 import CONFIG from '@utils/persistence/observable-settings'
+import { FoliageType } from '../../foliage'
 import { ItemType } from '../../items'
 import { allBiomes } from '../biome'
 import { BlockId } from '../block'
@@ -89,7 +90,7 @@ const spawnSlimeEntity = (
 }
 
 const placeDebugFeatures = (game: GameStateImplementation) => {
-  const { world, groundItems } = game
+  const { world, groundItems, foliage } = game
 
   const blocksPerAxis = world.sizeLevel * GENERIC_CHUNK_SIZE
 
@@ -163,6 +164,14 @@ const placeDebugFeatures = (game: GameStateImplementation) => {
   groundItems.setTileItems(14, 14, ItemType.WoodLog, 3)
   groundItems.setTileItems(13, 14, ItemType.Brick, 1)
   groundItems.setTileItems(3, 3, ItemType.Hay, 2)
+
+  // Showcase starter Grass and OakTree foliage near the starting Steves
+  foliage.setFoliage(6, 4, FoliageType.Grass)
+  foliage.setFoliage(7, 4, FoliageType.Grass)
+  foliage.setFoliage(8, 4, FoliageType.Grass)
+  foliage.setFoliage(10, 4, FoliageType.OakTree)
+  foliage.setFoliage(12, 5, FoliageType.OakTree)
+  foliage.setFoliage(5, 6, FoliageType.OakTree)
 
   // Test slimes within SuperTiny world bounds (0..31) covering the 16-step size spectrum (0..15 -> 0.4x..1.9x)
   spawnSlimeEntity(game, { x: 12, z: 10, size: 15, color: SlimeColorId.Purple, facing: Direction.PositiveXNegativeZ })

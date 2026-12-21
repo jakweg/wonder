@@ -12,6 +12,7 @@ import { createNewBuffer } from '@utils/shared-memory'
 import { UpdateDebugDataCollector } from '@utils/worker/debug-stats/update'
 import { UpdatePhase } from '@utils/worker/debug-stats/update-phase'
 import { DelayedComputer, deserializeDelayedComputer } from './delayed-computer'
+import { FoliageIndex } from './foliage-index'
 import { GroundItemsIndex } from './ground-items-index'
 import { execute, ScheduledAction } from './scheduled-actions'
 import { SurfaceResourcesIndex } from './surface-resources/surface-resources-index'
@@ -23,6 +24,7 @@ export interface GameState {
   readonly metaData: Int32Array
   readonly world: World
   readonly groundItems: GroundItemsIndex
+  readonly foliage: FoliageIndex
   readonly entities: GeneralEntityStoreReadonly
   readonly tileMetaDataIndex: TileMetaDataIndex
   readonly surfaceResources: SurfaceResourcesIndex
@@ -41,6 +43,7 @@ export const createGameStateForRenderer = (object: any): GameState => {
     metaData: new Int32Array(object.metadata),
     world: World.fromReceived(object.world),
     groundItems: GroundItemsIndex.fromReceived(object.groundItems),
+    foliage: FoliageIndex.fromReceived(object.foliage),
     entities: createEntityStore(true, { rendererReceived: object.entities }),
     tileMetaDataIndex: TileMetaDataIndex.fromReceived(object.tileMetaDataIndex),
     surfaceResources: SurfaceResourcesIndex.fromReceived(object.surfaceResources),
@@ -59,6 +62,7 @@ export class GameStateImplementation implements GameState {
     public readonly metaData: Int32Array,
     public readonly world: World,
     public readonly groundItems: GroundItemsIndex,
+    public readonly foliage: FoliageIndex,
     public readonly entities: GeneralEntityStore,
     public readonly tileMetaDataIndex: TileMetaDataIndex,
     public readonly delayedComputer: DelayedComputer,
@@ -74,6 +78,7 @@ export class GameStateImplementation implements GameState {
   public static createNew(
     world: World,
     groundItems: GroundItemsIndex,
+    foliage: FoliageIndex,
     entities: GeneralEntityStore,
     tileMetaDataIndex: TileMetaDataIndex,
     delayedComputer: DelayedComputer,
@@ -85,6 +90,7 @@ export class GameStateImplementation implements GameState {
       new Int32Array(createNewBuffer(MetadataField.SIZE * Int32Array.BYTES_PER_ELEMENT)),
       world,
       groundItems,
+      foliage,
       entities,
       tileMetaDataIndex,
       delayedComputer,
@@ -101,6 +107,7 @@ export class GameStateImplementation implements GameState {
       decodeArray(object['metadata'], true, Int32Array),
       world,
       GroundItemsIndex.deserialize(object['groundItems']),
+      FoliageIndex.deserialize(object['foliage']),
       createEntityStore(false, { serializedState: object['entities'] }),
       tileMetaDataIndex,
       deserializeDelayedComputer(object['delayedComputer']),
@@ -115,6 +122,7 @@ export class GameStateImplementation implements GameState {
       metadata: this.metaData['buffer'],
       world: this.world[PASS](),
       groundItems: this.groundItems[PASS](),
+      foliage: this.foliage[PASS](),
       entities: this.entities[PASS](),
       surfaceResources: this.surfaceResources.pass(),
       tileMetaDataIndex: this.tileMetaDataIndex.pass(),
@@ -127,6 +135,7 @@ export class GameStateImplementation implements GameState {
       'metadata': encodeArray(this.metaData),
       'world': this.world[SERIALIZE](),
       'groundItems': this.groundItems[SERIALIZE](),
+      'foliage': this.foliage[SERIALIZE](),
       'entities': this.entities[SERIALIZE](),
       'surfaceResources': this.surfaceResources.serialize(),
       'tileMetaDataIndex': this.tileMetaDataIndex.serialize(),
