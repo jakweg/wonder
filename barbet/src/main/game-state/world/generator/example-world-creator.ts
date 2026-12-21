@@ -23,6 +23,7 @@ import { GENERIC_CHUNK_SIZE } from '@game/world/size'
 import fillTerrain from '@sync-operations/fill-terrain'
 import { Direction } from '@utils/direction'
 import CONFIG from '@utils/persistence/observable-settings'
+import { canPlaceFoliageOnTile } from 'src/main/game-state/foliage-index'
 import { FoliageType } from '../../foliage'
 import { ItemType } from '../../items'
 import { allBiomes } from '../biome'
@@ -236,6 +237,14 @@ const placeMoreRealTerrain = (game: GameStateImplementation) => {
   groundItems.setTileItems(67, 79, ItemType.Hay, 1)
   groundItems.setTileItems(68, 79, ItemType.Hay, 2)
   groundItems.setTileItems(69, 79, ItemType.Hay, 3)
+
+  const sizeOneSide = game.world.sizeLevel * GENERIC_CHUNK_SIZE
+  for (let x = 0; x < sizeOneSide; ++x) {
+    for (let z = 0; z < sizeOneSide; ++z) {
+      if (canPlaceFoliageOnTile(game.world, game.foliage, x, z, FoliageType.Grass))
+        game.foliage.setFoliage(x, z, FoliageType.Grass, 0)
+    }
+  }
 }
 
 export function fillEmptyWorldWithDefaultData(game: GameStateImplementation) {
