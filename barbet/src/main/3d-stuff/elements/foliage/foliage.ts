@@ -1,37 +1,66 @@
+import { buildFoliageMegaVbo, FoliageModelEntry } from '@3d/foliage/model'
+import { packFoliageInstanceTile } from '@3d/foliage/vertex-format'
 import { NewRenderingPipelineElementCreator } from '@3d/new-render-context'
-import { CreateFoliageChunkMeshResult, TaskType } from '@3d/pipeline/work-scheduler'
-import { TILES_PER_CHUNK } from '@game/world/size'
-import { createArray } from '@utils/array-utils'
+import { FoliageType, getFoliageGeometry, getFoliageMaxGrowthStage } from '@game/foliage'
+import { packFoliageByte } from '@game/foliage-index'
+import { GENERIC_CHUNK_SIZE, TILES_PER_CHUNK } from '@game/world/size'
 import { spec } from './shaders'
 
-export default (({ pipeline: { visibility, terrainSnapshot }, globals, game, scheduler }) => {
+const nextPowerOfTwo = (value: number): number => {
+  let power = 1
+  while (power < value) power <<= 1
+  return power
+}
+
+export const collectRegisteredFoliageModelEntries = (): FoliageModelEntry[] => {
+  const entries: FoliageModelEntry[] = []
+  for (let type: FoliageType = 0; type < FoliageType.SIZE; ++type) {
+    const geometry = getFoliageGeometry(type)
+    if (geometry.vertexCount === 0) continue
+
+    const maxStage = getFoliageMaxGrowthStage(type)
+    for (let stage = 0; stage <= maxStage; ++stage) {
+      entries.push({
+        foliageType: type,
+        rawByte: packFoliageByte(type, stage),
+        geometry,
+      })
+    }
+  }
+  return entries
+}
+
+export default (({ pipeline: { visibility, terrainSnapshot }, globals, game }) => {
+  const modelEntries = collectRegisteredFoliageModelEntries()
   const impl = globals.createGpuResources(spec)
-  const layout = impl.buffers.chunks.layout
+
+  const megaVbo = buildFoliageMegaVbo(impl.buffers.mesh.layout, modelEntries)
+  if (megaVbo.vertexData.byteLength > 0) {
+    impl.buffers.mesh.setContent(megaVbo.vertexData)
+  }
+
+  const { slotCount, firstVertexBySlot, vertexCountBySlot, slotByRawByte } = megaVbo
 
   const sizeLevel = terrainSnapshot.sizeLevel
   const totalChunksCount = sizeLevel * sizeLevel
-
-  const syncedModificationIds = new Int32Array(totalChunksCount)
-  syncedModificationIds.fill(-1)
+  const syncedRawFoliage = new Uint8Array(totalChunksCount * TILES_PER_CHUNK)
   const syncedOccupiedCounts = new Uint16Array(totalChunksCount)
-  const needsRebuild = new Uint8Array(totalChunksCount)
-  const chunkBuildVersion = new Uint32Array(totalChunksCount)
-  const inFlightVersion = new Uint32Array(totalChunksCount)
-  const bufferByteOffset = new Int32Array(totalChunksCount)
-  bufferByteOffset.fill(-1)
-  const vertexCount = new Int32Array(totalChunksCount)
-  const chunkFoliageSnapshots = createArray<Uint8Array | null>(totalChunksCount, () => null)
 
-  const chunksReadyToUpload: CreateFoliageChunkMeshResult[] = []
-  const cacheFirstsBuffer = new Int32Array(totalChunksCount)
-  const cacheCountsBuffer = new Int32Array(totalChunksCount)
-
+  const lastVisibleChunkIds = new Int32Array(totalChunksCount)
+  let lastVisibleChunksCount = -1
   let lastSyncedChangeId = -1
-  let cacheDrawChunksCount = 0
+  let lastUploadedChangeId = -1
 
-  const bumpChunkBuildVersion = (chunkIndex: number): void => {
-    chunkBuildVersion[chunkIndex] = (chunkBuildVersion[chunkIndex]! + 1) >>> 0 || 1
-  }
+  const visibleSlotCounts = new Uint32Array(slotCount)
+  const visibleSlotWriteOffsets = new Uint32Array(slotCount)
+
+  const activeFirsts = new Int32Array(slotCount)
+  const activeCounts = new Int32Array(slotCount)
+  const activeBaseInstances = new Int32Array(slotCount)
+  const activeInstanceCounts = new Int32Array(slotCount)
+
+  let activeDrawCount = 0
+  let stagingInstances = new Uint32Array(0)
 
   return {
     updateWorldSync() {
@@ -40,110 +69,128 @@ export default (({ pipeline: { visibility, terrainSnapshot }, globals, game, sch
         return
       }
       lastSyncedChangeId = currentChangeId
-
-      const rawChunkModificationIds = game.foliage.chunkModificationIds
-      const rawChunkOccupiedCounts = game.foliage.chunkOccupiedCounts
-      const rawFoliageData = game.foliage.rawFoliageData
-
-      for (let chunkIndex = 0; chunkIndex < totalChunksCount; ++chunkIndex) {
-        const modificationId = rawChunkModificationIds[chunkIndex]!
-        if (modificationId === syncedModificationIds[chunkIndex]!) {
-          continue
-        }
-
-        syncedModificationIds[chunkIndex] = modificationId
-        const occupiedCount = rawChunkOccupiedCounts[chunkIndex]!
-        syncedOccupiedCounts[chunkIndex] = occupiedCount
-        bumpChunkBuildVersion(chunkIndex)
-
-        if (occupiedCount > 0) {
-          needsRebuild[chunkIndex] = 1
-          let foliageSnapshot = chunkFoliageSnapshots[chunkIndex]!
-          if (foliageSnapshot === null) {
-            foliageSnapshot = new Uint8Array(TILES_PER_CHUNK)
-            chunkFoliageSnapshots[chunkIndex] = foliageSnapshot
-          }
-          const foliageOffset = game.foliage.getChunkFoliageOffset(chunkIndex)
-          foliageSnapshot.set(rawFoliageData.subarray(foliageOffset, foliageOffset + TILES_PER_CHUNK))
-        } else if (bufferByteOffset[chunkIndex]! >= 0) {
-          // Empty now, keep dirty so uploadToGpu frees the GPU ticket block
-          needsRebuild[chunkIndex] = 1
-        } else {
-          needsRebuild[chunkIndex] = 0
-          inFlightVersion[chunkIndex] = 0
-        }
-      }
+      syncedRawFoliage.set(game.foliage.rawFoliageData)
+      syncedOccupiedCounts.set(game.foliage.chunkOccupiedCounts)
     },
     uploadToGpu() {
-      for (const result of chunksReadyToUpload) {
-        const chunkIndex = result.chunkIndex
-        if (result.buildVersion !== chunkBuildVersion[chunkIndex]!) {
-          continue
-        }
-
-        const newByteOffset = impl.buffers.chunks.replaceContent(bufferByteOffset[chunkIndex]!, result.vertexData)
-        bufferByteOffset[chunkIndex] = newByteOffset
-        vertexCount[chunkIndex] = newByteOffset >= 0 ? result.vertexCount : 0
+      if (slotCount === 0 || lastSyncedChangeId < 0) {
+        activeDrawCount = 0
+        return
       }
-      chunksReadyToUpload.length = 0
 
       const visibleChunkIds = visibility.getVisibleChunkIds()
-      let drawChunksCount = 0
+      const visibleCount = visibleChunkIds.length
 
-      for (const chunkIndex of visibleChunkIds) {
-        if (needsRebuild[chunkIndex] === 1) {
-          if (syncedOccupiedCounts[chunkIndex] === 0) {
-            needsRebuild[chunkIndex] = 0
-            inFlightVersion[chunkIndex] = 0
-            if (bufferByteOffset[chunkIndex]! >= 0) {
-              impl.buffers.chunks.free(bufferByteOffset[chunkIndex]!)
-              bufferByteOffset[chunkIndex] = -1
-            }
-            vertexCount[chunkIndex] = 0
-          } else if (inFlightVersion[chunkIndex] === 0) {
-            const buildVersion = chunkBuildVersion[chunkIndex]!
-            inFlightVersion[chunkIndex] = buildVersion
-            needsRebuild[chunkIndex] = 0
-
-            const rawFoliageCopy = chunkFoliageSnapshots[chunkIndex]!.slice()
-
-            scheduler
-              .scheduleTask({
-                type: TaskType.CreateFoliageChunkMesh,
-                chunkIndex,
-                buildVersion,
-                rawFoliage: rawFoliageCopy,
-                layout,
-              })
-              .then(result => {
-                if (result.type !== TaskType.CreateFoliageChunkMesh) return
-                if (result.buildVersion !== inFlightVersion[chunkIndex]!) return
-                inFlightVersion[chunkIndex] = 0
-                if (result.buildVersion !== chunkBuildVersion[chunkIndex]!) {
-                  if (syncedOccupiedCounts[chunkIndex]! > 0 || bufferByteOffset[chunkIndex]! >= 0) {
-                    needsRebuild[chunkIndex] = 1
-                  }
-                  return
-                }
-                chunksReadyToUpload.push(result)
-              })
+      let visibilityChanged = visibleCount !== lastVisibleChunksCount
+      if (!visibilityChanged) {
+        for (let i = 0; i < visibleCount; ++i) {
+          if (visibleChunkIds[i]! !== lastVisibleChunkIds[i]!) {
+            visibilityChanged = true
+            break
           }
         }
+      }
 
-        const count = vertexCount[chunkIndex]!
-        if (count > 0) {
-          cacheFirstsBuffer[drawChunksCount] = (bufferByteOffset[chunkIndex]! / layout.strideBytes) | 0
-          cacheCountsBuffer[drawChunksCount] = count
-          drawChunksCount++
+      const foliageChanged = lastSyncedChangeId !== lastUploadedChangeId
+      if (!visibilityChanged && !foliageChanged) {
+        return
+      }
+
+      if (visibilityChanged) {
+        for (let i = 0; i < visibleCount; ++i) {
+          lastVisibleChunkIds[i] = visibleChunkIds[i]!
+        }
+        lastVisibleChunksCount = visibleCount
+      }
+      lastUploadedChangeId = lastSyncedChangeId
+
+      visibleSlotCounts.fill(0)
+      let totalVisibleInstances = 0
+
+      for (let i = 0; i < visibleCount; ++i) {
+        const chunkIndex = visibleChunkIds[i]!
+        if (syncedOccupiedCounts[chunkIndex] === 0) continue
+
+        const tileStart = chunkIndex * TILES_PER_CHUNK
+        const tileEnd = tileStart + TILES_PER_CHUNK
+        for (let tileIndex = tileStart; tileIndex < tileEnd; ++tileIndex) {
+          const raw = syncedRawFoliage[tileIndex]!
+          if (raw === 0) continue
+          const slot = slotByRawByte[raw]!
+          if (slot < 0) continue
+          visibleSlotCounts[slot] = visibleSlotCounts[slot]! + 1
+          totalVisibleInstances++
         }
       }
 
-      cacheDrawChunksCount = drawChunksCount
+      if (totalVisibleInstances === 0) {
+        activeDrawCount = 0
+        return
+      }
+
+      let drawCount = 0
+      let runningBaseInstance = 0
+      for (let slot = 0; slot < slotCount; ++slot) {
+        const count = visibleSlotCounts[slot]!
+        if (count === 0) continue
+
+        visibleSlotWriteOffsets[slot] = runningBaseInstance
+        activeFirsts[drawCount] = firstVertexBySlot[slot]!
+        activeCounts[drawCount] = vertexCountBySlot[slot]!
+        activeBaseInstances[drawCount] = runningBaseInstance
+        activeInstanceCounts[drawCount] = count
+        drawCount++
+        runningBaseInstance += count
+      }
+
+      if (stagingInstances.length < totalVisibleInstances) {
+        stagingInstances = new Uint32Array(nextPowerOfTwo(totalVisibleInstances))
+      }
+
+      for (let i = 0; i < visibleCount; ++i) {
+        const chunkIndex = visibleChunkIds[i]!
+        if (syncedOccupiedCounts[chunkIndex] === 0) continue
+
+        const chunkX = (chunkIndex / sizeLevel) | 0
+        const chunkZ = chunkIndex - chunkX * sizeLevel
+        const baseTileX = chunkX * GENERIC_CHUNK_SIZE
+        const baseTileZ = chunkZ * GENERIC_CHUNK_SIZE
+        const chunkOffset = chunkIndex * TILES_PER_CHUNK
+
+        for (let withinChunkZ = 0; withinChunkZ < GENERIC_CHUNK_SIZE; ++withinChunkZ) {
+          const rowOffset = chunkOffset + withinChunkZ * GENERIC_CHUNK_SIZE
+          const tileZ = baseTileZ + withinChunkZ
+
+          for (let withinChunkX = 0; withinChunkX < GENERIC_CHUNK_SIZE; ++withinChunkX) {
+            const raw = syncedRawFoliage[rowOffset + withinChunkX]!
+            if (raw === 0) continue
+            const slot = slotByRawByte[raw]!
+            if (slot < 0) continue
+
+            const writeIdx = visibleSlotWriteOffsets[slot]!
+            visibleSlotWriteOffsets[slot] = writeIdx + 1
+            stagingInstances[writeIdx] = packFoliageInstanceTile(baseTileX + withinChunkX, tileZ)
+          }
+        }
+      }
+
+      impl.buffers.instances.setContent(stagingInstances.subarray(0, totalVisibleInstances))
+      activeDrawCount = drawCount
     },
     draw() {
-      if (cacheDrawChunksCount > 0) {
-        impl.programs.foliage.multiDrawArrays(cacheFirstsBuffer, cacheCountsBuffer, cacheDrawChunksCount)
+      if (activeDrawCount === 0) return
+
+      const program = impl.programs.foliage
+      program.use()
+      for (let i = 0; i < activeDrawCount; ++i) {
+        program.drawArraysInstancedRange(
+          activeFirsts[i]!,
+          activeCounts[i]!,
+          activeBaseInstances[i]!,
+          activeInstanceCounts[i]!,
+        )
       }
+      program.finish()
     },
   }
 }) satisfies NewRenderingPipelineElementCreator

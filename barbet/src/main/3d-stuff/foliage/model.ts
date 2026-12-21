@@ -1,5 +1,10 @@
 import { QUAD_TRIANGLE_CORNERS, UNIT_CUBE_FACES, Vec3, VERTICES_PER_CUBE } from '@3d/geometry/unit-cube'
-import { FOLIAGE_WIND_WEIGHT_MAX } from './vertex-format'
+import {
+  FOLIAGE_NORMAL_SCALE,
+  FOLIAGE_NORMAL_ZERO_BYTE,
+  FOLIAGE_WIND_WEIGHT_MAX,
+  FoliageMegaVboLayout,
+} from './vertex-format'
 
 export interface FoliageCuboid {
   readonly color: number
@@ -45,9 +50,135 @@ const createEmptyFoliageGeometry = (): BakedFoliageGeometry => ({
 
 export const EMPTY_FOLIAGE_GEOMETRY: BakedFoliageGeometry = /* @__PURE__ */ createEmptyFoliageGeometry()
 
+const EMPTY_VERTEX_DATA: Uint8Array = /* @__PURE__ */ new Uint8Array(0)
+
 const quantizeWindWeight = (weight: number): number => {
   const clamped = Math.max(0, Math.min(1, weight))
   return Math.round(clamped * FOLIAGE_WIND_WEIGHT_MAX)
+}
+
+const encodeNormalComponent = (component: number): number => {
+  const clamped = Math.max(-1, Math.min(1, component))
+  return Math.round(clamped * FOLIAGE_NORMAL_SCALE + FOLIAGE_NORMAL_ZERO_BYTE)
+}
+
+export interface FoliageModelEntry {
+  readonly foliageType: number
+  readonly rawByte: number
+  readonly geometry: BakedFoliageGeometry
+}
+
+export interface BuiltFoliageMegaVbo {
+  readonly vertexData: Uint8Array
+  readonly totalVertexCount: number
+  readonly slotCount: number
+  readonly firstVertexBySlot: Int32Array
+  readonly vertexCountBySlot: Int32Array
+  /** 256-entry LUT mapping raw FoliageIndex byte -> dense modelSlot (or -1 if empty/unmapped). */
+  readonly slotByRawByte: Int16Array
+}
+
+/**
+ * Packs all registered foliage models once into a single static interleaved mega-VBO
+ * indexed by dense `modelSlot` (supporting both single-stage species and future multi-stage growth slots).
+ */
+export const buildFoliageMegaVbo = (
+  layout: FoliageMegaVboLayout,
+  entries: readonly FoliageModelEntry[],
+): BuiltFoliageMegaVbo => {
+  const slotByRawByte = new Int16Array(256)
+  slotByRawByte.fill(-1)
+
+  let slotCount = 0
+  let totalVertexCount = 0
+
+  for (let i = 0; i < entries.length; ++i) {
+    const entry = entries[i]!
+    const { rawByte, foliageType, geometry } = entry
+    if ((rawByte | 0) !== rawByte || rawByte < 0 || rawByte > 255) {
+      throw new Error(`Invalid foliage rawByte ${rawByte}`)
+    }
+    if ((foliageType | 0) !== foliageType || foliageType < 0 || foliageType > 255) {
+      throw new Error(`Invalid foliageType ${foliageType}`)
+    }
+    if (geometry.vertexCount === 0) continue
+    if (rawByte === 0) {
+      throw new Error('Cannot register non-empty foliage geometry for reserved rawByte 0')
+    }
+    if (slotByRawByte[rawByte] !== -1) {
+      throw new Error(`Duplicate foliage model entry for rawByte ${rawByte}`)
+    }
+
+    slotByRawByte[rawByte] = slotCount++
+    totalVertexCount += geometry.vertexCount
+  }
+
+  const firstVertexBySlot = new Int32Array(slotCount)
+  const vertexCountBySlot = new Int32Array(slotCount)
+
+  if (totalVertexCount === 0) {
+    return {
+      vertexData: EMPTY_VERTEX_DATA,
+      totalVertexCount: 0,
+      slotCount: 0,
+      firstVertexBySlot,
+      vertexCountBySlot,
+      slotByRawByte,
+    }
+  }
+
+  const { strideBytes, elementOffsets } = layout
+  const strideFloat32 = strideBytes / Float32Array.BYTES_PER_ELEMENT
+  const buffer = new ArrayBuffer(totalVertexCount * strideBytes)
+  const f32 = new Float32Array(buffer)
+  const u8 = new Uint8Array(buffer)
+
+  let writeVertex = 0
+
+  for (let i = 0; i < entries.length; ++i) {
+    const entry = entries[i]!
+    const geometry = entry.geometry
+    const vertexCount = geometry.vertexCount
+    if (vertexCount === 0) continue
+
+    const slot = slotByRawByte[entry.rawByte]!
+    firstVertexBySlot[slot] = writeVertex
+    vertexCountBySlot[slot] = vertexCount
+
+    const { positions, normals, colors, windWeights } = geometry
+    const foliageTypeByte = entry.foliageType & 0xff
+
+    for (let v = 0; v < vertexCount; ++v) {
+      const src = v * 3
+      const baseFloat32 = writeVertex * strideFloat32
+      const baseBytes = writeVertex * strideBytes
+
+      f32[baseFloat32 + elementOffsets.position + 0] = positions[src + 0]!
+      f32[baseFloat32 + elementOffsets.position + 1] = positions[src + 1]!
+      f32[baseFloat32 + elementOffsets.position + 2] = positions[src + 2]!
+
+      u8[baseBytes + elementOffsets.colorAndWind + 0] = colors[src + 0]!
+      u8[baseBytes + elementOffsets.colorAndWind + 1] = colors[src + 1]!
+      u8[baseBytes + elementOffsets.colorAndWind + 2] = colors[src + 2]!
+      u8[baseBytes + elementOffsets.colorAndWind + 3] = windWeights[v]! & FOLIAGE_WIND_WEIGHT_MAX
+
+      u8[baseBytes + elementOffsets.normalAndType + 0] = encodeNormalComponent(normals[src + 0]!)
+      u8[baseBytes + elementOffsets.normalAndType + 1] = encodeNormalComponent(normals[src + 1]!)
+      u8[baseBytes + elementOffsets.normalAndType + 2] = encodeNormalComponent(normals[src + 2]!)
+      u8[baseBytes + elementOffsets.normalAndType + 3] = foliageTypeByte
+
+      writeVertex++
+    }
+  }
+
+  return {
+    vertexData: new Uint8Array(buffer),
+    totalVertexCount,
+    slotCount,
+    firstVertexBySlot,
+    vertexCountBySlot,
+    slotByRawByte,
+  }
 }
 
 /**

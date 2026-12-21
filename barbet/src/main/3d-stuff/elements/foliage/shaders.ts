@@ -4,43 +4,31 @@ import {
   TerrainHeightMultiplierUniform,
 } from '@3d/common-shader'
 import {
-  FOLIAGE_LOCAL_XZ_MIN,
-  FOLIAGE_LOCAL_XZ_SPAN,
-  FOLIAGE_LOCAL_Y_MIN,
-  FOLIAGE_LOCAL_Y_SPAN,
   FOLIAGE_NORMAL_SCALE,
   FOLIAGE_NORMAL_ZERO_BYTE,
-  FOLIAGE_POSITION_QUANT_MAX,
   FOLIAGE_TILE_COORD_MASK,
   FOLIAGE_TILE_Z_SHIFT,
   FOLIAGE_WIND_WEIGHT_MAX,
-  FOLIAGE_WIND_WEIGHT_SHIFT,
 } from '@3d/foliage/vertex-format'
 import { AttrType, createFromSpec, Spec, TextureFormat } from '@3d/gpu-resources/ultimate-gpu-pipeline'
 import { TextureSlot } from '@3d/texture-slot-counter'
 
-const INITIAL_CHUNKS_BUFFER_CAPACITY_BYTES = 1024 * 1024
-
 const utilDeclarations = () => `${CalculateTerrainTextureCoordsDeclaration()}`
 
 const vertexMain = (a: Record<string, string>) => `
-uint tileX = ${a.packedTile} & ${FOLIAGE_TILE_COORD_MASK}U;
-uint tileZ = (${a.packedTile} >> ${FOLIAGE_TILE_Z_SHIFT}U) & ${FOLIAGE_TILE_COORD_MASK}U;
-float windWeight = float((${a.packedTile} >> ${FOLIAGE_WIND_WEIGHT_SHIFT}U) & ${FOLIAGE_WIND_WEIGHT_MAX}U) * ${(1 / FOLIAGE_WIND_WEIGHT_MAX).toFixed(10)};
+uint packedTile = ${a.packedTile};
+uint tileX = packedTile & ${FOLIAGE_TILE_COORD_MASK}U;
+uint tileZ = (packedTile >> ${FOLIAGE_TILE_Z_SHIFT}U) & ${FOLIAGE_TILE_COORD_MASK}U;
+float windWeight = float(${a.colorAndWind}.a) * ${(1 / FOLIAGE_WIND_WEIGHT_MAX).toFixed(10)};
 
 ivec2 heightMapCoords = calculateTextureCoordsForPosition(tileX, tileZ);
 uint tileHeight = texelFetch(${a.heightMap}, heightMapCoords, 0).r;
 
-vec3 localPosition = vec3(
-  float(${a.localPosition}.x) * ${(FOLIAGE_LOCAL_XZ_SPAN / FOLIAGE_POSITION_QUANT_MAX).toFixed(10)} + (${FOLIAGE_LOCAL_XZ_MIN.toFixed(4)}),
-  float(${a.localPosition}.y) * ${(FOLIAGE_LOCAL_Y_SPAN / FOLIAGE_POSITION_QUANT_MAX).toFixed(10)} + (${FOLIAGE_LOCAL_Y_MIN.toFixed(4)}),
-  float(${a.localPosition}.z) * ${(FOLIAGE_LOCAL_XZ_SPAN / FOLIAGE_POSITION_QUANT_MAX).toFixed(10)} + (${FOLIAGE_LOCAL_XZ_MIN.toFixed(4)})
-);
-
+vec3 localPosition = ${a.position};
 vec3 worldPosition = vec3(
-  float(tileX) + localPosition.x,
+  float(tileX) + 0.5 + localPosition.x,
   float(tileHeight) * ${TerrainHeightMultiplierUniform} + localPosition.y,
-  float(tileZ) + localPosition.z
+  float(tileZ) + 0.5 + localPosition.z
 );
 
 if (windWeight > 0.0) {
@@ -64,8 +52,8 @@ if (windWeight > 0.0) {
   worldPosition.y -= dot(swayXZ, swayXZ) * 0.35;
 }
 
-${a.worldNormal} = (vec3(${a.normal}) - ${FOLIAGE_NORMAL_ZERO_BYTE.toFixed(1)}) * ${(1 / FOLIAGE_NORMAL_SCALE).toFixed(10)};
-${a.baseColor} = vec3(${a.color}) * ${(1 / 255).toFixed(10)};
+${a.worldNormal} = (vec3(${a.normalAndType}.xyz) - ${FOLIAGE_NORMAL_ZERO_BYTE.toFixed(1)}) * ${(1 / FOLIAGE_NORMAL_SCALE).toFixed(10)};
+${a.baseColor} = vec3(${a.colorAndWind}.rgb) * ${(1 / 255).toFixed(10)};
 ${a.pickedEntityId} = (1U << 31U) | (tileX << 14U) | tileZ;
 `
 
@@ -77,10 +65,11 @@ uint entityId = ${a.pickedEntityId};
 
 export const spec = {
   buffers: {
-    chunks: {
+    mesh: {
       dynamic: false,
-      usesTicketBasedAllocations: true,
-      initialBytesCapacity: INITIAL_CHUNKS_BUFFER_CAPACITY_BYTES,
+    },
+    instances: {
+      dynamic: true,
     },
   },
   textures: {
@@ -108,11 +97,13 @@ export const spec = {
         pickedEntityId: { type: 'uint', flat: true },
       },
       attributes: {
-        // 16-byte interleaved vertex: 4B + 6B + 3B + 3B (unnormalized integers)
-        packedTile: { count: 1, type: AttrType.UInt, bindTo: { chunks: true } },
-        localPosition: { count: 3, type: AttrType.UShort, bindTo: { chunks: true } },
-        color: { count: 3, type: AttrType.UByte, bindTo: { chunks: true } },
-        normal: { count: 3, type: AttrType.UByte, bindTo: { chunks: true } },
+        // 20-byte interleaved static mega-VBO vertex: 12B float32 pos + 4B [r, g, b, windWeight] + 4B [nx, ny, nz, foliageType]
+        position: { count: 3, type: AttrType.Float, bindTo: { mesh: true } },
+        colorAndWind: { count: 4, type: AttrType.UByte, bindTo: { mesh: true } },
+        normalAndType: { count: 4, type: AttrType.UByte, bindTo: { mesh: true } },
+
+        // 4-byte per-instance tile payload: [tileX: 14b | tileZ: 14b | meta: 4b]
+        packedTile: { count: 1, type: AttrType.UInt, divisor: 1, bindTo: { instances: true } },
       },
     },
   },

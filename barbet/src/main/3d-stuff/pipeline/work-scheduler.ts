@@ -1,4 +1,3 @@
-import type { FoliageVertexLayout } from '@3d/foliage/vertex-format'
 import type { GroundItemVertexLayout } from '@3d/items/vertex-format'
 import { Environment as LoaderEnvironment } from '@entry/feature-environments/loader'
 import { World } from '@game/world/world'
@@ -14,7 +13,6 @@ import { dispatch, Environment } from './scheduler-tasks'
 export enum TaskType {
   Create2dChunkMesh,
   CreateGroundItemsChunkMesh,
-  CreateFoliageChunkMesh,
 }
 
 export type Create2dChunkMeshTask = { type: TaskType.Create2dChunkMesh; chunkIndex: number }
@@ -29,15 +27,7 @@ export type CreateGroundItemsChunkMeshTask = {
   enableVariations: boolean
 }
 
-export type CreateFoliageChunkMeshTask = {
-  type: TaskType.CreateFoliageChunkMesh
-  chunkIndex: number
-  buildVersion: number
-  rawFoliage: Uint8Array
-  layout: FoliageVertexLayout
-}
-
-export type Task = Create2dChunkMeshTask | CreateGroundItemsChunkMeshTask | CreateFoliageChunkMeshTask
+export type Task = Create2dChunkMeshTask | CreateGroundItemsChunkMeshTask
 
 export type Create2dChunkMeshResult = {
   type: TaskType.Create2dChunkMesh
@@ -55,15 +45,7 @@ export type CreateGroundItemsChunkMeshResult = {
   vertexCount: number
 }
 
-export type CreateFoliageChunkMeshResult = {
-  type: TaskType.CreateFoliageChunkMesh
-  chunkIndex: number
-  buildVersion: number
-  vertexData: Uint8Array
-  vertexCount: number
-}
-
-export type TaskResult = Create2dChunkMeshResult | CreateGroundItemsChunkMeshResult | CreateFoliageChunkMeshResult
+export type TaskResult = Create2dChunkMeshResult | CreateGroundItemsChunkMeshResult
 
 export default interface RenderHelperWorkScheduler {
   setWorld(world: any): void
