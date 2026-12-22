@@ -1,4 +1,4 @@
-import { FoliageType, getFoliageMaxGrowthStage } from '@game/foliage'
+import { areFoliageStagesVariants, FoliageType, getFoliageMaxGrowthStage } from '@game/foliage'
 import GameStatePiece, { PASS, SERIALIZE } from '@game/game-state-piece'
 import { BlockId } from '@game/world/block'
 import { GENERIC_CHUNK_SIZE, TILES_PER_CHUNK, WorldSizeLevel } from '@game/world/size'
@@ -174,6 +174,7 @@ export class FoliageIndex implements GameStatePiece {
     const raw = this.rawFoliageData[tileIndex]!
     const type = unpackFoliageType(raw)
     if (type === FoliageType.None) return false
+    if (areFoliageStagesVariants(type)) return true
     return unpackFoliageGrowthStage(raw) >= getFoliageMaxGrowthStage(type)
   }
 

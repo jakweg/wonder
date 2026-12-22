@@ -6,7 +6,7 @@ import EntityId, {
   INVALID_ENTITY_ID,
 } from 'src/main/game-state/entities/id'
 import { EntityKind, getEntityKindName } from 'src/main/game-state/entities/kind'
-import { getFoliageDisplayName, getFoliageMaxGrowthStage } from 'src/main/game-state/foliage'
+import { areFoliageStagesVariants, getFoliageDisplayName, getFoliageMaxGrowthStage } from 'src/main/game-state/foliage'
 import { getItemDisplayName } from 'src/main/game-state/items'
 import CanvasBackground from 'src/main/ui/canvas-background'
 import { Br, ConditionalElement, Div, NotNull, SideEffect, Span, Transform } from 'src/main/ui/framework'
@@ -133,7 +133,9 @@ index: ${entityId_extractIndex(value.entityId)}`
           if (tileFoliage === null) return ''
           const name = getFoliageDisplayName(tileFoliage.type)
           const maxStage = getFoliageMaxGrowthStage(tileFoliage.type)
-          return maxStage > 0 ? `Foliage: ${name} (stage ${tileFoliage.growthStage}/${maxStage})` : `Foliage: ${name}`
+          if (maxStage <= 0) return `Foliage: ${name}`
+          const stageLabel = areFoliageStagesVariants(tileFoliage.type) ? 'variant' : 'stage'
+          return `Foliage: ${name} (${stageLabel} ${tileFoliage.growthStage}/${maxStage})`
         }),
       })
     })

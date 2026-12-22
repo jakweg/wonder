@@ -166,10 +166,18 @@ const placeDebugFeatures = (game: GameStateImplementation) => {
   groundItems.setTileItems(13, 14, ItemType.Brick, 1)
   groundItems.setTileItems(3, 3, ItemType.Hay, 2)
 
-  // Showcase starter Grass and all 4 OakTree growth stages (0..3) near the starting Steves
+  // Showcase starter Grass, all 8 Mushroom variants (0..7), and all 4 OakTree growth stages (0..3) near the starting Steves
   foliage.setFoliage(4, 4, FoliageType.Grass)
   foliage.setFoliage(5, 4, FoliageType.Grass)
   foliage.setFoliage(6, 4, FoliageType.Grass)
+  foliage.setFoliage(3, 5, FoliageType.Mushroom, 0)
+  foliage.setFoliage(4, 5, FoliageType.Mushroom, 1)
+  foliage.setFoliage(5, 5, FoliageType.Mushroom, 2)
+  foliage.setFoliage(6, 5, FoliageType.Mushroom, 3)
+  foliage.setFoliage(3, 6, FoliageType.Mushroom, 4)
+  foliage.setFoliage(4, 6, FoliageType.Mushroom, 5)
+  foliage.setFoliage(5, 6, FoliageType.Mushroom, 6)
+  foliage.setFoliage(6, 6, FoliageType.Mushroom, 7)
   foliage.setFoliage(8, 4, FoliageType.OakTree, 0)
   foliage.setFoliage(11, 4, FoliageType.OakTree, 1)
   foliage.setFoliage(14, 4, FoliageType.OakTree, 2)
