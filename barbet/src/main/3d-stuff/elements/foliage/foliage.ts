@@ -1,7 +1,7 @@
 import { buildFoliageMegaVbo, FoliageModelEntry } from '@3d/foliage/model'
 import { packFoliageInstanceTile } from '@3d/foliage/vertex-format'
 import { NewRenderingPipelineElementCreator } from '@3d/new-render-context'
-import { FoliageType, getFoliageGeometry, getFoliageMaxGrowthStage } from '@game/foliage'
+import { FoliageType, getFoliageMaxGrowthStage, getFoliageStageGeometries } from '@game/foliage'
 import { packFoliageByte } from '@game/foliage-index'
 import { GENERIC_CHUNK_SIZE, TILES_PER_CHUNK } from '@game/world/size'
 import { spec } from './shaders'
@@ -15,11 +15,27 @@ const nextPowerOfTwo = (value: number): number => {
 export const collectRegisteredFoliageModelEntries = (): FoliageModelEntry[] => {
   const entries: FoliageModelEntry[] = []
   for (let type: FoliageType = 0; type < FoliageType.SIZE; ++type) {
-    const geometry = getFoliageGeometry(type)
-    if (geometry.vertexCount === 0) continue
+    const stageGeometries = getFoliageStageGeometries(type)
+    if (type === FoliageType.None) {
+      if (stageGeometries.length !== 0) {
+        throw new Error('FoliageType.None must not declare stage geometries')
+      }
+      continue
+    }
 
     const maxStage = getFoliageMaxGrowthStage(type)
+    const expectedStageCount = maxStage + 1
+    if (stageGeometries.length !== expectedStageCount) {
+      throw new Error(
+        `Expected ${expectedStageCount} stage geometries for FoliageType ${type}, got ${stageGeometries.length}`,
+      )
+    }
+
     for (let stage = 0; stage <= maxStage; ++stage) {
+      const geometry = stageGeometries[stage]!
+      if (geometry.vertexCount === 0) {
+        throw new Error(`Empty foliage geometry for FoliageType ${type} stage ${stage}`)
+      }
       entries.push({
         foliageType: type,
         rawByte: packFoliageByte(type, stage),

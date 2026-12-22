@@ -166,13 +166,14 @@ const placeDebugFeatures = (game: GameStateImplementation) => {
   groundItems.setTileItems(13, 14, ItemType.Brick, 1)
   groundItems.setTileItems(3, 3, ItemType.Hay, 2)
 
-  // Showcase starter Grass and OakTree foliage near the starting Steves
+  // Showcase starter Grass and all 4 OakTree growth stages (0..3) near the starting Steves
+  foliage.setFoliage(4, 4, FoliageType.Grass)
+  foliage.setFoliage(5, 4, FoliageType.Grass)
   foliage.setFoliage(6, 4, FoliageType.Grass)
-  foliage.setFoliage(7, 4, FoliageType.Grass)
-  foliage.setFoliage(8, 4, FoliageType.Grass)
-  foliage.setFoliage(10, 4, FoliageType.OakTree)
-  foliage.setFoliage(12, 5, FoliageType.OakTree)
-  foliage.setFoliage(5, 6, FoliageType.OakTree)
+  foliage.setFoliage(8, 4, FoliageType.OakTree, 0)
+  foliage.setFoliage(11, 4, FoliageType.OakTree, 1)
+  foliage.setFoliage(14, 4, FoliageType.OakTree, 2)
+  foliage.setFoliage(18, 4, FoliageType.OakTree, 3)
 
   // Test slimes within SuperTiny world bounds (0..31) covering the 16-step size spectrum (0..15 -> 0.4x..1.9x)
   spawnSlimeEntity(game, { x: 12, z: 10, size: 15, color: SlimeColorId.Purple, facing: Direction.PositiveXNegativeZ })

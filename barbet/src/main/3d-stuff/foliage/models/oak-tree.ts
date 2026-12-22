@@ -1,45 +1,61 @@
 import { BakedFoliageGeometry, bakeFoliageGeometry, FoliageCuboid } from '../model'
 
-const BARK_LIGHT = 0xa87141
-const BARK_MAIN = 0x8a562d
-const BARK_SHADOW = 0x6c4221
-const BARK_DARK = 0x573419
-const BARK_KNOT = 0x3f230f
+const BARK_DARK = 0x59371c
+const BARK_ROOT = 0x6b4322
+const BARK_BRANCH = 0x764b27
+const BARK_MAIN = 0x855630
+const BARK_LIGHT = 0x9c683d
+const STEM_YOUNG = 0x8b5d34
 
-const LEAF_SHADOW = 0x1f662c
-const LEAF_DEEP = 0x267a34
-const LEAF_DARK = 0x2e8f38
-const LEAF_MID = 0x3ea63e
-const LEAF_LIGHT = 0x52bd46
-const LEAF_SUNLIT = 0x67cf50
-const LEAF_HIGHLIGHT = 0x79dc5c
+const LEAF_SHADOW = 0x256e2f
+const LEAF_DEEP = 0x2f8537
+const LEAF_DARK = 0x3b993d
+const LEAF_MID = 0x4bad42
+const LEAF_LIGHT = 0x5fc24a
+const LEAF_SUNLIT = 0x76d454
+const LEAF_HIGHLIGHT = 0x8be263
 
-// Blocky voxel oak tree (~4.46 blocks tall, ~2.78 blocks wide): clean straight rigid trunk
-// with staggered vertical voxel bark ridges & compact dark knots (no roots or horizontal stripes)
-// tucked into a broad interlocking voxel crown accented with corner-straddling leaf tufts.
-const createOakTreeFoliageGeometry = (): BakedFoliageGeometry => {
-  const unit = 0.12
-  const trunkHalfUnits = 2
-  const barkEmbedUnits = 0.18
-  const canopyMinY = 16
-  const canopyMaxY = 37.2
-  const canopyWindMin = 2 / 15
-  const canopyWindMax = 7 / 15
+const UNIT = 0.12
 
-  const canopyWindWeight = (yUnits: number): number =>
-    canopyWindMin + (canopyWindMax - canopyWindMin) * ((yUnits - canopyMinY) / (canopyMaxY - canopyMinY))
+interface CuboidOptions {
+  readonly topColor?: number
+  readonly omitBottom?: boolean
+  readonly omitTop?: boolean
+  readonly omitPosX?: boolean
+  readonly omitNegX?: boolean
+  readonly omitPosZ?: boolean
+  readonly omitNegZ?: boolean
+}
 
-  interface CuboidOptions {
-    readonly topColor?: number
-    readonly omitBottom?: boolean
-    readonly omitTop?: boolean
-    readonly omitPosX?: boolean
-    readonly omitNegX?: boolean
-    readonly omitPosZ?: boolean
-    readonly omitNegZ?: boolean
-  }
+const cuboid = (
+  minX: number,
+  maxX: number,
+  minY: number,
+  maxY: number,
+  minZ: number,
+  maxZ: number,
+  color: number,
+  windWeight: number | readonly [number, number],
+  options?: CuboidOptions,
+): FoliageCuboid => ({
+  color,
+  topColor: options?.topColor,
+  size: [(maxX - minX) * UNIT, (maxY - minY) * UNIT, (maxZ - minZ) * UNIT],
+  offset: [(minX + maxX) * 0.5 * UNIT, (minY + maxY) * 0.5 * UNIT, (minZ + maxZ) * 0.5 * UNIT],
+  omitBottom: options?.omitBottom,
+  omitTop: options?.omitTop,
+  omitPosX: options?.omitPosX,
+  omitNegX: options?.omitNegX,
+  omitPosZ: options?.omitPosZ,
+  omitNegZ: options?.omitNegZ,
+  windWeight,
+})
 
-  const cuboid = (
+const createCanopyCubeHelper = (canopyMinY: number, canopyMaxY: number, windMin: number, windMax: number) => {
+  const windAt = (yUnits: number): number =>
+    windMin + (windMax - windMin) * ((yUnits - canopyMinY) / (canopyMaxY - canopyMinY))
+
+  return (
     minX: number,
     maxX: number,
     minY: number,
@@ -47,143 +63,150 @@ const createOakTreeFoliageGeometry = (): BakedFoliageGeometry => {
     minZ: number,
     maxZ: number,
     color: number,
-    windWeight: number | readonly [number, number],
     options?: CuboidOptions,
-  ): FoliageCuboid => ({
-    color,
-    topColor: options?.topColor,
-    size: [(maxX - minX) * unit, (maxY - minY) * unit, (maxZ - minZ) * unit],
-    offset: [(minX + maxX) * 0.5 * unit, (minY + maxY) * 0.5 * unit, (minZ + maxZ) * 0.5 * unit],
-    omitBottom: options?.omitBottom,
-    omitTop: options?.omitTop,
-    omitPosX: options?.omitPosX,
-    omitNegX: options?.omitNegX,
-    omitPosZ: options?.omitPosZ,
-    omitNegZ: options?.omitNegZ,
-    windWeight,
-  })
+  ): FoliageCuboid => cuboid(minX, maxX, minY, maxY, minZ, maxZ, color, [windAt(minY), windAt(maxY)], options)
+}
 
-  // Vertical bark ridge/knot embedded inside the rigid trunk core with its buried inner face omitted
-  const barkOnX = (
-    side: 1 | -1,
-    minZ: number,
-    maxZ: number,
-    minY: number,
-    maxY: number,
-    protrusion: number,
-    color: number,
-  ): FoliageCuboid => {
-    const inner = side * (trunkHalfUnits - barkEmbedUnits)
-    const outer = side * (trunkHalfUnits + protrusion)
-    return cuboid(Math.min(inner, outer), Math.max(inner, outer), minY, maxY, minZ, maxZ, color, 0, {
-      omitBottom: minY === 0,
-      omitTop: maxY >= canopyMinY + 0.5,
-      omitNegX: side > 0,
-      omitPosX: side < 0,
-    })
-  }
+// Stage 0 — Oak Sapling (~0.77 blocks tall, ~0.34 blocks wide): barebones thin stem with just a few small leaves at the top.
+const createOakTreeStage0Geometry = (): BakedFoliageGeometry =>
+  bakeFoliageGeometry([
+    // Thin barebones stem rising straight from soil (no root flare, no woody side branches),
+    // flush-segmented so stem-to-leaf wind weights match smoothly at the crown attachment height.
+    cuboid(-0.29, 0.29, 0, 4.15, -0.29, 0.29, BARK_ROOT, [0, 2 / 15], {
+      topColor: STEM_YOUNG,
+      omitBottom: true,
+      omitTop: true,
+    }),
+    cuboid(-0.29, 0.29, 4.15, 5.5, -0.29, 0.29, STEM_YOUNG, [2 / 15, 3 / 15], {
+      topColor: BARK_LIGHT,
+      omitBottom: true,
+      omitTop: true,
+    }),
 
-  const barkOnZ = (
-    side: 1 | -1,
-    minX: number,
-    maxX: number,
-    minY: number,
-    maxY: number,
-    protrusion: number,
-    color: number,
-  ): FoliageCuboid => {
-    const inner = side * (trunkHalfUnits - barkEmbedUnits)
-    const outer = side * (trunkHalfUnits + protrusion)
-    return cuboid(minX, maxX, minY, maxY, Math.min(inner, outer), Math.max(inner, outer), color, 0, {
-      omitBottom: minY === 0,
-      omitTop: maxY >= canopyMinY + 0.5,
-      omitNegZ: side > 0,
-      omitPosZ: side < 0,
-    })
-  }
+    // Just a few small individual leaves unfurling right at the top of the twig
+    cuboid(0.14, 1.44, 4.18, 4.98, -0.5, 0.42, LEAF_MID, [2 / 15, 3 / 15], { topColor: LEAF_LIGHT }),
+    cuboid(-1.38, -0.14, 4.78, 5.62, -0.28, 0.68, LEAF_LIGHT, [3 / 15, 4 / 15], { topColor: LEAF_SUNLIT }),
+    cuboid(-0.46, 0.44, 4.45, 5.25, -1.32, -0.14, LEAF_DARK, [2 / 15, 3 / 15], { topColor: LEAF_MID }),
+    cuboid(-0.54, 0.56, 5.42, 6.45, -0.48, 0.56, LEAF_SUNLIT, [3 / 15, 4 / 15], { topColor: LEAF_HIGHLIGHT }),
+  ])
 
-  const canopyCube = (
-    minX: number,
-    maxX: number,
-    minY: number,
-    maxY: number,
-    minZ: number,
-    maxZ: number,
-    color: number,
-  ): FoliageCuboid =>
-    cuboid(minX, maxX, minY, maxY, minZ, maxZ, color, [canopyWindWeight(minY), canopyWindWeight(maxY)])
+// Stage 1 — Young Oak (~2.17 blocks tall, ~1.00 blocks wide): slender straight trunk & cohesive upright voxel crown.
+const createOakTreeStage1Geometry = (): BakedFoliageGeometry => {
+  const canopyCube = createCanopyCubeHelper(7.4, 18.1, 2 / 15, 5.5 / 15)
 
   return bakeFoliageGeometry([
-    // Clean straight rigid trunk core (windWeight: 0, no roots), transitioning smoothly into canopy shadow
-    cuboid(-trunkHalfUnits, trunkHalfUnits, 0, 11.5, -trunkHalfUnits, trunkHalfUnits, BARK_MAIN, 0, {
-      omitBottom: true,
-      omitTop: true,
-    }),
-    cuboid(-trunkHalfUnits, trunkHalfUnits, 11.5, 18.5, -trunkHalfUnits, trunkHalfUnits, BARK_MAIN, 0, {
-      topColor: BARK_SHADOW,
+    // Clean slender straight young trunk (no heavy root flare or wide spreading L-branches yet)
+    cuboid(-0.86, 0.86, 0, 8.1, -0.86, 0.86, BARK_ROOT, [0, 2 / 15], {
+      topColor: BARK_MAIN,
       omitBottom: true,
       omitTop: true,
     }),
 
-    // +X trunk face: staggered vertical bark ridges + compact upper-mid dark bark knot
-    barkOnX(1, -1.75, -0.9, 0, 6.4, 0.3, BARK_LIGHT),
-    barkOnX(1, -0.45, 0.4, 1.8, 7.8, 0.36, BARK_DARK),
-    barkOnX(1, 0.85, 1.75, 3.8, 10.6, 0.28, BARK_LIGHT),
-    barkOnX(1, -1.65, -0.8, 9.4, 16.8, 0.34, BARK_DARK),
-    barkOnX(1, 0.85, 1.7, 12.2, 16.6, 0.32, BARK_SHADOW),
-    barkOnX(1, -0.48, 0.48, 9.8, 11.0, 0.4, BARK_KNOT),
-
-    // -X trunk face: asymmetric vertical bark ridges + compact lower-mid dark bark knot
-    barkOnX(-1, 0.85, 1.7, 0, 7.0, 0.34, BARK_DARK),
-    barkOnX(-1, -1.7, -0.85, 1.6, 8.2, 0.28, BARK_LIGHT),
-    barkOnX(-1, -0.4, 0.45, 8.4, 16.9, 0.36, BARK_DARK),
-    barkOnX(-1, 0.9, 1.75, 9.2, 14.8, 0.26, BARK_LIGHT),
-    barkOnX(-1, -1.65, -0.8, 10.4, 16.6, 0.32, BARK_SHADOW),
-    barkOnX(-1, -0.46, 0.5, 5.0, 6.2, 0.39, BARK_KNOT),
-
-    // +Z trunk face: staggered vertical bark ridges
-    barkOnZ(1, 0.85, 1.75, 0, 6.8, 0.34, BARK_DARK),
-    barkOnZ(1, -1.75, -0.85, 1.8, 8.6, 0.28, BARK_LIGHT),
-    barkOnZ(1, -0.45, 0.45, 4.4, 12.6, 0.3, BARK_LIGHT),
-    barkOnZ(1, 0.8, 1.65, 9.6, 16.6, 0.34, BARK_DARK),
-    barkOnZ(1, -1.65, -0.85, 11.0, 16.9, 0.32, BARK_SHADOW),
-
-    // -Z trunk face: staggered vertical bark ridges
-    barkOnZ(-1, -1.7, -0.85, 0, 6.2, 0.34, BARK_DARK),
-    barkOnZ(-1, 0.85, 1.7, 2.0, 8.4, 0.32, BARK_DARK),
-    barkOnZ(-1, -0.4, 0.45, 3.6, 12.2, 0.28, BARK_LIGHT),
-    barkOnZ(-1, -1.65, -0.8, 9.0, 16.7, 0.32, BARK_SHADOW),
-    barkOnZ(-1, 0.8, 1.65, 11.0, 16.6, 0.3, BARK_LIGHT),
-
-    // Broad chunky interlocking voxel canopy cubes (all 6 face planes per cube are globally distinct -> zero z-fighting)
-    // Shaded inner core and lower spreading boughs
-    canopyCube(-6, 6, 16, 26, -6, 6, LEAF_DEEP),
-    canopyCube(-11, -3, 17, 25, -4, 7, LEAF_DARK),
-    canopyCube(-1, 9, 18, 27, 1, 10, LEAF_DARK),
-
-    // Main mid-tier spreading oak lobes
-    canopyCube(3, 11, 20, 28, -9, 0, LEAF_MID),
-    canopyCube(-10, 0, 21, 30, -10, -1, LEAF_MID),
-    canopyCube(-8, 1, 22, 31, -2, 9, LEAF_MID),
-
-    // Upper stepped sunlit lobes & broad crown cap
-    canopyCube(-2, 8, 23, 33, -5, 4, LEAF_LIGHT),
-    canopyCube(-7, 2, 24, 34, -7, 2, LEAF_LIGHT),
-    canopyCube(-4, 4, 29, 36, -3, 5, LEAF_SUNLIT),
-
-    // Crisp corner- & edge-straddling voxel leaf accent tufts (>= 0.5u separation/embedding for wind-safe zero z-fighting)
-    canopyCube(-11.6, -8.5, 18.2, 21.4, 3.8, 7.6, LEAF_SHADOW),
-    canopyCube(5.8, 9.6, 19.2, 22.4, 6.8, 10.6, LEAF_SHADOW),
-    canopyCube(7.5, 11.5, 20.6, 24.2, -3.2, 0.5, LEAF_DEEP),
-    canopyCube(-10.6, -7.5, 21.6, 25.1, -10.6, -7.5, LEAF_SHADOW),
-    canopyCube(-8.6, -5.4, 27.2, 30.4, 2.6, 5.8, LEAF_LIGHT),
-    canopyCube(5.4, 8.6, 26.2, 29.5, -9.6, -6.4, LEAF_SUNLIT),
-    canopyCube(-10.6, -7.5, 27.6, 30.8, -6.4, -3.2, LEAF_SUNLIT),
-    canopyCube(-6.4, -3.2, 28.4, 31.6, 6.4, 9.6, LEAF_LIGHT),
-    canopyCube(5.4, 8.6, 30.8, 34.4, -4.4, -1.2, LEAF_SUNLIT),
-    canopyCube(0.5, 4.5, 33.5, 37.2, -3.6, 0.2, LEAF_HIGHLIGHT),
-    canopyCube(-4.6, -1.2, 33.5, 36.7, 1.5, 5.5, LEAF_LIGHT),
+    // Cohesive upright young oak crown: tucked shaded base, two subtly offset chunky mid tiers & sunlit stepped cap
+    canopyCube(-2.9, 2.9, 7.4, 10.4, -2.85, 2.85, LEAF_DEEP, { topColor: LEAF_DARK }),
+    canopyCube(-4.15, 3.65, 9.7, 13.7, -3.6, 4.1, LEAF_DARK, { topColor: LEAF_MID }),
+    canopyCube(-3.55, 4.2, 11.4, 15.6, -4.05, 3.45, LEAF_MID, { topColor: LEAF_LIGHT }),
+    canopyCube(-2.85, 3.05, 14.8, 17.0, -2.85, 2.75, LEAF_LIGHT, { topColor: LEAF_SUNLIT }),
+    canopyCube(-1.15, 1.85, 16.7, 18.1, -1.55, 1.35, LEAF_SUNLIT, { topColor: LEAF_HIGHLIGHT, omitBottom: true }),
   ])
 }
 
-export const oakTreeFoliageGeometry: BakedFoliageGeometry = /* @__PURE__ */ createOakTreeFoliageGeometry()
+// Stage 2 — Medium Oak (~3.28 blocks tall, ~2.18 blocks wide): flared roots, 3 prominent L-branches & layered chunky canopy.
+const createOakTreeStage2Geometry = (): BakedFoliageGeometry => {
+  const canopyCube = createCanopyCubeHelper(14.8, 27.3, 2 / 15, 6.5 / 15)
+
+  return bakeFoliageGeometry([
+    // Grounded stepped root base & sturdy trunk with clean bark grain accents
+    cuboid(-1.95, 1.95, 0, 2.05, -1.95, 1.95, BARK_ROOT, 0, { topColor: BARK_MAIN, omitBottom: true }),
+    cuboid(1.75, 2.75, 0, 1.25, -0.82, 0.82, BARK_DARK, 0, { omitBottom: true, omitNegX: true }),
+    cuboid(-0.82, 0.82, 0, 1.35, -2.75, -1.75, BARK_ROOT, 0, { omitBottom: true, omitPosZ: true }),
+    cuboid(-1.42, 1.42, 1.75, 16.0, -1.42, 1.42, BARK_MAIN, 0, {
+      topColor: BARK_DARK,
+      omitBottom: true,
+      omitTop: true,
+    }),
+    cuboid(1.26, 1.68, 3.0, 8.2, -0.66, 0.56, BARK_LIGHT, 0, { omitNegX: true }),
+    cuboid(-1.68, -1.26, 5.2, 10.4, -0.56, 0.68, BARK_DARK, 0, { omitPosX: true }),
+
+    // 3 prominent L-stepped wooden branches clearly visible beneath the canopy lobes
+    cuboid(1.2, 5.2, 10.6, 12.1, -1.1, 0.4, BARK_BRANCH, 0, { omitNegX: true }),
+    cuboid(3.75, 5.1, 11.9, 16.2, -1.0, 0.3, BARK_BRANCH, 0, { omitBottom: true, omitTop: true }),
+    cuboid(-5.3, -1.2, 11.3, 12.8, -0.25, 1.25, BARK_BRANCH, 0, { omitPosX: true }),
+    cuboid(-5.2, -3.85, 12.6, 17.0, -0.15, 1.15, BARK_BRANCH, 0, { omitBottom: true, omitTop: true }),
+    cuboid(-0.35, 1.15, 12.0, 13.45, 1.2, 4.75, BARK_BRANCH, 0, { omitNegZ: true }),
+    cuboid(-0.25, 1.05, 13.25, 17.4, 3.35, 4.65, BARK_BRANCH, 0, { omitBottom: true, omitTop: true }),
+
+    // Multi-lobe chunky canopy with bold height staggering & sunlit stepped crown
+    canopyCube(-4.4, 4.4, 15.2, 22.0, -4.3, 4.3, LEAF_DEEP, { topColor: LEAF_MID }),
+    canopyCube(1.8, 9.0, 14.8, 21.8, -6.2, 1.8, LEAF_DARK, { topColor: LEAF_MID }),
+    canopyCube(-8.8, -0.8, 15.8, 23.0, -2.6, 5.9, LEAF_DARK, { topColor: LEAF_MID }),
+    canopyCube(-1.6, 6.5, 16.4, 23.6, 0.6, 7.8, LEAF_MID, { topColor: LEAF_LIGHT }),
+    canopyCube(-6.9, 1.5, 18.2, 25.0, -7.4, 0.3, LEAF_MID, { topColor: LEAF_LIGHT }),
+    canopyCube(-3.8, 4.6, 21.6, 26.2, -3.5, 3.8, LEAF_LIGHT, { topColor: LEAF_SUNLIT }),
+    canopyCube(-1.4, 2.9, 25.3, 27.3, -1.8, 2.1, LEAF_SUNLIT, { topColor: LEAF_HIGHLIGHT, omitBottom: true }),
+    canopyCube(-9.2, -6.4, 19.2, 21.8, 1.8, 4.7, LEAF_LIGHT, { topColor: LEAF_SUNLIT }),
+    canopyCube(5.6, 8.4, 20.0, 22.6, -4.6, -1.7, LEAF_SUNLIT),
+    canopyCube(2.6, 5.4, 16.9, 19.3, 5.4, 8.2, LEAF_DEEP),
+  ])
+}
+
+// Stage 3 — Mature Oak (~4.48 blocks tall, ~3.00 blocks wide): flared roots, sturdy trunk, 4 prominent L-branches & lush multi-cloud crown.
+const createOakTreeStage3Geometry = (): BakedFoliageGeometry => {
+  const canopyCube = createCanopyCubeHelper(17.5, 37.3, 2 / 15, 7 / 15)
+
+  return bakeFoliageGeometry([
+    // Flared stepped roots (within [-0.41, +0.41] blocks so the trunk always sits solidly on a single tile)
+    cuboid(-2.7, 2.7, 0, 2.9, -2.7, 2.7, BARK_ROOT, 0, { topColor: BARK_MAIN, omitBottom: true }),
+    cuboid(2.5, 3.45, 0, 1.75, -1.12, 1.12, BARK_DARK, 0, { omitBottom: true, omitNegX: true }),
+    cuboid(-3.4, -2.5, 0, 1.55, -0.92, 1.22, BARK_ROOT, 0, { omitBottom: true, omitPosX: true }),
+    cuboid(-1.08, 1.18, 0, 1.85, 2.5, 3.45, BARK_ROOT, 0, { omitBottom: true, omitNegZ: true }),
+    cuboid(-1.22, 0.92, 0, 1.65, -3.4, -2.5, BARK_DARK, 0, { omitBottom: true, omitPosZ: true }),
+    cuboid(-2.3, 2.3, 2.6, 5.0, -2.3, 2.3, BARK_MAIN, 0, { omitBottom: true }),
+
+    // Sturdy mature trunk core with clean subtle bark relief blocks
+    cuboid(-1.92, 1.92, 4.7, 20.2, -1.92, 1.92, BARK_MAIN, 0, {
+      topColor: BARK_DARK,
+      omitBottom: true,
+      omitTop: true,
+    }),
+    cuboid(1.75, 2.2, 5.9, 12.2, -0.92, 0.48, BARK_LIGHT, 0, { omitNegX: true }),
+    cuboid(-2.2, -1.75, 7.2, 13.4, -0.52, 0.92, BARK_DARK, 0, { omitPosX: true }),
+    cuboid(-0.84, 0.64, 5.5, 11.0, 1.75, 2.2, BARK_LIGHT, 0, { omitNegZ: true }),
+    cuboid(-0.64, 0.84, 8.2, 13.8, -2.2, -1.75, BARK_DARK, 0, { omitPosZ: true }),
+
+    // 4 prominent L-stepped wooden branch arms clearly cradling the multi-lobe canopy
+    cuboid(1.65, 7.2, 12.8, 14.8, -1.65, 0.35, BARK_BRANCH, 0, { omitNegX: true }),
+    cuboid(5.2, 7.05, 14.6, 20.4, -1.5, 0.2, BARK_BRANCH, 0, { omitBottom: true, omitTop: true }),
+    cuboid(-7.4, -1.65, 12.0, 14.0, -0.35, 1.65, BARK_BRANCH, 0, { omitPosX: true }),
+    cuboid(-7.25, -5.4, 13.8, 19.6, -0.2, 1.5, BARK_BRANCH, 0, { omitBottom: true, omitTop: true }),
+    cuboid(-0.4, 1.5, 13.6, 15.5, 1.65, 6.7, BARK_BRANCH, 0, { omitNegZ: true }),
+    cuboid(-0.25, 1.35, 15.3, 20.8, 4.7, 6.55, BARK_BRANCH, 0, { omitBottom: true, omitTop: true }),
+    cuboid(-1.55, 0.35, 14.3, 16.2, -6.8, -1.65, BARK_BRANCH, 0, { omitPosZ: true }),
+    cuboid(-1.4, 0.2, 16.0, 21.8, -6.65, -4.8, BARK_BRANCH, 0, { omitBottom: true }),
+
+    // Broad multi-cloud overlapping voxel canopy with distinct lobe heights & open under-canopy branch view
+    canopyCube(-5.6, 5.6, 18.8, 27.6, -5.4, 5.4, LEAF_DEEP, { topColor: LEAF_MID }),
+    canopyCube(-12.2, -2.4, 18.0, 26.4, -4.2, 6.6, LEAF_DARK, { topColor: LEAF_MID }),
+    canopyCube(-1.4, 9.6, 19.2, 28.2, 1.2, 10.8, LEAF_DARK, { topColor: LEAF_MID }),
+    canopyCube(2.9, 12.1, 19.0, 28.6, -9.2, 0.8, LEAF_MID, { topColor: LEAF_LIGHT }),
+    canopyCube(-10.4, 0.4, 20.8, 30.2, -10.5, -0.6, LEAF_MID, { topColor: LEAF_LIGHT }),
+    canopyCube(-8.4, 1.8, 23.4, 32.0, -2.0, 8.6, LEAF_MID, { topColor: LEAF_LIGHT }),
+    canopyCube(-1.6, 8.5, 24.4, 33.6, -5.1, 4.4, LEAF_LIGHT, { topColor: LEAF_SUNLIT }),
+    canopyCube(-7.2, 2.4, 25.6, 34.8, -7.4, 2.2, LEAF_LIGHT, { topColor: LEAF_SUNLIT }),
+    canopyCube(-4.2, 4.8, 29.9, 36.2, -3.4, 4.6, LEAF_SUNLIT, { topColor: LEAF_HIGHLIGHT }),
+
+    // Crisp sunlit & shaded voxel leaf accent blocks (clean, bold silhouette polish)
+    canopyCube(-12.7, -9.4, 20.4, 23.8, 2.8, 6.9, LEAF_MID, { topColor: LEAF_LIGHT }),
+    canopyCube(6.2, 10.0, 20.6, 23.8, 7.2, 11.2, LEAF_DEEP, { topColor: LEAF_MID }),
+    canopyCube(8.4, 12.5, 22.0, 25.6, -3.4, 0.4, LEAF_LIGHT, { topColor: LEAF_SUNLIT }),
+    canopyCube(-10.9, -7.6, 27.2, 30.4, -6.8, -3.3, LEAF_SUNLIT),
+    canopyCube(5.4, 8.9, 30.6, 34.0, -4.0, -0.6, LEAF_SUNLIT, { topColor: LEAF_HIGHLIGHT }),
+    canopyCube(-1.2, 3.2, 34.4, 37.3, -2.4, 1.6, LEAF_HIGHLIGHT, { omitBottom: true }),
+    canopyCube(-9.0, -5.8, 17.5, 20.0, -5.0, -1.8, LEAF_SHADOW),
+  ])
+}
+
+export const oakTreeStage0Geometry: BakedFoliageGeometry = /* @__PURE__ */ createOakTreeStage0Geometry()
+export const oakTreeStage1Geometry: BakedFoliageGeometry = /* @__PURE__ */ createOakTreeStage1Geometry()
+export const oakTreeStage2Geometry: BakedFoliageGeometry = /* @__PURE__ */ createOakTreeStage2Geometry()
+export const oakTreeStage3Geometry: BakedFoliageGeometry = /* @__PURE__ */ createOakTreeStage3Geometry()
