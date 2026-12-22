@@ -420,21 +420,42 @@ const emitEnumBlock = (spec: EnumSpec, members: ResolvedMember[]): string => {
   return lines.join('\n')
 }
 
+type SwitchCase = {
+  caseExpr: string
+  returnExpr: string
+}
+
 const emitSwitchFn = (
   fnName: string,
   paramType: string,
-  cases: string[],
+  cases: SwitchCase[],
   ifInvalid: InvalidEnumBehavior = 'throw',
-): string =>
-  [
+): string => {
+  const casesByReturn = new Map<string, string[]>()
+  for (const { caseExpr, returnExpr } of cases) {
+    const group = casesByReturn.get(returnExpr)
+    if (group) group.push(caseExpr)
+    else casesByReturn.set(returnExpr, [caseExpr])
+  }
+
+  const lines: string[] = []
+  for (const [returnExpr, caseExprs] of casesByReturn) {
+    for (let i = 0; i < caseExprs.length - 1; i++) {
+      lines.push(`case ${caseExprs[i]}:`)
+    }
+    lines.push(`case ${caseExprs[caseExprs.length - 1]}: return ${returnExpr};`)
+  }
+
+  return [
     `export const ${fnName} = (value: ${paramType}) => {`,
     GENERATED_FN_COMMENT,
     'switch (value) {',
-    ...cases,
+    ...lines,
     `default: ${INVALID_ENUM_DEFAULT[ifInvalid]}`,
     '}',
     '};',
   ].join('\n')
+}
 
 const emitGetter = (spec: EnumSpec, getter: GetterSpec, imports: ImportRegistry): string => {
   const bitRule = spec.bitRuleByField.get(getter.field)
@@ -449,7 +470,10 @@ const emitGetter = (spec: EnumSpec, getter: GetterSpec, imports: ImportRegistry)
   }
 
   if (getter.type === 'value-identifier') {
-    const cases = spec.members.map(m => `case ${spec.name}.${m.name}: return '${m.name}';`)
+    const cases = spec.members.map(m => ({
+      caseExpr: `${spec.name}.${m.name}`,
+      returnExpr: `'${m.name}'`,
+    }))
     return emitSwitchFn(getter.name, spec.name, cases, getter.ifInvalidEnum)
   }
 
@@ -465,7 +489,7 @@ const emitGetter = (spec: EnumSpec, getter: GetterSpec, imports: ImportRegistry)
   })
 
   if (getter.type === 'getter') {
-    const cases = resolved.map(r => `case ${r.enumRef}: return ${r.expr};`)
+    const cases = resolved.map(r => ({ caseExpr: r.enumRef, returnExpr: r.expr }))
     return emitSwitchFn(getter.name, spec.name, cases, getter.ifInvalidEnum)
   }
 
@@ -478,7 +502,10 @@ const emitGetter = (spec: EnumSpec, getter: GetterSpec, imports: ImportRegistry)
         else refsByValue.set(item, [r.enumRef])
       }
     }
-    const cases = [...refsByValue].map(([key, refs]) => `case ${key}: return [${refs.join(', ')}];`)
+    const cases = [...refsByValue].map(([key, refs]) => ({
+      caseExpr: key,
+      returnExpr: `[${refs.join(', ')}]`,
+    }))
     return emitSwitchFn(getter.name, 'unknown', cases, getter.ifInvalidEnum)
   }
 

@@ -32,7 +32,6 @@ export const getItemCarryStyle = (value: ItemType) => {
     case ItemType.Brick:
       return imported_carry_style_0.ItemCarryStyle.TwoHands
     case ItemType.Hay:
-      return imported_carry_style_0.ItemCarryStyle.OneHand
     case ItemType.MushroomBasket:
       return imported_carry_style_0.ItemCarryStyle.OneHand
     default:
