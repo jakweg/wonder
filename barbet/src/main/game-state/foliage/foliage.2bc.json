@@ -55,6 +55,34 @@
         "from": "@3d/foliage/models/mushroom",
         "property": "variationProfile"
       }
+    },
+    "Cactus": {
+      "#comment": "Desert cactus variants",
+      "display-name": "Cactus",
+      "max-growth-stage": 4,
+      "stages-are-variants": true,
+      "@stage-geometries": {
+        "from": "@3d/foliage/models/cactus",
+        "property": "stageGeometries"
+      },
+      "@variation-profile": {
+        "from": "@3d/foliage/models/cactus",
+        "property": "variationProfile"
+      }
+    },
+    "Snowman": {
+      "#comment": "Winter snowman",
+      "display-name": "Snowman",
+      "max-growth-stage": 0,
+      "stages-are-variants": false,
+      "@stage-geometries": {
+        "from": "@3d/foliage/models/snowman",
+        "property": "stageGeometries"
+      },
+      "@variation-profile": {
+        "from": "@3d/foliage/models/snowman",
+        "property": "variationProfile"
+      }
     }
   },
   "getters": {
