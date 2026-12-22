@@ -1,5 +1,7 @@
 import {
   CalculateTerrainTextureCoordsDeclaration,
+  GlobalRenderFlag,
+  RenderFlagsUniform,
   TerrainHeightMultiplierUniform,
   WorldSizeInChunksUniform,
 } from '@3d/common-shader'
@@ -96,27 +98,32 @@ ${a.entityId} = entityId;
 
 const fragmentMain = (a: any) =>
   `
-float distanceFromBorderX =  1.0 - abs(fract(${a.voxelPosition}.x) - 0.5) * 2.0;
-float distanceFromBorderY =  1.0 - abs(fract(${a.voxelPosition}.y) - 0.5) * 2.0;
-float distanceFromBorderZ =  1.0 - abs(fract(${a.voxelPosition}.z) - 0.5) * 2.0;
+float borderLight = 1.0;
+if ((${RenderFlagsUniform} & ${GlobalRenderFlag.ShowTileBorders}U) != 0U) {
+  float distanceFromBorderX = 1.0 - abs(fract(${a.voxelPosition}.x) - 0.5) * 2.0;
+  float distanceFromBorderY = 1.0 - abs(fract(${a.voxelPosition}.y) - 0.5) * 2.0;
+  float distanceFromBorderZ = 1.0 - abs(fract(${a.voxelPosition}.z) - 0.5) * 2.0;
 
-float distanceFromBorder = 1.0;
-vec2 distanceFactors;
-if (distanceFromBorderY == 0.0) 
-  distanceFactors = vec2(distanceFromBorderX, distanceFromBorderZ);
-if (distanceFromBorderX == 0.0) 
-  distanceFactors = vec2(distanceFromBorderY, distanceFromBorderZ);
-if (distanceFromBorderZ == 0.0) 
-  distanceFactors = vec2(distanceFromBorderY, distanceFromBorderX);
+  vec2 distanceFactors = vec2(1.0);
+  if (distanceFromBorderY == 0.0)
+    distanceFactors = vec2(distanceFromBorderX, distanceFromBorderZ);
+  if (distanceFromBorderX == 0.0)
+    distanceFactors = vec2(distanceFromBorderY, distanceFromBorderZ);
+  if (distanceFromBorderZ == 0.0)
+    distanceFactors = vec2(distanceFromBorderY, distanceFromBorderX);
 
-float borderThickness = 0.07;
-float smallerDistance = min(distanceFactors.x,distanceFactors.y);
-distanceFromBorder = smoothstep(0.8, 1.0, min(borderThickness, smallerDistance) / borderThickness);
+  float borderThickness = 0.07;
+  float smallerDistance = min(distanceFactors.x, distanceFactors.y);
+  float distanceFromBorder = smoothstep(0.8, 1.0, min(borderThickness, smallerDistance) / borderThickness);
+  borderLight = mix(0.4, 1.0, distanceFromBorder);
+}
 
-float aoLight = pow(${a.aoValueForThisVertex}, 1.2);
+float aoLight = ((${RenderFlagsUniform} & ${GlobalRenderFlag.AmbientOcclusion}U) != 0U)
+  ? pow(${a.aoValueForThisVertex}, 1.2)
+  : 1.0;
 
 vec3 color = colorsByBlockId[${a.blockIdHere}];
-vec3 finalColor = color * mix(0.4, 1.0, distanceFromBorder) * aoLight;
+vec3 finalColor = color * borderLight * aoLight;
 uint entityId = ${a.entityId};
 `
 

@@ -25,7 +25,8 @@ export const RenderFlagsUniform = 'u_renderFlags'
 
 export const enum GlobalRenderFlag {
   FoliageVariations = 1 << 0,
-  // TODO: wire rendering/show-tile-borders and rendering/ambient-occlusion into u_renderFlags for terrain/shaders.ts
+  ShowTileBorders = 1 << 1,
+  AmbientOcclusion = 1 << 2,
 }
 
 export const GlobalUniformBlockDeclaration = () => `

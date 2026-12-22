@@ -17,7 +17,6 @@ const settingsToDefaults = {
   'rendering/fps-cap': 0, // vsync only
   'rendering/fps-cap-on-blur': 15,
   'rendering/antialias-mode': AntialiasMode.Off as AntialiasMode,
-  // TODO: wire show-tile-borders and ambient-occlusion into GlobalRenderFlag / u_renderFlags in terrain/shaders.ts
   'rendering/show-tile-borders': false,
   'rendering/ambient-occlusion': true,
   'rendering/terrain-height': 0.6,

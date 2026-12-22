@@ -70,6 +70,16 @@ export const createRenderingSession = async (args: RenderingSessionStartArgs) =>
       ? renderFlags | GlobalRenderFlag.FoliageVariations
       : renderFlags & ~GlobalRenderFlag.FoliageVariations
   })
+  const cancelShowTileBordersObserve = CONFIG.observe('rendering/show-tile-borders', enabled => {
+    renderFlags = enabled
+      ? renderFlags | GlobalRenderFlag.ShowTileBorders
+      : renderFlags & ~GlobalRenderFlag.ShowTileBorders
+  })
+  const cancelAmbientOcclusionObserve = CONFIG.observe('rendering/ambient-occlusion', enabled => {
+    renderFlags = enabled
+      ? renderFlags | GlobalRenderFlag.AmbientOcclusion
+      : renderFlags & ~GlobalRenderFlag.AmbientOcclusion
+  })
   const terrainSnapshot = createWorldTerrainSnapshot(worldSizeLevel)
   const camera = Camera.newUsingBuffer(args.cameraBuffer)
   const context = await newContextWrapper(args.canvas, camera)
@@ -190,6 +200,8 @@ export const createRenderingSession = async (args: RenderingSessionStartArgs) =>
       cancelShowGraphsObserve()
       cancelDisableCullingObserve()
       cancelFoliageVariationsObserve()
+      cancelShowTileBordersObserve()
+      cancelAmbientOcclusionObserve()
       caller.stop()
       limiter.cleanUp()
       scheduler.terminate()
