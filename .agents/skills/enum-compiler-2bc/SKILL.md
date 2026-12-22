@@ -25,7 +25,13 @@ Top-level object (`additionalProperties: false`):
 
 - `name` _(string, required)_: Name of emitted `export const enum <name>`.
 - `output-file` _(string, optional)_: Output `.ts` basename in same directory (defaults to filename before first `.`).
-- `add-size` _(boolean, optional)_: Appends `SIZE,` as final enum member.
+- `add-size` _(boolean, optional)_: Appends `SIZE,` as final enum member. Cannot be `true` when `bit-mapping` is used (compile-time error).
+- `bit-size` _(integer 1..32, optional; required when `bit-mapping` is present)_: Enforces that all enum values fit within `bit-size` bits (`0 .. 2^bit-size - 1`).
+- `bit-mapping` _(object, optional, `minProperties: 1`, `additionalProperties: false`)_: Maps boolean entry fields to dedicated bit positions (0-indexed from LSB / right). Each key is an exported TypeScript bitmask constant name (e.g. `"FOLIAGE_TREE_MASK": { "field": "is-tree", "bit": 4 }`), emitting `export const <MaskName> = 0b...`:
+  - Entry fields omitted on an enum member default to `false` (bit `0`); non-boolean values throw at compile time.
+  - Remaining unmapped bits are allocated sequentially per unique flag combination (scattered LSB-to-MSB across free bit positions) and validated against overflow.
+  - Enum members are emitted with explicit binary literals padded to `bit-size` (e.g. `OakTree = 0b10000`).
+  - Default `"getter"` functions for a bit-mapped field (without an explicit `if-invalid-enum`) are optimized to `(value & <MaskName>) !== 0` instead of a `switch`. Getters with explicit `if-invalid-enum`, `"reverse-mapping"`, or `"all-values"` treat omitted bit-mapped fields as `false`.
 - `values` _(object, required)_: Enum entries in declaration order (`0, 1, ...`). **Never reorder** persisted/serialized enums (e.g. `BlockId`).
   - **Flat entry** `"Member": { ... }`:
     - `"#comment"`: Emits `/** ... */` JSDoc above member.
@@ -35,13 +41,14 @@ Top-level object (`additionalProperties: false`):
       - `{ "default-from": "./mod" }` -> `import <alias> from './mod'` and emits `<alias>`.
       - Duplicate import paths are deduplicated per output file.
   - **Grouped entry** `"#Prefix": { "import-prefix": "./dir/", "values": { "Child": { ... } } }`:
-    - Emits `Prefix_Child` and prepends `import-prefix` to `from`/`default-from`. (`#comment` is not currently emitted inside `#` groups.)
+    - Emits `Prefix_Child` and prepends `import-prefix` to `from`/`default-from`. (`#comment` is supported on grouped children as well.)
 - `getters` _(object, optional, `additionalProperties: false`)_:
   - `field` _(string, required)_: Reads `entry[field] ?? entry["@" + field]` (`@` prefix optional).
   - `type` _(optional, default `"getter"`)_:
     - `"getter"`: `(value: <Enum>) => ...` via `switch (value)`.
     - `"reverse-mapping"`: `(value: unknown) => <Enum>[]` inverting field values (including array items) back to matching enum members.
     - `"all-values"`: `() => [...]` returning unique values deduplicated via `Set<string>`.
+    - `"value-identifier"`: `(value: <Enum>) => '<MemberName>'` returning the enum member's identifier string.
   - `if-invalid-enum` _(optional, default `"throw"`)_: `"throw"` | `"return-null"` | `"return-undefined"` (ignored for `"all-values"`).
   - `convert-hex-colors` _(boolean, optional)_: Validates `/^#[0-9a-fA-F]{6}$/` strings and emits lowercase `0xrrggbb` integer literals (works with all getter types; throws at compile time on invalid values).
 

@@ -14,6 +14,35 @@
     "add-size": {
       "type": "boolean"
     },
+    "bit-size": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 32
+    },
+    "bit-mapping": {
+      "type": "object",
+      "minProperties": 1,
+      "patternProperties": {
+        "^[A-Za-z_$][A-Za-z0-9_$]*$": {
+          "type": "object",
+          "properties": {
+            "field": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[^@#].*$"
+            },
+            "bit": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 31
+            }
+          },
+          "additionalProperties": false,
+          "required": ["field", "bit"]
+        }
+      },
+      "additionalProperties": false
+    },
     "values": {
       "type": "object",
       "patternProperties": {
@@ -162,5 +191,16 @@
     }
   },
   "required": ["values", "name"],
+  "dependencies": {
+    "bit-mapping": ["bit-size"]
+  },
+  "not": {
+    "required": ["bit-mapping", "add-size"],
+    "properties": {
+      "add-size": {
+        "const": true
+      }
+    }
+  },
   "additionalProperties": false
 }
