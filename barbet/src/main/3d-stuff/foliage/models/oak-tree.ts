@@ -1,4 +1,5 @@
 import { BakedFoliageGeometry, bakeFoliageGeometry, FoliageCuboid } from '../model'
+import type { FoliageVariationProfile } from '../variations'
 
 const BARK_DARK = 0x59371c
 const BARK_ROOT = 0x6b4322
@@ -206,7 +207,27 @@ const createOakTreeStage3Geometry = (): BakedFoliageGeometry => {
   ])
 }
 
-export const oakTreeStage0Geometry: BakedFoliageGeometry = /* @__PURE__ */ createOakTreeStage0Geometry()
-export const oakTreeStage1Geometry: BakedFoliageGeometry = /* @__PURE__ */ createOakTreeStage1Geometry()
-export const oakTreeStage2Geometry: BakedFoliageGeometry = /* @__PURE__ */ createOakTreeStage2Geometry()
-export const oakTreeStage3Geometry: BakedFoliageGeometry = /* @__PURE__ */ createOakTreeStage3Geometry()
+const createStageGeometries = (): readonly BakedFoliageGeometry[] => [
+  createOakTreeStage0Geometry(),
+  createOakTreeStage1Geometry(),
+  createOakTreeStage2Geometry(),
+  createOakTreeStage3Geometry(),
+]
+
+export const stageGeometries: readonly BakedFoliageGeometry[] = /* @__PURE__ */ createStageGeometries()
+
+/**
+ * Multi-stage oak tree (0..3): conservative XZ offset/scale keeps Stage 3's flared root plinth
+ * (corner radius 0.4582) strictly inside [-0.5, +0.5]^2 at any yaw (0.4582 * 1.02 + 0.03 < 0.50)
+ * while varying orientation, crown width/height, and natural foliage tone.
+ */
+export const variationProfile: FoliageVariationProfile = {
+  rotationMode: 'continuous',
+  maxOffsetXZ: 0.03,
+  minScaleXZ: 0.86,
+  maxScaleXZ: 1.02,
+  minScaleY: 0.86,
+  maxScaleY: 1.16,
+  brightnessVariation: 0.09,
+  warmthShift: 0.045,
+}

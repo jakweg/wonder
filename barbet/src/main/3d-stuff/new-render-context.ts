@@ -1,5 +1,6 @@
 import { Camera } from '@3d/camera'
 import ChunkVisibilityIndex from '@3d/chunk-visibility'
+import { GlobalRenderFlag } from '@3d/common-shader'
 import { createElements } from '@3d/elements'
 import { makeShaderGlobals, ShaderGlobals } from '@3d/global-gpu-resources'
 import RenderHelperWorkScheduler, { newHelperScheduler } from '@3d/pipeline/work-scheduler'
@@ -62,6 +63,12 @@ export const createRenderingSession = async (args: RenderingSessionStartArgs) =>
   const cancelDisableCullingObserve = CONFIG.observe('debug/disable-culling', disabled => {
     visibility.setCullingDisabled(disabled)
     forceWorldSync = true
+  })
+  let renderFlags = 0
+  const cancelFoliageVariationsObserve = CONFIG.observe('debug/foliage-variations', enabled => {
+    renderFlags = enabled
+      ? renderFlags | GlobalRenderFlag.FoliageVariations
+      : renderFlags & ~GlobalRenderFlag.FoliageVariations
   })
   const terrainSnapshot = createWorldTerrainSnapshot(worldSizeLevel)
   const camera = Camera.newUsingBuffer(args.cameraBuffer)
@@ -155,6 +162,7 @@ export const createRenderingSession = async (args: RenderingSessionStartArgs) =>
       gameTickValue,
       terrainHeight,
       worldSizeLevel,
+      renderFlags,
     )
 
     for (const e of pipelineElements) e.uploadToGpu()
@@ -181,6 +189,7 @@ export const createRenderingSession = async (args: RenderingSessionStartArgs) =>
       cancelShowInfoObserve()
       cancelShowGraphsObserve()
       cancelDisableCullingObserve()
+      cancelFoliageVariationsObserve()
       caller.stop()
       limiter.cleanUp()
       scheduler.terminate()

@@ -8,43 +8,39 @@
       "display-name": "None",
       "max-growth-stage": 0,
       "stages-are-variants": false,
-      "@stage-geometries": []
+      "@stage-geometries": [],
+      "@variation-profile": {
+        "from": "@3d/foliage/variations",
+        "property": "NONE_FOLIAGE_VARIATION_PROFILE"
+      }
     },
     "Grass": {
       "#comment": "Wild grass tuft",
       "display-name": "Grass",
       "max-growth-stage": 0,
       "stages-are-variants": false,
-      "@stage-geometries": [
-        {
-          "from": "@3d/foliage/models/grass",
-          "property": "grassFoliageGeometry"
-        }
-      ]
+      "@stage-geometries": {
+        "from": "@3d/foliage/models/grass",
+        "property": "stageGeometries"
+      },
+      "@variation-profile": {
+        "from": "@3d/foliage/models/grass",
+        "property": "variationProfile"
+      }
     },
     "OakTree": {
       "#comment": "Oak tree providing wood",
       "display-name": "Oak Tree",
       "max-growth-stage": 3,
       "stages-are-variants": false,
-      "@stage-geometries": [
-        {
-          "from": "@3d/foliage/models/oak-tree",
-          "property": "oakTreeStage0Geometry"
-        },
-        {
-          "from": "@3d/foliage/models/oak-tree",
-          "property": "oakTreeStage1Geometry"
-        },
-        {
-          "from": "@3d/foliage/models/oak-tree",
-          "property": "oakTreeStage2Geometry"
-        },
-        {
-          "from": "@3d/foliage/models/oak-tree",
-          "property": "oakTreeStage3Geometry"
-        }
-      ]
+      "@stage-geometries": {
+        "from": "@3d/foliage/models/oak-tree",
+        "property": "stageGeometries"
+      },
+      "@variation-profile": {
+        "from": "@3d/foliage/models/oak-tree",
+        "property": "variationProfile"
+      }
     },
     "Mushroom": {
       "#comment": "Wild mushroom variants",
@@ -53,7 +49,11 @@
       "stages-are-variants": true,
       "@stage-geometries": {
         "from": "@3d/foliage/models/mushroom",
-        "property": "mushroomStageGeometries"
+        "property": "stageGeometries"
+      },
+      "@variation-profile": {
+        "from": "@3d/foliage/models/mushroom",
+        "property": "variationProfile"
       }
     }
   },
@@ -69,6 +69,9 @@
     },
     "getFoliageStageGeometries": {
       "field": "stage-geometries"
+    },
+    "getFoliageVariationProfile": {
+      "field": "variation-profile"
     }
   }
 }

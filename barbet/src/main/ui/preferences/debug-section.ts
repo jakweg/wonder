@@ -12,6 +12,7 @@ export default () => {
     BooleanSwitch('debug/show-info', v => `Floating info: ${v ? 'ON' : 'OFF'}`)
     BooleanSwitch('debug/show-graphs', v => `Graphs: ${v ? 'ON' : 'OFF'}`)
     BooleanSwitch('debug/ground-item-variations', v => `Item variations: ${v ? 'ON' : 'OFF'}`)
+    BooleanSwitch('debug/foliage-variations', v => `Foliage variations: ${v ? 'ON' : 'OFF'}`)
     TerrainMultiplierSetting()
     MultiplayerLatency()
   })

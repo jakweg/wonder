@@ -21,6 +21,13 @@ export const RotationZMatrix = (angleVariableName: string) =>
 
 export const TerrainHeightMultiplierUniform = 'u_terrainHeight'
 export const WorldSizeInChunksUniform = 'u_worldLevel'
+export const RenderFlagsUniform = 'u_renderFlags'
+
+export const enum GlobalRenderFlag {
+  FoliageVariations = 1 << 0,
+  // TODO: wire rendering/show-tile-borders and rendering/ambient-occlusion into u_renderFlags for terrain/shaders.ts
+}
+
 export const GlobalUniformBlockDeclaration = () => `
 layout(std140) uniform Globals {
 	mat4 u_combinedMatrix;
@@ -28,6 +35,7 @@ layout(std140) uniform Globals {
   float ${TerrainHeightMultiplierUniform};
 	vec4 u_light;
   highp uint ${WorldSizeInChunksUniform};
+  highp uint ${RenderFlagsUniform};
 };\n`
 export const RenderTimeUniform = 'u_gameTimes.x'
 export const GameTimeUniform = 'u_gameTimes.y'

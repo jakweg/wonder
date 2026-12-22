@@ -426,10 +426,10 @@ const getAllAttributes = (gl: WebGL2RenderingContext, program: WebGLProgram) => 
   return DEBUG ? { ...mapped, names: allNames } : mapped
 }
 
-// Props mangling fix: JS allows names such as "$0", but GLSL does not
-// Rename such attribute names internally in case of having dolar symbol inside
+// Props mangling fix: JS allows "$" and leading/double "_", whereas GLSL forbids "$" and "__".
+// Replace "_" first, then "$": every "_" in output is preceded by e/r/n (never "_"), and both steps are uniquely reversible.
 const makeGlslNameValid = (jsName: string): string => {
-  return jsName['replaceAll']('$', 'dollar_sign_')['replace'](/^_/, 'leading_underscore_')
+  return jsName['replaceAll']('_', 'underscore_')['replaceAll']('$', 'dollar_sign_')
 }
 
 function buildShaderSource(

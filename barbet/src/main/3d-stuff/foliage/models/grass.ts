@@ -1,4 +1,5 @@
 import { BakedFoliageGeometry, bakeFoliageGeometry, FoliageCuboid } from '../model'
+import type { FoliageVariationProfile } from '../variations'
 
 const GRASS_DEEP = 0x2d8730
 const GRASS_DARK = 0x399937
@@ -58,4 +59,21 @@ const createGrassFoliageGeometry = (): BakedFoliageGeometry => {
   ])
 }
 
-export const grassFoliageGeometry: BakedFoliageGeometry = /* @__PURE__ */ createGrassFoliageGeometry()
+const createStageGeometries = (): readonly BakedFoliageGeometry[] => [createGrassFoliageGeometry()]
+
+export const stageGeometries: readonly BakedFoliageGeometry[] = /* @__PURE__ */ createStageGeometries()
+
+/**
+ * Full-tile 12x12 voxel grass: exact quarter-turns and unit XZ scale keep stalks
+ * flush inside [-0.5, +0.5]^2 with zero cliff/water overhang while varying height & tint.
+ */
+export const variationProfile: FoliageVariationProfile = {
+  rotationMode: 'quarter-turns',
+  maxOffsetXZ: 0,
+  minScaleXZ: 1,
+  maxScaleXZ: 1,
+  minScaleY: 0.78,
+  maxScaleY: 1.24,
+  brightnessVariation: 0.1,
+  warmthShift: 0.05,
+}

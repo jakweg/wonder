@@ -15,7 +15,8 @@ export const makeShaderGlobals = (gl: WebGL2RenderingContext) => {
       Float32Array.BYTES_PER_ELEMENT +
       (0 +
         1 + // World size in chunks
-        3 + // padding for future usage
+        1 + // GlobalRenderFlag bitmask
+        2 + // padding for future usage
         0) *
         Uint32Array.BYTES_PER_ELEMENT,
   )
@@ -57,6 +58,7 @@ export const makeShaderGlobals = (gl: WebGL2RenderingContext) => {
       gameTickEstimation: number,
       terrainHeightMultiplier: number,
       worldSizeInChunks: number,
+      renderFlags: number,
     ) {
       const combinedMatrix = camera.combinedMatrix
       for (let i = 0; i < 16; ++i) {
@@ -73,6 +75,7 @@ export const makeShaderGlobals = (gl: WebGL2RenderingContext) => {
       jsBufferFloat32[16 + 7] = light[3]!
 
       jsBufferUint32[16 + 8] = worldSizeInChunks
+      jsBufferUint32[16 + 9] = renderFlags
 
       gl.bindBuffer(gl.UNIFORM_BUFFER, rawUniformBuffer)
       gl.bufferSubData(gl.UNIFORM_BUFFER, 0, jsBufferForGlobals)

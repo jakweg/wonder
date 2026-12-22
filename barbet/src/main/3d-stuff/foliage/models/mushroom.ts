@@ -1,4 +1,5 @@
 import { BakedFoliageGeometry, bakeFoliageGeometry, FoliageCuboid } from '../model'
+import type { FoliageVariationProfile } from '../variations'
 
 const UNIT = 0.04
 
@@ -901,4 +902,19 @@ const createMushroomStageGeometries = (): readonly BakedFoliageGeometry[] => [
   createBlueOysterClusterGeometry(),
 ]
 
-export const mushroomStageGeometries: readonly BakedFoliageGeometry[] = /* @__PURE__ */ createMushroomStageGeometries()
+export const stageGeometries: readonly BakedFoliageGeometry[] = /* @__PURE__ */ createMushroomStageGeometries()
+
+/**
+ * 8-variant mushrooms: full yaw and generous XZ scatter keep all 8 variants' ground stems
+ * strictly inside [-0.5, +0.5]^2 even at max scale (0.357 * 1.12 + 0.10 < 0.50).
+ */
+export const variationProfile: FoliageVariationProfile = {
+  rotationMode: 'continuous',
+  maxOffsetXZ: 0.1,
+  minScaleXZ: 0.86,
+  maxScaleXZ: 1.12,
+  minScaleY: 0.82,
+  maxScaleY: 1.18,
+  brightnessVariation: 0.08,
+  warmthShift: 0.035,
+}
