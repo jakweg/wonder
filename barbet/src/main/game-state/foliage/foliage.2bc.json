@@ -83,6 +83,104 @@
         "from": "@3d/foliage/models/snowman",
         "property": "variationProfile"
       }
+    },
+    "Wheat": {
+      "#comment": "Growable wheat crop (stages 0..3)",
+      "display-name": "Wheat",
+      "max-growth-stage": 3,
+      "stages-are-variants": false,
+      "@stage-geometries": {
+        "from": "@3d/foliage/models/wheat",
+        "property": "stageGeometries"
+      },
+      "@variation-profile": {
+        "from": "@3d/foliage/models/wheat",
+        "property": "variationProfile"
+      }
+    },
+    "BerryBush": {
+      "#comment": "Fruiting berry bush providing food (stages 0..2)",
+      "display-name": "Berry Bush",
+      "max-growth-stage": 2,
+      "stages-are-variants": false,
+      "@stage-geometries": {
+        "from": "@3d/foliage/models/berry-bush",
+        "property": "stageGeometries"
+      },
+      "@variation-profile": {
+        "from": "@3d/foliage/models/berry-bush",
+        "property": "variationProfile"
+      }
+    },
+    "PineTree": {
+      "#comment": "Evergreen pine tree providing wood (stages 0..3)",
+      "display-name": "Pine Tree",
+      "max-growth-stage": 3,
+      "stages-are-variants": false,
+      "@stage-geometries": {
+        "from": "@3d/foliage/models/pine-tree",
+        "property": "stageGeometries"
+      },
+      "@variation-profile": {
+        "from": "@3d/foliage/models/pine-tree",
+        "property": "variationProfile"
+      }
+    },
+    "BirchTree": {
+      "#comment": "White-barked birch tree providing wood (stages 0..3)",
+      "display-name": "Birch Tree",
+      "max-growth-stage": 3,
+      "stages-are-variants": false,
+      "@stage-geometries": {
+        "from": "@3d/foliage/models/birch-tree",
+        "property": "stageGeometries"
+      },
+      "@variation-profile": {
+        "from": "@3d/foliage/models/birch-tree",
+        "property": "variationProfile"
+      }
+    },
+    "RedFlower": {
+      "#comment": "Red wildflower variants",
+      "display-name": "Red Flower",
+      "max-growth-stage": 3,
+      "stages-are-variants": true,
+      "@stage-geometries": {
+        "from": "@3d/foliage/models/red-flower",
+        "property": "stageGeometries"
+      },
+      "@variation-profile": {
+        "from": "@3d/foliage/models/red-flower",
+        "property": "variationProfile"
+      }
+    },
+    "YellowFlower": {
+      "#comment": "Yellow wildflower variants",
+      "display-name": "Yellow Flower",
+      "max-growth-stage": 3,
+      "stages-are-variants": true,
+      "@stage-geometries": {
+        "from": "@3d/foliage/models/yellow-flower",
+        "property": "stageGeometries"
+      },
+      "@variation-profile": {
+        "from": "@3d/foliage/models/yellow-flower",
+        "property": "variationProfile"
+      }
+    },
+    "SmallStones": {
+      "#comment": "Small ground stones and pebbles",
+      "display-name": "Small Stones",
+      "max-growth-stage": 3,
+      "stages-are-variants": true,
+      "@stage-geometries": {
+        "from": "@3d/foliage/models/small-stones",
+        "property": "stageGeometries"
+      },
+      "@variation-profile": {
+        "from": "@3d/foliage/models/small-stones",
+        "property": "variationProfile"
+      }
     }
   },
   "getters": {

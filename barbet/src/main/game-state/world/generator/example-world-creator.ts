@@ -106,6 +106,12 @@ const placeItemShowcaseStacks = (groundItems: GroundItemsIndex, startX: number, 
   }
 }
 
+const placeFoliageStages = (foliage: FoliageIndex, type: FoliageType, xs: readonly number[], z: number): void => {
+  for (let stage = 0; stage < xs.length; stage++) {
+    foliage.setFoliage(xs[stage]!, z, type, stage)
+  }
+}
+
 const placeDebugFeatures = (game: GameStateImplementation) => {
   const { world, groundItems, foliage } = game
 
@@ -156,6 +162,16 @@ const placeDebugFeatures = (game: GameStateImplementation) => {
     sz: 3,
   })
 
+  // Dedicated Snow showcase pad for PineTree growth stages (0..3)
+  fillTerrain({
+    game,
+    fillWith: BlockId.Snow,
+    x: 3,
+    sx: 15,
+    z: 25,
+    sz: 4,
+  })
+
   game.world.setHeight_unsafe(10, 10, 2)
   game.world.setHeight_unsafe(11, 10, 3)
   game.world.setHeight_unsafe(12, 10, 10)
@@ -183,31 +199,31 @@ const placeDebugFeatures = (game: GameStateImplementation) => {
   groundItems.setTileItems(13, 14, ItemType.Brick, 1)
   groundItems.setTileItems(3, 3, ItemType.Hay, 2)
 
-  // Showcase starter Grass, all 8 Mushroom variants (0..7), and all 4 OakTree growth stages (0..3) near the starting Steves
-  foliage.setFoliage(4, 4, FoliageType.Grass)
-  foliage.setFoliage(5, 4, FoliageType.Grass)
-  foliage.setFoliage(6, 4, FoliageType.Grass)
-  foliage.setFoliage(3, 5, FoliageType.Mushroom, 0)
-  foliage.setFoliage(4, 5, FoliageType.Mushroom, 1)
-  foliage.setFoliage(5, 5, FoliageType.Mushroom, 2)
-  foliage.setFoliage(6, 5, FoliageType.Mushroom, 3)
-  foliage.setFoliage(3, 6, FoliageType.Mushroom, 4)
-  foliage.setFoliage(4, 6, FoliageType.Mushroom, 5)
-  foliage.setFoliage(5, 6, FoliageType.Mushroom, 6)
-  foliage.setFoliage(6, 6, FoliageType.Mushroom, 7)
-  foliage.setFoliage(8, 4, FoliageType.OakTree, 0)
-  foliage.setFoliage(11, 4, FoliageType.OakTree, 1)
-  foliage.setFoliage(14, 4, FoliageType.OakTree, 2)
-  foliage.setFoliage(18, 4, FoliageType.OakTree, 3)
-
-  // Showcase all Cactus variants (0..4) on the Sand patch and Snowmen on the Snow pad
-  foliage.setFoliage(11, 16, FoliageType.Cactus, 0)
-  foliage.setFoliage(13, 16, FoliageType.Cactus, 1)
-  foliage.setFoliage(15, 16, FoliageType.Cactus, 2)
-  foliage.setFoliage(17, 16, FoliageType.Cactus, 3)
-  foliage.setFoliage(19, 16, FoliageType.Cactus, 4)
+  // Showcase every foliage species, growth stage, and visual variant for quick review
+  for (let x = 4; x <= 6; x++) foliage.setFoliage(x, 4, FoliageType.Grass)
+  for (let i = 0; i < 8; i++) foliage.setFoliage(3 + (i & 3), 5 + (i >> 2), FoliageType.Mushroom, i)
+  placeFoliageStages(foliage, FoliageType.OakTree, [8, 11, 14, 18], 4)
+  placeFoliageStages(foliage, FoliageType.Cactus, [11, 13, 15, 17, 19], 16)
   foliage.setFoliage(5, 13, FoliageType.Snowman)
   foliage.setFoliage(7, 13, FoliageType.Snowman)
+
+  // Wheat growth stages (0..3) + 2x2 ripe golden wheat field
+  placeFoliageStages(foliage, FoliageType.Wheat, [4, 5, 6, 7], 16)
+  for (let z = 18; z <= 19; z++) {
+    for (let x = 4; x <= 5; x++) foliage.setFoliage(x, z, FoliageType.Wheat, 3)
+  }
+
+  placeFoliageStages(foliage, FoliageType.BerryBush, [4, 6, 8], 21)
+  placeFoliageStages(foliage, FoliageType.RedFlower, [21, 23, 25, 27], 5)
+  placeFoliageStages(foliage, FoliageType.YellowFlower, [21, 23, 25, 27], 7)
+  placeFoliageStages(foliage, FoliageType.BirchTree, [13, 16, 19, 23], 22)
+  // PineTree stages (0..3) on Snow + one mature PineTree on Grass for comparison
+  placeFoliageStages(foliage, FoliageType.PineTree, [5, 8, 11, 15], 26)
+  foliage.setFoliage(25, 26, FoliageType.PineTree, 3)
+
+  // SmallStones variants (0..3) on Grass + one on Sand for comparison
+  placeFoliageStages(foliage, FoliageType.SmallStones, [4, 6, 8, 10], 23)
+  foliage.setFoliage(22, 16, FoliageType.SmallStones, 1)
 
   // Test slimes within SuperTiny world bounds (0..31) covering the 16-step size spectrum (0..15 -> 0.4x..1.9x)
   spawnSlimeEntity(game, { x: 12, z: 10, size: 15, color: SlimeColorId.Purple, facing: Direction.PositiveXNegativeZ })
@@ -305,12 +321,15 @@ const hasClearTreeCanopyMargin = (world: World, x: number, z: number): boolean =
   return true
 }
 
+const isTreeFoliage = (type: FoliageType): boolean =>
+  type === FoliageType.OakTree || type === FoliageType.BirchTree || type === FoliageType.PineTree
+
 const hasNearbyFoliage = (
   foliage: FoliageIndex,
   blocksPerAxis: number,
   x: number,
   z: number,
-  type: FoliageType,
+  isConflicting: (existing: FoliageType) => boolean,
   maxSpacingSq: number,
 ): boolean => {
   const radius = Math.floor(Math.sqrt(maxSpacingSq))
@@ -323,7 +342,8 @@ const hasNearbyFoliage = (
     for (let nx = minX; nx <= maxX; nx++) {
       const dx = nx - x
       if ((dx === 0 && dz === 0) || dx * dx + dz * dz > maxSpacingSq) continue
-      if (foliage.getFoliageType(nx, nz) === type) return true
+      const existing = foliage.getFoliageType(nx, nz)
+      if (existing !== FoliageType.None && isConflicting(existing)) return true
     }
   }
   return false
@@ -351,10 +371,17 @@ const markTreeShade = (treeShade: Uint8Array, blocksPerAxis: number, x: number, 
   }
 }
 
-const pickOakTreeStage = (woodland: number, roll: number): number => {
+const pickTreeStage = (woodland: number, roll: number): number => {
   if (woodland > 0.25) return roll < 0.5 ? 3 : roll < 0.8 ? 2 : roll < 0.93 ? 1 : 0
   if (woodland > -0.05) return roll < 0.3 ? 3 : roll < 0.62 ? 2 : roll < 0.86 ? 1 : 0
   return roll < 0.12 ? 3 : roll < 0.32 ? 2 : roll < 0.65 ? 1 : 0
+}
+
+const pickBerryBushStage = (roll: number): number => (roll < 0.6 ? 2 : roll < 0.9 ? 1 : 0)
+
+const pickWildWheatStage = (patchValue: number, roll: number): number => {
+  if (patchValue > 0.72) return roll < 0.6 ? 3 : roll < 0.88 ? 2 : 1
+  return roll < 0.35 ? 3 : roll < 0.7 ? 2 : roll < 0.9 ? 1 : 0
 }
 
 const placeSpacedBiomeFoliage = (
@@ -368,6 +395,7 @@ const placeSpacedBiomeFoliage = (
     readonly noiseSeed: number
     readonly noiseScale: number
     readonly chance: (noiseValue: number) => number
+    readonly isConflicting?: (existing: FoliageType) => boolean
     readonly isSuitableSite?: (x: number, z: number) => boolean
     readonly pickStage?: (noiseValue: number) => number
     readonly onPlaced?: (x: number, z: number, stage: number) => void
@@ -379,6 +407,7 @@ const placeSpacedBiomeFoliage = (
   const candidates: number[] = []
   const margin = Math.max(1, config.edgeMargin)
   const maxCoord = blocksPerAxis - margin
+  const isConflicting = config.isConflicting ?? (existing => existing === config.type)
 
   for (let z = margin; z < maxCoord; z++) {
     const rowOffset = z * blocksPerAxis
@@ -406,7 +435,7 @@ const placeSpacedBiomeFoliage = (
     const tileIndex = candidates[i]!
     const z = (tileIndex / blocksPerAxis) | 0
     const x = tileIndex - z * blocksPerAxis
-    if (hasNearbyFoliage(foliage, blocksPerAxis, x, z, config.type, config.maxSpacingSq)) continue
+    if (hasNearbyFoliage(foliage, blocksPerAxis, x, z, isConflicting, config.maxSpacingSq)) continue
 
     const stage = config.pickStage?.(noise(x * config.noiseScale, z * config.noiseScale)) ?? 0
     if (foliage.setFoliage(x, z, config.type, stage)) {
@@ -415,35 +444,98 @@ const placeSpacedBiomeFoliage = (
   }
 }
 
+const pickClusteredVariant = (
+  hash: number,
+  variantCount: number,
+  dominantChance: number,
+  seededRandom: GameStateImplementation['seededRandom'],
+): number => (seededRandom.next() < dominantChance ? hash % variantCount : seededRandom.nextInt(variantCount))
+
+const placeTreeGrove = (
+  game: GameStateImplementation,
+  biomeMap: Uint8Array,
+  biome: BiomeId,
+  type: FoliageType,
+  noiseSeed: number,
+  noiseScale: number,
+  chance: (woodland: number) => number,
+  treeShade?: Uint8Array,
+): void => {
+  const { world, seededRandom } = game
+  const blocksPerAxis = world.sizeLevel * GENERIC_CHUNK_SIZE
+  const maxStage = getFoliageMaxGrowthStage(type)
+  placeSpacedBiomeFoliage(game, biomeMap, {
+    biome,
+    type,
+    edgeMargin: 2,
+    maxSpacingSq: 8,
+    noiseSeed,
+    noiseScale,
+    chance,
+    isConflicting: isTreeFoliage,
+    isSuitableSite: (x, z) => hasClearTreeCanopyMargin(world, x, z),
+    pickStage: w => Math.min(pickTreeStage(w, seededRandom.next()), maxStage),
+    onPlaced: treeShade ? (x, z, stage) => markTreeShade(treeShade, blocksPerAxis, x, z, stage) : undefined,
+  })
+}
+
 const placeBiomeFoliage = (game: GameStateImplementation, biomeMap: Uint8Array): void => {
   const { world, foliage, groundItems, seededRandom } = game
   const blocksPerAxis = world.sizeLevel * GENERIC_CHUNK_SIZE
-  const maxOakStage = getFoliageMaxGrowthStage(FoliageType.OakTree)
+  const maxBerryStage = getFoliageMaxGrowthStage(FoliageType.BerryBush)
+  const maxWheatStage = getFoliageMaxGrowthStage(FoliageType.Wheat)
   const mushroomVariantCount = getFoliageMaxGrowthStage(FoliageType.Mushroom) + 1
   const cactusVariantCount = getFoliageMaxGrowthStage(FoliageType.Cactus) + 1
   const meadowNoise = makeNoise2D(67890)
   const mushroomNoise = makeNoise2D(98765)
+  const flowerNoise = makeNoise2D(71717)
+  const wheatNoise = makeNoise2D(83838)
   const treeShade = new Uint8Array(blocksPerAxis * blocksPerAxis)
 
-  // Pass 1: Oak trees in Forest groves (shuffled candidates; >= 3.0-tile trunk spacing clears mature canopies)
+  // Pass 1: Oak & Birch woodland groves in Forest, Pine evergreen groves in Snowy
+  placeTreeGrove(
+    game,
+    biomeMap,
+    BiomeId.Forest,
+    FoliageType.OakTree,
+    54321,
+    0.03,
+    w => (w > 0.26 ? 0.28 : w > -0.04 ? 0.09 : w > -0.32 ? 0.015 : 0),
+    treeShade,
+  )
+  placeTreeGrove(
+    game,
+    biomeMap,
+    BiomeId.Forest,
+    FoliageType.BirchTree,
+    61234,
+    0.032,
+    w => (w > 0.28 ? 0.24 : w > 0.02 ? 0.075 : w > -0.25 ? 0.012 : 0),
+    treeShade,
+  )
+  placeTreeGrove(game, biomeMap, BiomeId.Snowy, FoliageType.PineTree, 31415, 0.028, w =>
+    w > 0.22 ? 0.28 : w > -0.06 ? 0.09 : w > -0.32 ? 0.016 : 0,
+  )
+
+  // Pass 2: Berry bushes clustered along Forest clearings & woodland edges
   placeSpacedBiomeFoliage(game, biomeMap, {
     biome: BiomeId.Forest,
-    type: FoliageType.OakTree,
-    edgeMargin: 2,
-    maxSpacingSq: 8,
-    noiseSeed: 54321,
-    noiseScale: 0.03,
-    chance: w => (w > 0.25 ? 0.35 : w > -0.05 ? 0.11 : w > -0.35 ? 0.02 : 0),
-    isSuitableSite: (x, z) => hasClearTreeCanopyMargin(world, x, z),
-    pickStage: w => Math.min(pickOakTreeStage(w, seededRandom.next()), maxOakStage),
-    onPlaced: (x, z, stage) => markTreeShade(treeShade, blocksPerAxis, x, z, stage),
+    type: FoliageType.BerryBush,
+    edgeMargin: 1,
+    maxSpacingSq: 4,
+    noiseSeed: 42424,
+    noiseScale: 0.055,
+    chance: n => (n > 0.36 ? 0.065 : n > 0.14 ? 0.018 : 0),
+    pickStage: () => Math.min(pickBerryBushStage(seededRandom.next()), maxBerryStage),
   })
 
-  // Pass 2: Shaded Forest mushrooms (8 equal variants in mycelial patches) and rolling meadow/undergrowth grass
+  // Pass 3: Shaded Forest mushrooms, sunlit wild wheat pockets, wildflower drifts, and meadow grass
   for (let z = 0; z < blocksPerAxis; z++) {
     const rowOffset = z * blocksPerAxis
     const zMushroom = z * 0.095
     const zMeadow = z * 0.085
+    const zFlower = z * 0.075
+    const zWheat = z * 0.065
     for (let x = 0; x < blocksPerAxis; x++) {
       const tileIndex = rowOffset + x
       if (biomeMap[tileIndex] !== BiomeId.Forest) continue
@@ -454,23 +546,55 @@ const placeBiomeFoliage = (game: GameStateImplementation, biomeMap: Uint8Array):
       const mushroomChance = shade > 0 ? (patch > 0.22 ? 0.14 : patch > -0.02 ? 0.022 : 0) : patch > 0.48 ? 0.02 : 0
 
       if (mushroomChance > 0 && seededRandom.next() < mushroomChance) {
-        const warpX = Math.round(patch * 3)
-        const warpZ = Math.round(meadowNoise(x * 0.05, z * 0.05) * 3)
-        const cellX = Math.floor((x + warpX) / 10)
-        const cellZ = Math.floor((z + warpZ) / 10)
-        const variant =
-          seededRandom.next() < 0.8
-            ? hashGridCell(cellX, cellZ) % mushroomVariantCount
-            : seededRandom.nextInt(mushroomVariantCount)
+        const cellX = Math.floor((x + Math.round(patch * 3)) / 10)
+        const cellZ = Math.floor((z + Math.round(meadowNoise(x * 0.05, z * 0.05) * 3)) / 10)
+        const variant = pickClusteredVariant(hashGridCell(cellX, cellZ), mushroomVariantCount, 0.8, seededRandom)
         foliage.setFoliage(x, z, FoliageType.Mushroom, variant)
         continue
       }
 
+      // Rare wild wheat pockets in sunny open clearings
+      if (shade === 0) {
+        const wheatPatch = wheatNoise(x * 0.065, zWheat)
+        if (wheatPatch > 0.64 && seededRandom.next() < (wheatPatch > 0.74 ? 0.78 : 0.42)) {
+          const stage = Math.min(pickWildWheatStage(wheatPatch, seededRandom.next()), maxWheatStage)
+          foliage.setFoliage(x, z, FoliageType.Wheat, stage)
+          continue
+        }
+      }
+
+      // Blooming wildflower drifts (RedFlower & YellowFlower) in sunny & lightly dappled meadows
+      if (shade <= 1) {
+        const flowerVal = flowerNoise(x * 0.075, zFlower)
+        const flowerChance = flowerVal > 0.38 ? 0.16 : flowerVal > 0.14 ? 0.045 : 0
+        if (flowerChance > 0 && seededRandom.next() < flowerChance) {
+          const cellHash = hashGridCell(Math.floor(x / 8) + 37, Math.floor(z / 8) + 91)
+          const isRed = seededRandom.next() < 0.78 ? (cellHash & 1) === 0 : seededRandom.next() < 0.5
+          const flowerType = isRed ? FoliageType.RedFlower : FoliageType.YellowFlower
+          const variant = pickClusteredVariant(
+            cellHash >>> 1,
+            getFoliageMaxGrowthStage(flowerType) + 1,
+            0.75,
+            seededRandom,
+          )
+          foliage.setFoliage(x, z, flowerType, variant)
+          continue
+        }
+      }
+
       const meadow = meadowNoise(x * 0.085, zMeadow)
-      let grassChance = 0
-      if (meadow > 0.18) grassChance = shade >= 2 ? 0.45 : 0.78
-      else if (meadow > -0.15) grassChance = shade >= 2 ? 0.22 : 0.4
-      else if (meadow > -0.4) grassChance = 0.08
+      const grassChance =
+        meadow > 0.18
+          ? shade >= 2
+            ? 0.45
+            : 0.78
+          : meadow > -0.15
+            ? shade >= 2
+              ? 0.22
+              : 0.4
+            : meadow > -0.4
+              ? 0.08
+              : 0
 
       if (grassChance > 0 && seededRandom.next() < grassChance) {
         foliage.setFoliage(x, z, FoliageType.Grass, 0)
@@ -478,7 +602,7 @@ const placeBiomeFoliage = (game: GameStateImplementation, biomeMap: Uint8Array):
     }
   }
 
-  // Pass 3: Sparse Desert cactus variants (> 5-tile spacing across arid groves and open dunes)
+  // Pass 4: Sparse Desert cactus variants (> 5-tile spacing across arid groves and open dunes)
   placeSpacedBiomeFoliage(game, biomeMap, {
     biome: BiomeId.Desert,
     type: FoliageType.Cactus,
@@ -490,7 +614,7 @@ const placeBiomeFoliage = (game: GameStateImplementation, biomeMap: Uint8Array):
     pickStage: () => seededRandom.nextInt(cactusVariantCount),
   })
 
-  // Pass 4: Rare Snowy biome snowmen (> 18-tile spacing on solid gentle Snow away from Ice/Water/Air)
+  // Pass 5: Rare Snowy biome snowmen (> 18-tile spacing on solid gentle Snow away from Ice/Water/Air)
   placeSpacedBiomeFoliage(game, biomeMap, {
     biome: BiomeId.Snowy,
     type: FoliageType.Snowman,
@@ -500,6 +624,26 @@ const placeBiomeFoliage = (game: GameStateImplementation, biomeMap: Uint8Array):
     noiseScale: 0.04,
     chance: p => (p > 0.25 ? 0.0016 : p > -0.2 ? 0.00045 : 0),
   })
+
+  // Pass 6: Common ground stones & pebbles scattered across Forest, Desert, and Snowy land
+  const stoneNoise = makeNoise2D(91919)
+  const stoneVariantCount = getFoliageMaxGrowthStage(FoliageType.SmallStones) + 1
+  for (let z = 0; z < blocksPerAxis; z++) {
+    const rowOffset = z * blocksPerAxis
+    const zStone = z * 0.07
+    for (let x = 0; x < blocksPerAxis; x++) {
+      const biome = biomeMap[rowOffset + x]!
+      if (biome === BiomeId.Void) continue
+      if (foliage.hasFoliage(x, z) || groundItems.hasItem(x, z) || !isTerrainValidForFoliage(world, x, z)) continue
+
+      const rocky = stoneNoise(x * 0.07, zStone)
+      const baseChance = biome === BiomeId.Desert ? 0.022 : biome === BiomeId.Snowy ? 0.016 : 0.014
+      const chance = rocky > 0.35 ? baseChance * 2.4 : rocky > -0.1 ? baseChance : baseChance * 0.35
+      if (seededRandom.next() < chance) {
+        foliage.setFoliage(x, z, FoliageType.SmallStones, seededRandom.nextInt(stoneVariantCount))
+      }
+    }
+  }
 }
 
 const placeMoreRealTerrain = (game: GameStateImplementation) => {
