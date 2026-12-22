@@ -5,15 +5,12 @@ import {
   IDLE_ACTION_INTERVAL_MAX,
   IDLE_ACTION_INTERVAL_MIN,
   IDLE_GLANCE_RETURN_CENTER_CHANCE,
-  IDLE_WALK_CHANCE,
-  IDLE_WAVE_HAND_CHANCE,
 } from '@game/entities/activities/steve/constants'
 import { dropCarriedItemOnDeath } from '@game/entities/activities/steve/item-interaction'
 import * as StevePickupItem from '@game/entities/activities/steve/pickup-item'
 import * as StevePlaceItem from '@game/entities/activities/steve/place-item'
 import * as SteveWalk from '@game/entities/activities/steve/walk'
 import * as SteveWalkPath from '@game/entities/activities/steve/walk-path'
-import * as SteveWavingHand from '@game/entities/activities/steve/waving-hand'
 import { CompletedChild, InterruptionResolution } from '@game/entities/activities/types'
 import EntityId from '@game/entities/id'
 import { CENTER_HEAD_POSE, HEAD_MAX_PITCH, HEAD_MAX_YAW } from '@game/entities/stores/head-look'
@@ -21,7 +18,6 @@ import { Interruption, InterruptionType } from '@game/entities/stores/interrupti
 import { SteveAnimationId } from '@game/entities/stores/steve-animation-id'
 import { getItemCarryStyle } from '@game/items'
 import { ItemCarryStyle } from '@game/items/carry-style'
-import { Direction } from '@utils/direction'
 
 export { onAbort } from '@game/entities/activities/defaults'
 
@@ -64,21 +60,6 @@ export const push = (game: GameStateImplementation, self: EntityId): void => {
 }
 
 export const perform = (game: GameStateImplementation, self: EntityId, _state: unknown): void => {
-  const actionRoll = game.seededRandom.nextInt(100)
-  if (actionRoll < IDLE_WALK_CHANCE) {
-    if (SteveWalk.tryPush(game, self)) return
-
-    const nextDirection = game.seededRandom.nextInt(8) as Direction
-    game.entities.setFacing(self, nextDirection, game.currentTick)
-    game.entities.setWakeTick(self, computeNextIdleWakeTick(game))
-    return
-  }
-
-  if (actionRoll < IDLE_WALK_CHANCE + IDLE_WAVE_HAND_CHANCE && !game.entities.isCarryingItem(self)) {
-    SteveWavingHand.push(game, self)
-    return
-  }
-
   pickIdleHeadLook(game, self)
   game.entities.setWakeTick(self, computeNextIdleWakeTick(game))
 }
@@ -133,6 +114,16 @@ export const onInterruption = (
         ensureIdlePose(game, self)
       }
       return InterruptionResolution.Handled
+
+    case InterruptionType.ChangeOccupation: {
+      // TODO: Make sure that the Steve drops the item they're holding in case of occupation change
+      if (game.entities.getOccupation(self) !== interruption.occupation) {
+        const { x, z } = game.entities.getPosition(self)!
+        game.entities.setOccupation(self, interruption.occupation, x, z)
+      }
+      ensureIdlePose(game, self)
+      return InterruptionResolution.Handled
+    }
 
     case InterruptionType.Startle:
     case InterruptionType.Attacked:

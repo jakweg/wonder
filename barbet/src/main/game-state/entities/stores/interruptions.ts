@@ -1,5 +1,6 @@
 import EntityId from '@game/entities/id'
 import { getEntityKindsByStore } from '@game/entities/kind'
+import { OccupationType } from '@game/entities/occupations'
 import { StoreDescription, StoreInitializer } from '@game/entities/stores/factory'
 
 export const enum InterruptionType {
@@ -11,6 +12,8 @@ export const enum InterruptionType {
   Attacked = 4,
   PickupItem = 5,
   PlaceItem = 6,
+  // High-priority cooperative occupation change request; active atomic steps finish before Steve switches.
+  ChangeOccupation = 50,
   // Highest-priority cooperative death signal; unwinds active child activities via onAbort
   // so the root handler can clean up and mark the entity for end-of-tick removal.
   Die = 100,
@@ -23,6 +26,7 @@ export type Interruption =
   | { readonly type: InterruptionType.Attacked; readonly attackerId: EntityId }
   | { readonly type: InterruptionType.PickupItem; readonly targetX: number; readonly targetZ: number }
   | { readonly type: InterruptionType.PlaceItem; readonly targetX: number; readonly targetZ: number }
+  | { readonly type: InterruptionType.ChangeOccupation; readonly occupation: OccupationType }
   | { readonly type: InterruptionType.Die }
 
 interface PendingInterruptionRecord {

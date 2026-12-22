@@ -1,4 +1,5 @@
 import { CreateGameResult } from '@entry/feature-environments/loader'
+import EntityId from '@game/entities/id'
 import { ScheduledAction, ScheduledActionId } from '@game/scheduled-actions'
 import { initRoot, SideEffect, Variable } from 'src/main/ui/framework'
 import { createQueryManager } from 'src/main/ui/query'
@@ -57,7 +58,7 @@ export const createUi = (props: Props) => {
       props.onResumeRequested,
     )
 
-    EntityDetails(canvas, queryManager, selection)
+    EntityDetails(canvas, queryManager, selection, props.dispatchAction)
 
     HoverDetails(canvas)
 
@@ -106,20 +107,26 @@ export const createUi = (props: Props) => {
           advanceGrowthStage: true,
         })
       })
-      const removeToggleCarriedItemListener = KeyboardController.INSTANCE?.addKeyReleasedListener('KeyH', () => {
+      const getSelectedOrHoveredEntityIds = (): readonly EntityId[] => {
         const selected = selection.selectedIds.get()
-        if (selected.length > 0) {
-          props.dispatchAction({
-            type: ScheduledActionId.DebugToggleCarriedItem,
-            entityIds: selected,
-          })
-          return
-        }
+        if (selected.length > 0) return selected
         const value = readHoveredEntityIdOrBlock(canvas.getFrontendVariables())
-        if (value.type !== HoveredTargetType.Entity) return
+        return value.type === HoveredTargetType.Entity ? [value.entityId] : []
+      }
+      const removeToggleCarriedItemListener = KeyboardController.INSTANCE?.addKeyReleasedListener('KeyH', () => {
+        const entityIds = getSelectedOrHoveredEntityIds()
+        if (entityIds.length === 0) return
         props.dispatchAction({
           type: ScheduledActionId.DebugToggleCarriedItem,
-          entityIds: [value.entityId],
+          entityIds,
+        })
+      })
+      const removeCycleOccupationListener = KeyboardController.INSTANCE?.addKeyReleasedListener('KeyO', () => {
+        const entityIds = getSelectedOrHoveredEntityIds()
+        if (entityIds.length === 0) return
+        props.dispatchAction({
+          type: ScheduledActionId.SetSteveOccupation,
+          entityIds,
         })
       })
       return () => {
@@ -129,6 +136,7 @@ export const createUi = (props: Props) => {
         removeToggleFoliageListener?.()
         removeAdvanceFoliageStageListener?.()
         removeToggleCarriedItemListener?.()
+        removeCycleOccupationListener?.()
       }
     })
 

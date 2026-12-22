@@ -6,10 +6,12 @@ import EntityId, {
   INVALID_ENTITY_ID,
 } from 'src/main/game-state/entities/id'
 import { EntityKind, getEntityKindName } from 'src/main/game-state/entities/kind'
+import { getOccupationDisplayName, OccupationType } from 'src/main/game-state/entities/occupations'
 import { areFoliageStagesVariants, getFoliageDisplayName, getFoliageMaxGrowthStage } from 'src/main/game-state/foliage'
 import { getItemDisplayName } from 'src/main/game-state/items'
+import { ScheduledAction, ScheduledActionId } from 'src/main/game-state/scheduled-actions'
 import CanvasBackground from 'src/main/ui/canvas-background'
-import { Br, ConditionalElement, Div, NotNull, SideEffect, Span, Transform } from 'src/main/ui/framework'
+import { Br, Button, ConditionalElement, Div, NotNull, SideEffect, Span, Transform } from 'src/main/ui/framework'
 import { createQueryManager } from 'src/main/ui/query'
 import { EntitySelection } from 'src/main/ui/selection'
 import { decodeHoveredEntityIdOrBlock, FrontendVariable, HoveredTargetType } from 'src/main/util/frontend-variables'
@@ -19,6 +21,7 @@ export default (
   canvas: ReturnType<typeof CanvasBackground>,
   game: ReturnType<typeof createQueryManager>,
   selection: EntitySelection,
+  dispatchAction: (action: ScheduledAction) => void,
 ) => {
   const rawHovered = intervalSignal(
     () => Atomics.load(canvas.getFrontendVariables(), FrontendVariable.HoveredEntityIdOrBlock),
@@ -30,6 +33,10 @@ export default (
   const [position, positionQuery] = game.entityPosition()
 
   const [steveCarriedItem, steveCarriedItemQuery] = game.steveCarriedItem()
+
+  const [steveOccupation, steveOccupationQuery] = game.steveOccupation()
+
+  const [selectedSteveOccupation, selectedSteveOccupationQuery] = game.steveOccupation()
 
   const [groundItem, groundItemQuery] = game.tileGroundItem()
 
@@ -74,6 +81,23 @@ index: ${entityId_extractIndex(value.entityId)}`
     if (nextSteveId !== lastQueriedSteveId) {
       lastQueriedSteveId = nextSteveId
       steveCarriedItemQuery({ entityId: nextSteveId })
+      steveOccupationQuery({ entityId: nextSteveId })
+    }
+  })
+
+  const selectedSteveIds = Transform(() =>
+    selection.selectedIds.get().filter(id => entityId_extractKind(id) === EntityKind.Steve),
+  )
+
+  const hasSelectedSteve = Transform(() => selectedSteveIds.get().length > 0)
+
+  let lastQueriedSelectedSteveId = INVALID_ENTITY_ID
+  SideEffect(() => {
+    const steves = selectedSteveIds.get()
+    const nextSelectedSteveId = steves.length > 0 ? steves[0]! : INVALID_ENTITY_ID
+    if (nextSelectedSteveId !== lastQueriedSelectedSteveId) {
+      lastQueriedSelectedSteveId = nextSelectedSteveId
+      selectedSteveOccupationQuery({ entityId: nextSelectedSteveId })
     }
   })
 
@@ -115,6 +139,18 @@ index: ${entityId_extractIndex(value.entityId)}`
       })
     })
 
+    ConditionalElement(NotNull(steveOccupation), () => {
+      Br()
+      Span({
+        textContent: Transform(() => {
+          const info = steveOccupation.get()
+          if (info === null) return ''
+          const line = `Occupation: ${getOccupationDisplayName(info.occupation)}`
+          return info.workCenter === null ? line : `${line}\nWork center: x=${info.workCenter.x} z=${info.workCenter.z}`
+        }),
+      })
+    })
+
     ConditionalElement(NotNull(groundItem), () => {
       Br()
       Span({
@@ -147,5 +183,27 @@ index: ${entityId_extractIndex(value.entityId)}`
 
     Br()
     Span({ textContent: selectedEntities })
+
+    ConditionalElement(hasSelectedSteve, () => {
+      Div({ classNames: ['_css_occupation-controls'] }, () => {
+        for (let rawOccupation = 0; rawOccupation < OccupationType.SIZE; rawOccupation++) {
+          const occupation = rawOccupation as OccupationType
+          const isActive = Transform(() => selectedSteveOccupation.get()?.occupation === occupation)
+          Button({
+            classNames: { '_css_occupation-button': true, '_css_occupation-active': isActive },
+            textContent: getOccupationDisplayName(occupation),
+            on: {
+              click() {
+                dispatchAction({
+                  type: ScheduledActionId.SetSteveOccupation,
+                  entityIds: selectedSteveIds.get(),
+                  occupation,
+                })
+              },
+            },
+          })
+        }
+      })
+    })
   })
 }

@@ -1,0 +1,25 @@
+{
+  "name": "OccupationType",
+  "output-file": "index",
+  "add-size": true,
+  "values": {
+    "None": {
+      "#comment": "Civilian with no assigned job",
+      "display-name": "Civilian",
+      "has-work-center": false
+    },
+    "GathererMushroom": {
+      "#comment": "Forages nearby wild mushrooms into baskets and stores them near their work center",
+      "display-name": "Mushroom Gatherer",
+      "has-work-center": true
+    }
+  },
+  "getters": {
+    "getOccupationDisplayName": {
+      "field": "display-name"
+    },
+    "occupationHasWorkCenter": {
+      "field": "has-work-center"
+    }
+  }
+}

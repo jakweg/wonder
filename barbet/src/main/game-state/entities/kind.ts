@@ -1,3 +1,4 @@
+import imported_stores_occupation_11 from './stores/occupation'
 import imported_stores_carried_item_10 from './stores/carried-item'
 import imported_stores_head_look_9 from './stores/head-look'
 import imported_stores_skeletal_animation_8 from './stores/skeletal-animation'
@@ -74,6 +75,8 @@ export const getEntityKindsByStore = (value: unknown) => {
       return [EntityKind.Steve]
     case imported_stores_carried_item_10:
       return [EntityKind.Steve]
+    case imported_stores_occupation_11:
+      return [EntityKind.Steve]
     default:
       throw new Error()
   }
@@ -92,5 +95,6 @@ export const listAllStores = () => {
     imported_stores_skeletal_animation_8,
     imported_stores_head_look_9,
     imported_stores_carried_item_10,
+    imported_stores_occupation_11,
   ]
 }
