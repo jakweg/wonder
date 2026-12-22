@@ -1,3 +1,4 @@
+import * as imported_3d_items_models_mushroom_basket_5 from '@3d/items/models/mushroom-basket'
 import * as imported_3d_items_models_hay_4 from '@3d/items/models/hay'
 import * as imported_3d_items_models_brick_3 from '@3d/items/models/brick'
 import * as imported_3d_items_models_wood_log_2 from '@3d/items/models/wood-log'
@@ -17,6 +18,8 @@ export const enum ItemType {
   Brick,
   /** Bound sheaf of hay carried in one hand */
   Hay,
+  /** Woven basket of freshly foraged mushrooms carried in one hand */
+  MushroomBasket,
   SIZE,
 }
 export const getItemCarryStyle = (value: ItemType) => {
@@ -29,6 +32,8 @@ export const getItemCarryStyle = (value: ItemType) => {
     case ItemType.Brick:
       return imported_carry_style_0.ItemCarryStyle.TwoHands
     case ItemType.Hay:
+      return imported_carry_style_0.ItemCarryStyle.OneHand
+    case ItemType.MushroomBasket:
       return imported_carry_style_0.ItemCarryStyle.OneHand
     default:
       throw new Error()
@@ -45,6 +50,8 @@ export const getItemDisplayName = (value: ItemType) => {
       return 'Brick'
     case ItemType.Hay:
       return 'Hay'
+    case ItemType.MushroomBasket:
+      return 'Mushroom Basket'
     default:
       throw new Error()
   }
@@ -60,6 +67,8 @@ export const getGroundItemGeometry = (value: ItemType) => {
       return imported_3d_items_models_brick_3.brickGroundGeometry
     case ItemType.Hay:
       return imported_3d_items_models_hay_4.hayGroundGeometry
+    case ItemType.MushroomBasket:
+      return imported_3d_items_models_mushroom_basket_5.mushroomBasketGroundGeometry
     default:
       throw new Error()
   }
@@ -75,6 +84,8 @@ export const getHeldItemGeometry = (value: ItemType) => {
       return imported_3d_items_models_brick_3.brickHeldGeometry
     case ItemType.Hay:
       return imported_3d_items_models_hay_4.hayHeldGeometry
+    case ItemType.MushroomBasket:
+      return imported_3d_items_models_mushroom_basket_5.mushroomBasketHeldGeometry
     default:
       throw new Error()
   }
@@ -90,6 +101,8 @@ export const getGroundItemPileLayout = (value: ItemType) => {
       return imported_3d_items_models_brick_3.brickPileLayout
     case ItemType.Hay:
       return imported_3d_items_models_hay_4.hayPileLayout
+    case ItemType.MushroomBasket:
+      return imported_3d_items_models_mushroom_basket_5.mushroomBasketPileLayout
     default:
       throw new Error()
   }

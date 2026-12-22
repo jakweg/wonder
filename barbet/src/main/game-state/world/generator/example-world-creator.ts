@@ -20,6 +20,7 @@ import {
   SteveSkinToneId,
 } from '@game/entities/stores/steve-metadata'
 import { canPlaceFoliageOnTile, FoliageIndex, isTerrainValidForFoliage } from '@game/foliage-index'
+import { GroundItemsIndex, MAX_GROUND_ITEMS_PER_TILE } from '@game/ground-items-index'
 import { GENERIC_CHUNK_SIZE } from '@game/world/size'
 import { makeNoise2D } from '@seampan/noise/2d'
 import fillTerrain from '@sync-operations/fill-terrain'
@@ -91,6 +92,15 @@ const spawnSlimeEntity = (
   SlimeIdle.push(game, entityId)
 }
 
+const placeItemShowcaseStacks = (groundItems: GroundItemsIndex, startX: number, startZ: number): void => {
+  for (let item = ItemType.None + 1; item < ItemType.SIZE; item++) {
+    const z = startZ + item - 1
+    for (let count = 1; count <= MAX_GROUND_ITEMS_PER_TILE; count++) {
+      groundItems.setTileItems(startX + count - 1, z, item as ItemType, count)
+    }
+  }
+}
+
 const placeDebugFeatures = (game: GameStateImplementation) => {
   const { world, groundItems, foliage } = game
 
@@ -159,16 +169,8 @@ const placeDebugFeatures = (game: GameStateImplementation) => {
 
   for (const index of game.world.rawHeightData.keys()) game.world.rawHeightData[index]! += 3
 
-  // Showcase 1/2/3-item stacks for WoodLog, Brick, and Hay near the starting Steves
-  groundItems.setTileItems(8, 6, ItemType.WoodLog, 1)
-  groundItems.setTileItems(9, 6, ItemType.WoodLog, 2)
-  groundItems.setTileItems(10, 6, ItemType.WoodLog, 3)
-  groundItems.setTileItems(8, 7, ItemType.Brick, 1)
-  groundItems.setTileItems(9, 7, ItemType.Brick, 2)
-  groundItems.setTileItems(10, 7, ItemType.Brick, 3)
-  groundItems.setTileItems(8, 8, ItemType.Hay, 1)
-  groundItems.setTileItems(9, 8, ItemType.Hay, 2)
-  groundItems.setTileItems(10, 8, ItemType.Hay, 3)
+  // Showcase 1/2/3-item stacks for every ItemType near the starting Steves
+  placeItemShowcaseStacks(groundItems, 8, 6)
   groundItems.setTileItems(17, 14, ItemType.WoodLog, 1)
   groundItems.setTileItems(16, 14, ItemType.Brick, 2)
   groundItems.setTileItems(15, 14, ItemType.Hay, 3)
@@ -510,16 +512,8 @@ const placeMoreRealTerrain = (game: GameStateImplementation) => {
       facing: game.seededRandom.nextInt(8) as Direction,
     })
   }
-  if (blocksPerAxis > 79) {
-    groundItems.setTileItems(67, 77, ItemType.WoodLog, 1)
-    groundItems.setTileItems(68, 77, ItemType.WoodLog, 2)
-    groundItems.setTileItems(69, 77, ItemType.WoodLog, 3)
-    groundItems.setTileItems(67, 78, ItemType.Brick, 1)
-    groundItems.setTileItems(68, 78, ItemType.Brick, 2)
-    groundItems.setTileItems(69, 78, ItemType.Brick, 3)
-    groundItems.setTileItems(67, 79, ItemType.Hay, 1)
-    groundItems.setTileItems(68, 79, ItemType.Hay, 2)
-    groundItems.setTileItems(69, 79, ItemType.Hay, 3)
+  if (blocksPerAxis > 76 + ItemType.SIZE) {
+    placeItemShowcaseStacks(groundItems, 67, 77)
   }
 
   placeBiomeFoliage(game, biomeMap)

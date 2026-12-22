@@ -121,3 +121,36 @@ export const bakeItemCuboids = (cuboids: readonly ItemCuboid[]): BakedItemGeomet
     vertexCount,
   }
 }
+
+export const transformItemGeometry = (geometry: BakedItemGeometry, offset: Vec3, rotation: Vec3): BakedItemGeometry => {
+  const quaternion = eulerRadiansToQuaternion(rotation)
+  const positions = new Float32Array(geometry.positions.length)
+  const normals = new Float32Array(geometry.normals.length)
+
+  for (let i = 0; i < geometry.vertexCount; ++i) {
+    const base = i * 3
+    const rotatedPos = rotateVec3ByQuaternion(
+      [geometry.positions[base + 0]!, geometry.positions[base + 1]!, geometry.positions[base + 2]!],
+      quaternion,
+    )
+    positions[base + 0] = rotatedPos[0] + offset[0]
+    positions[base + 1] = rotatedPos[1] + offset[1]
+    positions[base + 2] = rotatedPos[2] + offset[2]
+
+    const rotatedNormal = rotateVec3ByQuaternion(
+      [geometry.normals[base + 0]!, geometry.normals[base + 1]!, geometry.normals[base + 2]!],
+      quaternion,
+    )
+    const length = Math.hypot(rotatedNormal[0], rotatedNormal[1], rotatedNormal[2]) || 1
+    normals[base + 0] = rotatedNormal[0] / length
+    normals[base + 1] = rotatedNormal[1] / length
+    normals[base + 2] = rotatedNormal[2] / length
+  }
+
+  return {
+    positions,
+    normals,
+    colors: geometry.colors,
+    vertexCount: geometry.vertexCount,
+  }
+}

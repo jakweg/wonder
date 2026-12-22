@@ -82,6 +82,26 @@
         "from": "@3d/items/models/hay",
         "property": "hayPileLayout"
       }
+    },
+    "MushroomBasket": {
+      "#comment": "Woven basket of freshly foraged mushrooms carried in one hand",
+      "@carry-style": {
+        "from": "./carry-style",
+        "property": "ItemCarryStyle.OneHand"
+      },
+      "display-name": "Mushroom Basket",
+      "@ground-geometry": {
+        "from": "@3d/items/models/mushroom-basket",
+        "property": "mushroomBasketGroundGeometry"
+      },
+      "@held-geometry": {
+        "from": "@3d/items/models/mushroom-basket",
+        "property": "mushroomBasketHeldGeometry"
+      },
+      "@ground-pile-layout": {
+        "from": "@3d/items/models/mushroom-basket",
+        "property": "mushroomBasketPileLayout"
+      }
     }
   },
   "getters": {

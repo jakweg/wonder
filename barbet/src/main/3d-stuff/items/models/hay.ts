@@ -1,10 +1,11 @@
-import { eulerRadiansToQuaternion, rotateVec3ByQuaternion, Vec3 } from '@3d/geometry/unit-cube'
+import { eulerRadiansToQuaternion, rotateVec3ByQuaternion } from '@3d/geometry/unit-cube'
 import {
   BakedItemGeometry,
   bakeItemCuboids,
   GroundPileLayout,
   GroundPilePlacement,
   ItemCuboid,
+  transformItemGeometry,
   ZERO_ROTATION,
 } from '../model'
 
@@ -86,42 +87,9 @@ const createTieAnchoredSheafCuboids = (scale: number): readonly ItemCuboid[] => 
   ]
 }
 
-const transformGeometry = (geometry: BakedItemGeometry, offset: Vec3, rotation: Vec3): BakedItemGeometry => {
-  const quaternion = eulerRadiansToQuaternion(rotation)
-  const positions = new Float32Array(geometry.positions.length)
-  const normals = new Float32Array(geometry.normals.length)
-
-  for (let i = 0; i < geometry.vertexCount; ++i) {
-    const base = i * 3
-    const rotatedPos = rotateVec3ByQuaternion(
-      [geometry.positions[base + 0]!, geometry.positions[base + 1]!, geometry.positions[base + 2]!],
-      quaternion,
-    )
-    positions[base + 0] = rotatedPos[0] + offset[0]
-    positions[base + 1] = rotatedPos[1] + offset[1]
-    positions[base + 2] = rotatedPos[2] + offset[2]
-
-    const rotatedNormal = rotateVec3ByQuaternion(
-      [geometry.normals[base + 0]!, geometry.normals[base + 1]!, geometry.normals[base + 2]!],
-      quaternion,
-    )
-    const length = Math.hypot(rotatedNormal[0], rotatedNormal[1], rotatedNormal[2]) || 1
-    normals[base + 0] = rotatedNormal[0] / length
-    normals[base + 1] = rotatedNormal[1] / length
-    normals[base + 2] = rotatedNormal[2] / length
-  }
-
-  return {
-    positions,
-    normals,
-    colors: geometry.colors,
-    vertexCount: geometry.vertexCount,
-  }
-}
-
 // Ground sheaf: rests flush on y = 0, centered horizontally on tile (tight tied butt at -X, wide loose straw fan at +X).
 const createHayGroundGeometry = (): BakedItemGeometry => {
-  const tilted = transformGeometry(bakeItemCuboids(createTieAnchoredSheafCuboids(0.95)), [0, 0, 0], [0, 0, 0.06])
+  const tilted = transformItemGeometry(bakeItemCuboids(createTieAnchoredSheafCuboids(0.95)), [0, 0, 0], [0, 0, 0.06])
   let minX = Infinity
   let maxX = -Infinity
   let minY = Infinity
@@ -132,14 +100,14 @@ const createHayGroundGeometry = (): BakedItemGeometry => {
     if (x > maxX) maxX = x
     if (y < minY) minY = y
   }
-  return transformGeometry(tilted, [-(minX + maxX) * 0.5, -minY, 0], ZERO_ROTATION)
+  return transformItemGeometry(tilted, [-(minX + maxX) * 0.5, -minY, 0], ZERO_ROTATION)
 }
 
 // Held sheaf: Steve's right hand grips directly at the twine neck (0, 0, 0) on RightForearm (pitched ~+62 deg in CarryOneHand);
 // pitching -0.62 rad & yawing -0.26 rad sweeps the wide loose golden fan forward-and-outward clear of Steve's torso and right thigh.
 const createHayHeldGeometry = (): BakedItemGeometry => {
   const raw = bakeItemCuboids(createTieAnchoredSheafCuboids(0.82))
-  return transformGeometry(raw, [0.01, -0.01, 0.055], [0, -0.26, -0.62])
+  return transformItemGeometry(raw, [0.01, -0.01, 0.055], [0, -0.26, -0.62])
 }
 
 export const hayGroundGeometry: BakedItemGeometry = /* @__PURE__ */ createHayGroundGeometry()
