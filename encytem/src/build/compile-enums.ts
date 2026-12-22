@@ -58,6 +58,7 @@ type EnumSpec = {
   name: string
   outputFile?: string
   addSize: boolean
+  exportAllValues?: string
   bitSize?: number
   bitRules: BitRule[]
   bitRuleByField: Map<string, BitRule>
@@ -257,6 +258,26 @@ const parseGetters = (rawGetters: unknown, enumName: string, bitRuleByField: Map
   })
 }
 
+const parseExportAllValues = (
+  raw: unknown,
+  enumName: string,
+  getterNames: Set<string>,
+  bitRules: BitRule[],
+): string | undefined => {
+  if (raw === undefined) return undefined
+  assert(
+    typeof raw === 'string' && IDENTIFIER_PATTERN.test(raw),
+    `Invalid "export-all-values" name ${JSON.stringify(raw)} for enum ${enumName}`,
+  )
+  assert(raw !== enumName, `"export-all-values" name "${raw}" collides with enum name "${enumName}"`)
+  assert(!getterNames.has(raw), `"export-all-values" name "${raw}" collides with getter name in enum ${enumName}`)
+  assert(
+    !bitRules.some(rule => rule.maskName === raw),
+    `"export-all-values" name "${raw}" collides with bit-mapping mask name in enum ${enumName}`,
+  )
+  return raw
+}
+
 const parseEnumSpec = (raw: unknown): EnumSpec => {
   assert(isPlainObject(raw), 'Enum description must be a JSON object')
   assert(typeof raw['name'] === 'string' && raw['name'].length > 0, 'Missing or invalid enum "name"')
@@ -267,6 +288,7 @@ const parseEnumSpec = (raw: unknown): EnumSpec => {
   const bitSize = parseBitSize(raw['bit-size'], name)
   const getterNames = new Set(isPlainObject(raw['getters']) ? Object.keys(raw['getters']) : [])
   const { bitRules, bitRuleByField } = parseBitRules(raw['bit-mapping'], name, bitSize, addSize, getterNames)
+  const exportAllValues = parseExportAllValues(raw['export-all-values'], name, getterNames, bitRules)
   const members = parseMembers(raw['values'], name)
   const getters = parseGetters(raw['getters'], name, bitRuleByField)
 
@@ -274,6 +296,7 @@ const parseEnumSpec = (raw: unknown): EnumSpec => {
     name,
     outputFile,
     addSize,
+    exportAllValues,
     bitSize,
     bitRules,
     bitRuleByField,
@@ -468,6 +491,11 @@ const emitGetter = (spec: EnumSpec, getter: GetterSpec, imports: ImportRegistry)
   ].join('\n')
 }
 
+const emitAllValuesConst = (spec: EnumSpec): string => {
+  const items = spec.members.map(m => `${spec.name}.${m.name}`)
+  return `export const ${spec.exportAllValues}: readonly ${spec.name}[] = [${items.join(', ')}];`
+}
+
 const compileEnumSpec = (spec: EnumSpec): string => {
   const imports = createImportRegistry()
   const resolvedMembers = resolveEnumValues(spec)
@@ -475,6 +503,7 @@ const compileEnumSpec = (spec: EnumSpec): string => {
   const body: string[] = [
     FILE_HEADER.trim(),
     emitEnumBlock(spec, resolvedMembers),
+    ...(spec.exportAllValues ? [emitAllValuesConst(spec)] : []),
     ...spec.bitRules.map(rule => `export const ${rule.maskName} = ${rule.maskLiteral};`),
     ...spec.getters.map(getter => emitGetter(spec, getter, imports)),
   ]

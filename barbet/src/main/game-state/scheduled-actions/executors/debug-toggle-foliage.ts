@@ -1,5 +1,5 @@
 import { GameStateImplementation } from '@game'
-import { FoliageType, getFoliageMaxGrowthStage } from '@game/foliage'
+import { ALL_FOLIAGE_TYPES, FoliageType, getFoliageMaxGrowthStage } from '@game/foliage'
 import { canPlaceFoliageOnTile, isTerrainValidForFoliage } from '@game/foliage-index'
 import { ScheduledActionId } from '../index'
 
@@ -26,15 +26,16 @@ export const execute = (action: Action, game: GameStateImplementation): void => 
     return
   }
 
+  const currentIndex = ALL_FOLIAGE_TYPES.indexOf(currentFoliage)
+  const nextFoliage = ALL_FOLIAGE_TYPES[(currentIndex + 1) % ALL_FOLIAGE_TYPES.length] ?? FoliageType.None
+
   if (currentFoliage === FoliageType.None) {
-    const firstFoliage = (FoliageType.None + 1) as FoliageType
-    if (firstFoliage < FoliageType.SIZE && canPlaceFoliageOnTile(game.world, game.foliage, x, z, firstFoliage)) {
-      game.foliage.setFoliage(x, z, firstFoliage, 0)
+    if (nextFoliage !== FoliageType.None && canPlaceFoliageOnTile(game.world, game.foliage, x, z, nextFoliage)) {
+      game.foliage.setFoliage(x, z, nextFoliage, 0)
     }
     return
   }
 
-  const nextFoliage = ((currentFoliage + 1) % FoliageType.SIZE) as FoliageType
   if (nextFoliage === FoliageType.None || !isTerrainValidForFoliage(game.world, x, z)) {
     game.foliage.clearTile(x, z)
     return

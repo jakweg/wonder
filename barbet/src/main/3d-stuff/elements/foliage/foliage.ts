@@ -1,7 +1,7 @@
 import { buildFoliageMegaVbo, FoliageModelEntry } from '@3d/foliage/model'
 import { packFoliageInstanceTile } from '@3d/foliage/vertex-format'
 import { NewRenderingPipelineElementCreator } from '@3d/new-render-context'
-import { FoliageType, getFoliageMaxGrowthStage, getFoliageStageGeometries } from '@game/foliage'
+import { ALL_FOLIAGE_TYPES, FoliageType, getFoliageMaxGrowthStage, getFoliageStageGeometries } from '@game/foliage'
 import { packFoliageByte } from '@game/foliage-index'
 import { GENERIC_CHUNK_SIZE, TILES_PER_CHUNK } from '@game/world/size'
 import { spec } from './shaders'
@@ -14,7 +14,7 @@ const nextPowerOfTwo = (value: number): number => {
 
 export const collectRegisteredFoliageModelEntries = (): FoliageModelEntry[] => {
   const entries: FoliageModelEntry[] = []
-  for (let type: FoliageType = 0; type < FoliageType.SIZE; ++type) {
+  for (const type of ALL_FOLIAGE_TYPES) {
     const stageGeometries = getFoliageStageGeometries(type)
     if (type === FoliageType.None) {
       if (stageGeometries.length !== 0) {

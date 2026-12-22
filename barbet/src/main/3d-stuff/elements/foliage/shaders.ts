@@ -15,7 +15,7 @@ import {
 } from '@3d/foliage/vertex-format'
 import { AttrType, createFromSpec, Spec, TextureFormat } from '@3d/gpu-resources/ultimate-gpu-pipeline'
 import { TextureSlot } from '@3d/texture-slot-counter'
-import { FoliageType, getFoliageVariationProfile } from '@game/foliage'
+import { ALL_FOLIAGE_TYPES, FoliageType, getFoliageVariationProfile } from '@game/foliage'
 
 const MIN_VARIATION_SCALE = 1e-4
 
@@ -58,25 +58,38 @@ const validateVariationProfile = (type: FoliageType, profile: FoliageVariationPr
   return rotationModeCode
 }
 
+const getVariationTableSize = (): number => {
+  let tableSize = 1
+  for (const type of ALL_FOLIAGE_TYPES) {
+    if (type + 1 > tableSize) tableSize = type + 1
+  }
+  return tableSize
+}
+
+const formatVariationProfileEntries = (type: FoliageType, profile: FoliageVariationProfile) => {
+  const rotationModeCode = validateVariationProfile(type, profile)
+  return {
+    transform: `vec4(${glslFloat(rotationModeCode)}, ${glslFloat(profile.maxOffsetXZ)}, ${glslFloat(profile.brightnessVariation)}, ${glslFloat(profile.warmthShift)})`,
+    scale: `vec4(${glslFloat(profile.minScaleXZ)}, ${glslFloat(profile.maxScaleXZ - profile.minScaleXZ)}, ${glslFloat(profile.minScaleY)}, ${glslFloat(profile.maxScaleY - profile.minScaleY)})`,
+  }
+}
+
 const buildVariationProfileGlslTables = (): string => {
-  const transformEntries: string[] = []
-  const scaleEntries: string[] = []
-  for (let type = 0; type < FoliageType.SIZE; ++type) {
-    const profile = getFoliageVariationProfile(type as FoliageType)
-    const rotationModeCode = validateVariationProfile(type as FoliageType, profile)
-    transformEntries.push(
-      `vec4(${glslFloat(rotationModeCode)}, ${glslFloat(profile.maxOffsetXZ)}, ${glslFloat(profile.brightnessVariation)}, ${glslFloat(profile.warmthShift)})`,
-    )
-    scaleEntries.push(
-      `vec4(${glslFloat(profile.minScaleXZ)}, ${glslFloat(profile.maxScaleXZ - profile.minScaleXZ)}, ${glslFloat(profile.minScaleY)}, ${glslFloat(profile.maxScaleY - profile.minScaleY)})`,
-    )
+  const tableSize = getVariationTableSize()
+  const defaultEntries = formatVariationProfileEntries(FoliageType.None, getFoliageVariationProfile(FoliageType.None))
+  const transformEntries = new Array<string>(tableSize).fill(defaultEntries.transform)
+  const scaleEntries = new Array<string>(tableSize).fill(defaultEntries.scale)
+  for (const type of ALL_FOLIAGE_TYPES) {
+    const formatted = formatVariationProfileEntries(type, getFoliageVariationProfile(type))
+    transformEntries[type] = formatted.transform
+    scaleEntries[type] = formatted.scale
   }
 
   return `
-const vec4 foliageVariationTransform[${FoliageType.SIZE}] = vec4[${FoliageType.SIZE}](
+const vec4 foliageVariationTransform[${tableSize}] = vec4[${tableSize}](
   ${transformEntries.join(',\n  ')}
 );
-const vec4 foliageVariationScale[${FoliageType.SIZE}] = vec4[${FoliageType.SIZE}](
+const vec4 foliageVariationScale[${tableSize}] = vec4[${tableSize}](
   ${scaleEntries.join(',\n  ')}
 );
 const vec2 foliageQuarterTurnCosSin[4] = vec2[4](
@@ -113,7 +126,7 @@ vec3 baseColor = vec3(${a.colorAndWind}.rgb) * ${(1 / 255).toFixed(10)};
 vec2 anchorXZ = vec2(float(tileX) + 0.5, float(tileZ) + 0.5);
 
 if ((${RenderFlagsUniform} & ${GlobalRenderFlag.FoliageVariations}U) != 0U) {
-  uint foliageType = min(${a.normalAndType}.w, ${FoliageType.SIZE - 1}U);
+  uint foliageType = min(${a.normalAndType}.w, ${getVariationTableSize() - 1}U);
   vec4 transformProfile = foliageVariationTransform[foliageType];
   vec4 scaleProfile = foliageVariationScale[foliageType];
 

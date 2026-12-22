@@ -27,7 +27,7 @@ import { makeNoise2D } from '@seampan/noise/2d'
 import fillTerrain from '@sync-operations/fill-terrain'
 import { Direction } from '@utils/direction'
 import CONFIG from '@utils/persistence/observable-settings'
-import { FoliageType, getFoliageMaxGrowthStage } from '../../foliage'
+import { foliageIsTree, FoliageType, getFoliageMaxGrowthStage } from '../../foliage'
 import { ItemType } from '../../items'
 import { allBiomes, BiomeId } from '../biome'
 import { BlockId } from '../block'
@@ -321,9 +321,6 @@ const hasClearTreeCanopyMargin = (world: World, x: number, z: number): boolean =
   return true
 }
 
-const isTreeFoliage = (type: FoliageType): boolean =>
-  type === FoliageType.OakTree || type === FoliageType.BirchTree || type === FoliageType.PineTree
-
 const hasNearbyFoliage = (
   foliage: FoliageIndex,
   blocksPerAxis: number,
@@ -472,7 +469,7 @@ const placeTreeGrove = (
     noiseSeed,
     noiseScale,
     chance,
-    isConflicting: isTreeFoliage,
+    isConflicting: foliageIsTree,
     isSuitableSite: (x, z) => hasClearTreeCanopyMargin(world, x, z),
     pickStage: w => Math.min(pickTreeStage(w, seededRandom.next()), maxStage),
     onPlaced: treeShade ? (x, z, stage) => markTreeShade(treeShade, blocksPerAxis, x, z, stage) : undefined,

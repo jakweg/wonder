@@ -26,6 +26,7 @@ Top-level object (`additionalProperties: false`):
 - `name` _(string, required)_: Name of emitted `export const enum <name>`.
 - `output-file` _(string, optional)_: Output `.ts` basename in same directory (defaults to filename before first `.`).
 - `add-size` _(boolean, optional)_: Appends `SIZE,` as final enum member. Cannot be `true` when `bit-mapping` is used (compile-time error).
+- `export-all-values` _(string, optional)_: Exported TypeScript constant name emitting `export const <Name>: readonly <Enum>[] = [...]` containing every valid enum member in declaration order (recommended for iterating over bit-mapped/sparse enums instead of `0 .. SIZE - 1`).
 - `bit-size` _(integer 1..32, optional; required when `bit-mapping` is present)_: Enforces that all enum values fit within `bit-size` bits (`0 .. 2^bit-size - 1`).
 - `bit-mapping` _(object, optional, `minProperties: 1`, `additionalProperties: false`)_: Maps boolean entry fields to dedicated bit positions (0-indexed from LSB / right). Each key is an exported TypeScript bitmask constant name (e.g. `"FOLIAGE_TREE_MASK": { "field": "is-tree", "bit": 4 }`), emitting `export const <MaskName> = 0b...`:
   - Entry fields omitted on an enum member default to `false` (bit `0`); non-boolean values throw at compile time.

@@ -1,7 +1,14 @@
 {
   "name": "FoliageType",
   "output-file": "index",
-  "add-size": true,
+  "export-all-values": "ALL_FOLIAGE_TYPES",
+  "bit-size": 5,
+  "bit-mapping": {
+    "FOLIAGE_IS_TREE_MASK": {
+      "field": "is-tree",
+      "bit": 4
+    }
+  },
   "values": {
     "None": {
       "#comment": "No foliage",
@@ -31,6 +38,7 @@
     "OakTree": {
       "#comment": "Oak tree providing wood",
       "display-name": "Oak Tree",
+      "is-tree": true,
       "max-growth-stage": 3,
       "stages-are-variants": false,
       "@stage-geometries": {
@@ -115,6 +123,7 @@
     "PineTree": {
       "#comment": "Evergreen pine tree providing wood (stages 0..3)",
       "display-name": "Pine Tree",
+      "is-tree": true,
       "max-growth-stage": 3,
       "stages-are-variants": false,
       "@stage-geometries": {
@@ -129,6 +138,7 @@
     "BirchTree": {
       "#comment": "White-barked birch tree providing wood (stages 0..3)",
       "display-name": "Birch Tree",
+      "is-tree": true,
       "max-growth-stage": 3,
       "stages-are-variants": false,
       "@stage-geometries": {
@@ -198,6 +208,9 @@
     },
     "getFoliageVariationProfile": {
       "field": "variation-profile"
+    },
+    "foliageIsTree": {
+      "field": "is-tree"
     }
   }
 }

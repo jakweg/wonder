@@ -1,4 +1,4 @@
-import { areFoliageStagesVariants, FoliageType, getFoliageMaxGrowthStage } from '@game/foliage'
+import { ALL_FOLIAGE_TYPES, areFoliageStagesVariants, FoliageType, getFoliageMaxGrowthStage } from '@game/foliage'
 import GameStatePiece, { PASS, SERIALIZE } from '@game/game-state-piece'
 import { BlockId } from '@game/world/block'
 import { GENERIC_CHUNK_SIZE, TILES_PER_CHUNK, WorldSizeLevel } from '@game/world/size'
@@ -11,13 +11,12 @@ export const FOLIAGE_GROWTH_SHIFT = 5
 export const MAX_FOLIAGE_GROWTH_STAGE = 7
 
 const FOLIAGE_GROWTH_MASK = 0x07
-const MAX_ENCODABLE_FOLIAGE_TYPES = 32
 
-if (FoliageType.SIZE > MAX_ENCODABLE_FOLIAGE_TYPES) {
-  throw new Error(`FoliageType.SIZE (${FoliageType.SIZE}) exceeds 5-bit limit (${MAX_ENCODABLE_FOLIAGE_TYPES})`)
-}
-for (let type = 0; type < FoliageType.SIZE; type++) {
-  const maxStage = getFoliageMaxGrowthStage(type as FoliageType)
+for (const type of ALL_FOLIAGE_TYPES) {
+  if ((type & ~FOLIAGE_TYPE_MASK) !== 0) {
+    throw new Error(`FoliageType ${type} exceeds 5-bit limit`)
+  }
+  const maxStage = getFoliageMaxGrowthStage(type)
   if ((maxStage | 0) !== maxStage || maxStage < 0 || maxStage > MAX_FOLIAGE_GROWTH_STAGE) {
     throw new Error(`Invalid max growth stage ${maxStage} for FoliageType ${type}`)
   }
