@@ -21,7 +21,16 @@ export interface FoliageResult {
   readonly foundAtZ: number
 }
 
-export type Result = { readonly id: number; computedAt: number } & (PathResult | ItemResult | FoliageResult)
+export interface DropTileResult {
+  readonly type: RequestType.FindDropTile
+  readonly found: boolean
+  readonly foundAtX: number
+  readonly foundAtZ: number
+}
+
+export type Result = { readonly id: number; computedAt: number } & (
+  PathResult | ItemResult | FoliageResult | DropTileResult
+)
 
 export const encode = (res: Result, destination: Int32Array, offset: number): number => {
   const initialOffset = offset
@@ -38,7 +47,8 @@ export const encode = (res: Result, destination: Int32Array, offset: number): nu
       break
     }
     case RequestType.FindItem:
-    case RequestType.FindFoliage: {
+    case RequestType.FindFoliage:
+    case RequestType.FindDropTile: {
       destination[offset++] = res.found ? 1 : 0
       destination[offset++] = res.foundAtX
       destination[offset++] = res.foundAtZ
@@ -74,7 +84,8 @@ export const decode = (source: Int32Array, offset: number): [Result, number] => 
       break
     }
     case RequestType.FindItem:
-    case RequestType.FindFoliage: {
+    case RequestType.FindFoliage:
+    case RequestType.FindDropTile: {
       const found = source[offset++]! === 1
       object = {
         id,

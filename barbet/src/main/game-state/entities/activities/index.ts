@@ -1,3 +1,4 @@
+import * as imported_steve_gather_mushroom_11 from './steve/gather-mushroom'
 import * as imported_steve_harvest_foliage_10 from './steve/harvest-foliage'
 import * as imported_steve_place_item_9 from './steve/place-item'
 import * as imported_steve_pickup_item_8 from './steve/pickup-item'
@@ -26,6 +27,7 @@ export const enum ActivityId {
   Steve_PickupItem,
   Steve_PlaceItem,
   Steve_HarvestFoliage,
+  Steve_GatherMushroom,
   SIZE,
 }
 export const getActivityPerform = (value: ActivityId) => {
@@ -53,6 +55,8 @@ export const getActivityPerform = (value: ActivityId) => {
       return imported_steve_place_item_9.perform
     case ActivityId.Steve_HarvestFoliage:
       return imported_steve_harvest_foliage_10.perform
+    case ActivityId.Steve_GatherMushroom:
+      return imported_steve_gather_mushroom_11.perform
     default:
       throw new Error()
   }
@@ -82,6 +86,8 @@ export const getActivityOnInterruption = (value: ActivityId) => {
       return imported_steve_place_item_9.onInterruption
     case ActivityId.Steve_HarvestFoliage:
       return imported_steve_harvest_foliage_10.onInterruption
+    case ActivityId.Steve_GatherMushroom:
+      return imported_steve_gather_mushroom_11.onInterruption
     default:
       throw new Error()
   }
@@ -111,6 +117,8 @@ export const getActivityOnChildFinished = (value: ActivityId) => {
       return imported_steve_place_item_9.onChildFinished
     case ActivityId.Steve_HarvestFoliage:
       return imported_steve_harvest_foliage_10.onChildFinished
+    case ActivityId.Steve_GatherMushroom:
+      return imported_steve_gather_mushroom_11.onChildFinished
     default:
       throw new Error()
   }
@@ -140,6 +148,8 @@ export const getActivityOnAbort = (value: ActivityId) => {
       return imported_steve_place_item_9.onAbort
     case ActivityId.Steve_HarvestFoliage:
       return imported_steve_harvest_foliage_10.onAbort
+    case ActivityId.Steve_GatherMushroom:
+      return imported_steve_gather_mushroom_11.onAbort
     default:
       throw new Error()
   }

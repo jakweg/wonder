@@ -3,3 +3,6 @@ export const IDLE_ACTION_INTERVAL_MAX = 95
 export const IDLE_GLANCE_RETURN_CENTER_CHANCE = 30
 export const WALK_STEPS_MIN = 1
 export const WALK_STEPS_MAX = 5
+export const GATHERER_SEARCH_RADIUS = 24
+export const WORK_CENTER_DROP_RADIUS = 12
+export const GATHERER_IDLE_RETRY_TICKS = 60

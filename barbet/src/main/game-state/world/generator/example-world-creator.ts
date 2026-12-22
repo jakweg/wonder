@@ -3,6 +3,7 @@ import * as SlimeIdle from '@game/entities/activities/slime/idle'
 import * as SteveIdle from '@game/entities/activities/steve/idle'
 import { INVALID_ENTITY_ID } from '@game/entities/id'
 import { EntityKind } from '@game/entities/kind'
+import { OccupationType } from '@game/entities/occupations'
 import { SLIME_COLOR_PALETTE, SLIME_SIZE_COUNT, SlimeColorId } from '@game/entities/stores/slime-metadata'
 import {
   DEFAULT_STEVE_APPEARANCE,
@@ -40,6 +41,7 @@ const spawnSteveEntity = (
     z: number
     facing?: Direction
     appearance?: number
+    occupation?: OccupationType
   },
 ): void => {
   const blocksPerAxis = game.world.sizeLevel * GENERIC_CHUNK_SIZE
@@ -58,6 +60,9 @@ const spawnSteveEntity = (
   game.entities.setPosition(entityId, options.x, options.z)
   game.entities.setSteveAppearanceRaw(entityId, options.appearance ?? generateRandomSteveAppearance(game.seededRandom))
   game.entities.snapFacing(entityId, options.facing ?? Direction.PositiveXNegativeZ)
+  if (options.occupation !== undefined && options.occupation !== OccupationType.None) {
+    game.entities.setOccupation(entityId, options.occupation, options.x, options.z)
+  }
   SteveIdle.push(game, entityId)
 }
 
@@ -216,7 +221,12 @@ const placeDebugFeatures = (game: GameStateImplementation) => {
     appearance: DEFAULT_STEVE_APPEARANCE,
   })
   spawnSteveEntity(game, { x: 19, z: 9, facing: Direction.PositiveXPositiveZ })
-  spawnSteveEntity(game, { x: 5, z: 8, facing: Direction.PositiveX })
+  spawnSteveEntity(game, {
+    x: 5,
+    z: 8,
+    facing: Direction.PositiveX,
+    occupation: OccupationType.GathererMushroom,
+  })
   spawnSteveEntity(game, {
     x: 20,
     z: 20,

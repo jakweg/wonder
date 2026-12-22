@@ -1,10 +1,12 @@
 import { GameState } from '@game'
 import { decodeArray, encodeArray } from '@utils/persistence/serializers'
+import handleDropTileRequest from './handlers/drop-tile'
 import handleFoliageRequest from './handlers/foliage'
 import handleItemRequest from './handlers/item'
 import handlePathRequest from './handlers/path'
 import {
   decode as decodeRequest,
+  DropTileRequest,
   encode as encodeRequest,
   FoliageRequest,
   ItemRequest,
@@ -12,14 +14,22 @@ import {
   Request,
   RequestType,
 } from './request'
-import { decode as decodeResult, encode as encodeResult, FoliageResult, ItemResult, PathResult, Result } from './result'
+import {
+  decode as decodeResult,
+  DropTileResult,
+  encode as encodeResult,
+  FoliageResult,
+  ItemResult,
+  PathResult,
+  Result,
+} from './result'
 
 export interface DelayedComputer {
   tick(game: GameState): void
 
   serialize(): unknown
 
-  request(request: PathRequest | ItemRequest | FoliageRequest): number
+  request(request: PathRequest | ItemRequest | FoliageRequest | DropTileRequest): number
 
   hasPendingRequest(requestId: number): boolean
 
@@ -35,7 +45,7 @@ class DelayedComputerImpl implements DelayedComputer {
     private readonly results: Map<number, Result>,
   ) {}
 
-  public request(request: PathRequest | ItemRequest | FoliageRequest): number {
+  public request(request: PathRequest | ItemRequest | FoliageRequest | DropTileRequest): number {
     const id = this.nextRequestId++
     this.requestsQueue.push({ ...request, id })
     return id
@@ -92,7 +102,7 @@ class DelayedComputerImpl implements DelayedComputer {
     const now = game.currentTick
     const pending = this.requestsQueue.splice(0, this.requestsQueue.length)
     for (const request of pending) {
-      let result: PathResult | ItemResult | FoliageResult
+      let result: PathResult | ItemResult | FoliageResult | DropTileResult
       switch (request.type) {
         case RequestType.FindPath:
           result = handlePathRequest(request, game)
@@ -102,6 +112,9 @@ class DelayedComputerImpl implements DelayedComputer {
           break
         case RequestType.FindFoliage:
           result = handleFoliageRequest(request, game)
+          break
+        case RequestType.FindDropTile:
+          result = handleDropTileRequest(request, game)
           break
         default:
           throw new Error()

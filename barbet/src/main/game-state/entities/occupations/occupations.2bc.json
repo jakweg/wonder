@@ -6,12 +6,28 @@
     "None": {
       "#comment": "Civilian with no assigned job",
       "display-name": "Civilian",
-      "has-work-center": false
+      "has-work-center": false,
+      "@activity-id": {
+        "from": "@game/entities/activities",
+        "property": "ActivityId.None"
+      },
+      "@push-activity": {
+        "from": "@game/entities/activities/defaults",
+        "property": "NO_ACTIVITY_PUSH"
+      }
     },
     "GathererMushroom": {
       "#comment": "Forages nearby wild mushrooms into baskets and stores them near their work center",
       "display-name": "Mushroom Gatherer",
-      "has-work-center": true
+      "has-work-center": true,
+      "@activity-id": {
+        "from": "@game/entities/activities",
+        "property": "ActivityId.Steve_GatherMushroom"
+      },
+      "@push-activity": {
+        "from": "@game/entities/activities/steve/gather-mushroom",
+        "property": "push"
+      }
     }
   },
   "getters": {
@@ -20,6 +36,12 @@
     },
     "occupationHasWorkCenter": {
       "field": "has-work-center"
+    },
+    "getOccupationActivityId": {
+      "field": "activity-id"
+    },
+    "getOccupationPushActivity": {
+      "field": "push-activity"
     }
   }
 }

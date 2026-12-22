@@ -208,6 +208,24 @@
             "from": "harvest-foliage",
             "property": "onAbort"
           }
+        },
+        "GatherMushroom": {
+          "@perform": {
+            "from": "gather-mushroom",
+            "property": "perform"
+          },
+          "@onInterruption": {
+            "from": "gather-mushroom",
+            "property": "onInterruption"
+          },
+          "@onChildFinished": {
+            "from": "gather-mushroom",
+            "property": "onChildFinished"
+          },
+          "@onAbort": {
+            "from": "gather-mushroom",
+            "property": "onAbort"
+          }
         }
       }
     }

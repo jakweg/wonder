@@ -13,6 +13,7 @@ import * as SteveWalk from '@game/entities/activities/steve/walk'
 import * as SteveWalkPath from '@game/entities/activities/steve/walk-path'
 import { CompletedChild, InterruptionResolution } from '@game/entities/activities/types'
 import EntityId from '@game/entities/id'
+import { getOccupationActivityId, getOccupationPushActivity } from '@game/entities/occupations'
 import { CENTER_HEAD_POSE, HEAD_MAX_PITCH, HEAD_MAX_YAW } from '@game/entities/stores/head-look'
 import { Interruption, InterruptionType } from '@game/entities/stores/interruptions'
 import { SteveAnimationId } from '@game/entities/stores/steve-animation-id'
@@ -54,9 +55,17 @@ const enterIdlePose = (game: GameStateImplementation, self: EntityId): void => {
   game.entities.resetHeadLook(self, game.currentTick)
 }
 
+const pushOccupationActivityIfNeeded = (game: GameStateImplementation, self: EntityId): boolean => {
+  const pushActivity = getOccupationPushActivity(game.entities.getOccupation(self))
+  if (pushActivity === null) return false
+  pushActivity(game, self)
+  return true
+}
+
 export const push = (game: GameStateImplementation, self: EntityId): void => {
   enterIdlePose(game, self)
   game.entities.pushActivityFrame(self, ActivityId.Steve_Idle, undefined, computeNextIdleWakeTick(game))
+  pushOccupationActivityIfNeeded(game, self)
 }
 
 export const perform = (game: GameStateImplementation, self: EntityId, _state: unknown): void => {
@@ -68,13 +77,18 @@ export const onChildFinished = (
   game: GameStateImplementation,
   self: EntityId,
   _state: unknown,
-  _child: CompletedChild,
+  child: CompletedChild,
 ): void => {
+  const occupationActivityId = getOccupationActivityId(game.entities.getOccupation(self))
+  if (child.finishedActivityId !== occupationActivityId && pushOccupationActivityIfNeeded(game, self)) {
+    return
+  }
   enterIdlePose(game, self)
   game.entities.setWakeTick(self, computeNextIdleWakeTick(game))
 }
 
-const ensureIdlePose = (game: GameStateImplementation, self: EntityId): void => {
+const ensureIdleOrResumeOccupation = (game: GameStateImplementation, self: EntityId): void => {
+  if (pushOccupationActivityIfNeeded(game, self)) return
   if (!isSteveIdleAnimation(game.entities.getSkeletalAnimationId(self) as SteveAnimationId)) {
     enterIdlePose(game, self)
   }
@@ -95,23 +109,23 @@ export const onInterruption = (
 
     case InterruptionType.MoveToPosition: {
       const { x, z } = game.entities.getPosition(self)!
-      if (x !== interruption.targetX || z !== interruption.targetZ) {
-        SteveWalkPath.push(game, self, interruption.targetX, interruption.targetZ, false)
-      } else {
-        ensureIdlePose(game, self)
+      if (x === interruption.targetX && z === interruption.targetZ) {
+        ensureIdleOrResumeOccupation(game, self)
+        return InterruptionResolution.Handled
       }
+      SteveWalkPath.push(game, self, interruption.targetX, interruption.targetZ, false)
       return InterruptionResolution.Handled
     }
 
     case InterruptionType.PickupItem:
       if (!StevePickupItem.tryPush(game, self, interruption.targetX, interruption.targetZ)) {
-        ensureIdlePose(game, self)
+        ensureIdleOrResumeOccupation(game, self)
       }
       return InterruptionResolution.Handled
 
     case InterruptionType.PlaceItem:
       if (!StevePlaceItem.tryPush(game, self, interruption.targetX, interruption.targetZ)) {
-        ensureIdlePose(game, self)
+        ensureIdleOrResumeOccupation(game, self)
       }
       return InterruptionResolution.Handled
 
@@ -121,7 +135,7 @@ export const onInterruption = (
         const { x, z } = game.entities.getPosition(self)!
         game.entities.setOccupation(self, interruption.occupation, x, z)
       }
-      ensureIdlePose(game, self)
+      ensureIdleOrResumeOccupation(game, self)
       return InterruptionResolution.Handled
     }
 

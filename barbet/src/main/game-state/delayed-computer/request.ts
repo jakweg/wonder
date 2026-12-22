@@ -5,6 +5,7 @@ export const enum RequestType {
   FindPath,
   FindItem,
   FindFoliage,
+  FindDropTile,
 }
 
 export interface PathRequest {
@@ -37,7 +38,15 @@ export interface FoliageRequest {
   readonly foliageType: FoliageType
 }
 
-export type Request = { readonly id: number } & (PathRequest | ItemRequest | FoliageRequest)
+export interface DropTileRequest {
+  readonly type: RequestType.FindDropTile
+  readonly searchCenterX: number
+  readonly searchCenterZ: number
+  readonly maxRadius: number
+  readonly itemType: ItemType
+}
+
+export type Request = { readonly id: number } & (PathRequest | ItemRequest | FoliageRequest | DropTileRequest)
 
 export const encode = (req: Request, destination: Int32Array, offset: number): number => {
   const initialOffset = offset
@@ -70,6 +79,13 @@ export const encode = (req: Request, destination: Int32Array, offset: number): n
       destination[offset++] = req.searchCenterZ
       destination[offset++] = req.maxRadius
       destination[offset++] = req.foliageType
+      break
+    }
+    case RequestType.FindDropTile: {
+      destination[offset++] = req.searchCenterX
+      destination[offset++] = req.searchCenterZ
+      destination[offset++] = req.maxRadius
+      destination[offset++] = req.itemType
       break
     }
   }
@@ -119,6 +135,17 @@ export const decode = (source: Int32Array, offset: number): [Request, number] =>
         searchCenterZ: source[offset++]!,
         maxRadius: source[offset++]!,
         foliageType: source[offset++]!,
+      }
+      break
+    }
+    case RequestType.FindDropTile: {
+      object = {
+        id,
+        type,
+        searchCenterX: source[offset++]!,
+        searchCenterZ: source[offset++]!,
+        maxRadius: source[offset++]!,
+        itemType: source[offset++]!,
       }
       break
     }

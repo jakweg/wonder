@@ -3,6 +3,8 @@ import { CompletedChild, InterruptionResolution } from '@game/entities/activitie
 import EntityId from '@game/entities/id'
 import { Interruption } from '@game/entities/stores/interruptions'
 
+export const NO_ACTIVITY_PUSH = null
+
 export const perform = (_game: GameStateImplementation, _self: EntityId, _state: any): void => void 0
 
 export const onChildFinished = (
