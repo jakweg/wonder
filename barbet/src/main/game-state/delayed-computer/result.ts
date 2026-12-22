@@ -14,7 +14,14 @@ export interface ItemResult {
   readonly foundAtZ: number
 }
 
-export type Result = { readonly id: number; computedAt: number } & (PathResult | ItemResult)
+export interface FoliageResult {
+  readonly type: RequestType.FindFoliage
+  readonly found: boolean
+  readonly foundAtX: number
+  readonly foundAtZ: number
+}
+
+export type Result = { readonly id: number; computedAt: number } & (PathResult | ItemResult | FoliageResult)
 
 export const encode = (res: Result, destination: Int32Array, offset: number): number => {
   const initialOffset = offset
@@ -30,7 +37,8 @@ export const encode = (res: Result, destination: Int32Array, offset: number): nu
       for (const dir of res.directions) destination[offset++] = dir
       break
     }
-    case RequestType.FindItem: {
+    case RequestType.FindItem:
+    case RequestType.FindFoliage: {
       destination[offset++] = res.found ? 1 : 0
       destination[offset++] = res.foundAtX
       destination[offset++] = res.foundAtZ
@@ -65,7 +73,8 @@ export const decode = (source: Int32Array, offset: number): [Result, number] => 
       }
       break
     }
-    case RequestType.FindItem: {
+    case RequestType.FindItem:
+    case RequestType.FindFoliage: {
       const found = source[offset++]! === 1
       object = {
         id,

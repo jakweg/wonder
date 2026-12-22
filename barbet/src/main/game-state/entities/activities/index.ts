@@ -1,3 +1,4 @@
+import * as imported_steve_harvest_foliage_10 from './steve/harvest-foliage'
 import * as imported_steve_place_item_9 from './steve/place-item'
 import * as imported_steve_pickup_item_8 from './steve/pickup-item'
 import * as imported_steve_walk_path_7 from './steve/walk-path'
@@ -24,6 +25,7 @@ export const enum ActivityId {
   Steve_WalkPath,
   Steve_PickupItem,
   Steve_PlaceItem,
+  Steve_HarvestFoliage,
   SIZE,
 }
 export const getActivityPerform = (value: ActivityId) => {
@@ -49,6 +51,8 @@ export const getActivityPerform = (value: ActivityId) => {
       return imported_steve_pickup_item_8.perform
     case ActivityId.Steve_PlaceItem:
       return imported_steve_place_item_9.perform
+    case ActivityId.Steve_HarvestFoliage:
+      return imported_steve_harvest_foliage_10.perform
     default:
       throw new Error()
   }
@@ -76,6 +80,8 @@ export const getActivityOnInterruption = (value: ActivityId) => {
       return imported_steve_pickup_item_8.onInterruption
     case ActivityId.Steve_PlaceItem:
       return imported_steve_place_item_9.onInterruption
+    case ActivityId.Steve_HarvestFoliage:
+      return imported_steve_harvest_foliage_10.onInterruption
     default:
       throw new Error()
   }
@@ -103,6 +109,8 @@ export const getActivityOnChildFinished = (value: ActivityId) => {
       return imported_steve_pickup_item_8.onChildFinished
     case ActivityId.Steve_PlaceItem:
       return imported_steve_place_item_9.onChildFinished
+    case ActivityId.Steve_HarvestFoliage:
+      return imported_steve_harvest_foliage_10.onChildFinished
     default:
       throw new Error()
   }
@@ -130,6 +138,8 @@ export const getActivityOnAbort = (value: ActivityId) => {
       return imported_steve_pickup_item_8.onAbort
     case ActivityId.Steve_PlaceItem:
       return imported_steve_place_item_9.onAbort
+    case ActivityId.Steve_HarvestFoliage:
+      return imported_steve_harvest_foliage_10.onAbort
     default:
       throw new Error()
   }

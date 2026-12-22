@@ -1,8 +1,10 @@
+import { FoliageType } from '../foliage'
 import { ItemType } from '../items'
 
 export const enum RequestType {
   FindPath,
   FindItem,
+  FindFoliage,
 }
 
 export interface PathRequest {
@@ -25,7 +27,17 @@ export interface ItemRequest {
   readonly filterType: ItemType
 }
 
-export type Request = { readonly id: number } & (PathRequest | ItemRequest)
+export interface FoliageRequest {
+  readonly type: RequestType.FindFoliage
+  readonly startX: number
+  readonly startZ: number
+  readonly searchCenterX: number
+  readonly searchCenterZ: number
+  readonly maxRadius: number
+  readonly foliageType: FoliageType
+}
+
+export type Request = { readonly id: number } & (PathRequest | ItemRequest | FoliageRequest)
 
 export const encode = (req: Request, destination: Int32Array, offset: number): number => {
   const initialOffset = offset
@@ -49,6 +61,15 @@ export const encode = (req: Request, destination: Int32Array, offset: number): n
       destination[offset++] = req.searchCenterX
       destination[offset++] = req.searchCenterZ
       destination[offset++] = req.filterType
+      break
+    }
+    case RequestType.FindFoliage: {
+      destination[offset++] = req.startX
+      destination[offset++] = req.startZ
+      destination[offset++] = req.searchCenterX
+      destination[offset++] = req.searchCenterZ
+      destination[offset++] = req.maxRadius
+      destination[offset++] = req.foliageType
       break
     }
   }
@@ -85,6 +106,19 @@ export const decode = (source: Int32Array, offset: number): [Request, number] =>
         searchCenterX: source[offset++]!,
         searchCenterZ: source[offset++]!,
         filterType: source[offset++]!,
+      }
+      break
+    }
+    case RequestType.FindFoliage: {
+      object = {
+        id,
+        type,
+        startX: source[offset++]!,
+        startZ: source[offset++]!,
+        searchCenterX: source[offset++]!,
+        searchCenterZ: source[offset++]!,
+        maxRadius: source[offset++]!,
+        foliageType: source[offset++]!,
       }
       break
     }

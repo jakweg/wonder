@@ -190,6 +190,24 @@
             "from": "place-item",
             "property": "onAbort"
           }
+        },
+        "HarvestFoliage": {
+          "@perform": {
+            "from": "harvest-foliage",
+            "property": "perform"
+          },
+          "@onInterruption": {
+            "from": "harvest-foliage",
+            "property": "onInterruption"
+          },
+          "@onChildFinished": {
+            "from": "harvest-foliage",
+            "property": "onChildFinished"
+          },
+          "@onAbort": {
+            "from": "harvest-foliage",
+            "property": "onAbort"
+          }
         }
       }
     }

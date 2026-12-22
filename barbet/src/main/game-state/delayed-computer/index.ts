@@ -1,23 +1,25 @@
 import { GameState } from '@game'
 import { decodeArray, encodeArray } from '@utils/persistence/serializers'
+import handleFoliageRequest from './handlers/foliage'
 import handleItemRequest from './handlers/item'
 import handlePathRequest from './handlers/path'
 import {
   decode as decodeRequest,
   encode as encodeRequest,
+  FoliageRequest,
   ItemRequest,
   PathRequest,
   Request,
   RequestType,
 } from './request'
-import { decode as decodeResult, encode as encodeResult, ItemResult, PathResult, Result } from './result'
+import { decode as decodeResult, encode as encodeResult, FoliageResult, ItemResult, PathResult, Result } from './result'
 
 export interface DelayedComputer {
   tick(game: GameState): void
 
   serialize(): unknown
 
-  request(request: PathRequest | ItemRequest): number
+  request(request: PathRequest | ItemRequest | FoliageRequest): number
 
   hasPendingRequest(requestId: number): boolean
 
@@ -33,7 +35,7 @@ class DelayedComputerImpl implements DelayedComputer {
     private readonly results: Map<number, Result>,
   ) {}
 
-  public request(request: PathRequest | ItemRequest): number {
+  public request(request: PathRequest | ItemRequest | FoliageRequest): number {
     const id = this.nextRequestId++
     this.requestsQueue.push({ ...request, id })
     return id
@@ -90,13 +92,16 @@ class DelayedComputerImpl implements DelayedComputer {
     const now = game.currentTick
     const pending = this.requestsQueue.splice(0, this.requestsQueue.length)
     for (const request of pending) {
-      let result: PathResult | ItemResult
+      let result: PathResult | ItemResult | FoliageResult
       switch (request.type) {
         case RequestType.FindPath:
           result = handlePathRequest(request, game)
           break
         case RequestType.FindItem:
           result = handleItemRequest(request, game)
+          break
+        case RequestType.FindFoliage:
+          result = handleFoliageRequest(request, game)
           break
         default:
           throw new Error()
