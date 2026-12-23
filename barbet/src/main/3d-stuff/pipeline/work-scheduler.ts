@@ -62,7 +62,7 @@ class WorkerImplementation implements RenderHelperWorkScheduler {
   private readonly idleWorkers: Awaited<ReturnType<typeof spawnNew>>[]
 
   public static async createNew(mutex: GameMutex, workersCount?: number): Promise<RenderHelperWorkScheduler> {
-    const count = workersCount === undefined ? Math.max(1, (navigator['hardwareConcurrency'] / 2) | 0) : +workersCount
+    const count = workersCount === undefined ? Math.max(1, (navigator['hardwareConcurrency'] / 4) | 0) : +workersCount
 
     let i = 0
     const workers = await Promise['all'](

@@ -1,3 +1,4 @@
+import { ChunkVisibility } from 'src/main/3d-stuff/lod'
 import KeyboardController from './keyboard-controller'
 import CONFIG, { AntialiasMode } from './persistence/observable-settings'
 
@@ -22,5 +23,9 @@ export const initKeyboardMappings = () => {
   })
   KeyboardController.INSTANCE?.setKeyReleasedListener('F5', () => {
     toggleSetting('debug/disable-culling')
+  })
+  KeyboardController.INSTANCE?.setKeyReleasedListener('F6', () => {
+    const current = CONFIG.get('debug/lod-override')
+    CONFIG.set('debug/lod-override', current === ChunkVisibility.VisibleNear ? ChunkVisibility.Invisible : current + 1)
   })
 }
