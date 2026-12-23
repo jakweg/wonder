@@ -1,12 +1,53 @@
+import {
+  ChunkVisibility,
+  LOD_MID_DISTANCE,
+  LOD_MID_HYSTERESIS,
+  LOD_NEAR_DISTANCE,
+  LOD_NEAR_HYSTERESIS,
+  VisibleChunkLod,
+} from '@3d/lod'
 import { GENERIC_CHUNK_SIZE } from '@game/world/size'
 
-enum Status {
-  INVISIBLE = 0,
-  VISIBLE = 1,
-}
+export { ChunkVisibility }
+export type { VisibleChunkLod }
 
 const HORIZONTAL_CHUNK_PADDING = 2.0
 const MIN_VERTICAL_CONTENT_PADDING = 7.0
+
+const NEAR_ENTER_SQ = LOD_NEAR_DISTANCE * LOD_NEAR_DISTANCE
+const NEAR_EXIT_SQ = (LOD_NEAR_DISTANCE + LOD_NEAR_HYSTERESIS) * (LOD_NEAR_DISTANCE + LOD_NEAR_HYSTERESIS)
+const MID_ENTER_SQ = LOD_MID_DISTANCE * LOD_MID_DISTANCE
+const MID_EXIT_SQ = (LOD_MID_DISTANCE + LOD_MID_HYSTERESIS) * (LOD_MID_DISTANCE + LOD_MID_HYSTERESIS)
+
+const classifyVisibleChunkLod = (prevVisibility: ChunkVisibility, distSq: number): VisibleChunkLod => {
+  if (prevVisibility === ChunkVisibility.VisibleNear) {
+    if (distSq <= NEAR_EXIT_SQ) return ChunkVisibility.VisibleNear
+    return distSq <= MID_ENTER_SQ ? ChunkVisibility.VisibleMid : ChunkVisibility.VisibleFar
+  }
+  if (prevVisibility === ChunkVisibility.VisibleMid) {
+    if (distSq <= NEAR_ENTER_SQ) return ChunkVisibility.VisibleNear
+    return distSq <= MID_EXIT_SQ ? ChunkVisibility.VisibleMid : ChunkVisibility.VisibleFar
+  }
+  if (distSq <= NEAR_ENTER_SQ) return ChunkVisibility.VisibleNear
+  return distSq <= MID_ENTER_SQ ? ChunkVisibility.VisibleMid : ChunkVisibility.VisibleFar
+}
+
+const distanceSqToAabb = (
+  px: number,
+  py: number,
+  pz: number,
+  minX: number,
+  minY: number,
+  minZ: number,
+  maxX: number,
+  maxY: number,
+  maxZ: number,
+): number => {
+  const dx = px < minX ? minX - px : px > maxX ? px - maxX : 0
+  const dy = py < minY ? minY - py : py > maxY ? py - maxY : 0
+  const dz = pz < minZ ? minZ - pz : pz > maxZ ? pz - maxZ : 0
+  return dx * dx + dy * dy + dz * dz
+}
 
 /**
  * Extracts 6 Gribb-Hartmann frustum planes `(a, b, c, d)` from a column-major
@@ -91,105 +132,195 @@ const isAabbInFrustum = (
 
 export default class ChunkVisibilityIndex {
   private cullingDisabled: boolean = false
+  private bypassHysteresisOnNextUpdate: boolean = false
   private readonly visibleChunkIds: number[] = []
+  private readonly nearChunkIds: number[] = []
+  private readonly midChunkIds: number[] = []
+  private readonly farChunkIds: number[] = []
   private readonly frustumPlanes: Float32Array = new Float32Array(24)
   private _revision: number = 0
+  private _visibleSetRevision: number = 0
 
   private constructor(
     private readonly size: number,
     private readonly visibility: Uint8Array,
   ) {
-    visibility.fill(Status.INVISIBLE)
+    visibility.fill(ChunkVisibility.Invisible)
   }
 
   public static create(size: number): ChunkVisibilityIndex {
     return new ChunkVisibilityIndex(size, new Uint8Array(size * size))
   }
 
+  /** Monotonic counter bumped whenever any chunk changes `ChunkVisibility` (including `Near <-> Mid <-> Far`). */
   public get revision(): number {
     return this._revision
   }
 
-  public getVisibleChunkIds(): Readonly<Array<number>> {
+  /** Monotonic counter bumped only when any chunk toggles between `Invisible` and any `Visible*` tier. */
+  public get visibleSetRevision(): number {
+    return this._visibleSetRevision
+  }
+
+  public getVisibleChunkIds(): readonly number[] {
     return this.visibleChunkIds
+  }
+
+  public getNearChunkIds(): readonly number[] {
+    return this.nearChunkIds
+  }
+
+  public getMidChunkIds(): readonly number[] {
+    return this.midChunkIds
+  }
+
+  public getFarChunkIds(): readonly number[] {
+    return this.farChunkIds
   }
 
   public setCullingDisabled(disabled: boolean): void {
     if (this.cullingDisabled === disabled) return
     this.cullingDisabled = disabled
+    this.bypassHysteresisOnNextUpdate = true
 
     if (disabled) {
       const totalChunks = this.size * this.size
-      let changed = this.visibleChunkIds.length !== totalChunks
-      if (!changed) {
-        for (let i = 0; i < totalChunks; i++) {
-          if (this.visibility[i] !== Status.VISIBLE) {
-            changed = true
-            break
-          }
+      let lodChanged = false
+      let visibleSetChanged = false
+      this.visibleChunkIds.length = 0
+      this.nearChunkIds.length = 0
+      this.midChunkIds.length = 0
+      this.farChunkIds.length = 0
+
+      for (let i = 0; i < totalChunks; i++) {
+        let status = this.visibility[i]! as ChunkVisibility
+        if (status === ChunkVisibility.Invisible) {
+          status = ChunkVisibility.VisibleNear
+          this.visibility[i] = status
+          lodChanged = true
+          visibleSetChanged = true
+        }
+        this.visibleChunkIds.push(i)
+        if (status === ChunkVisibility.VisibleNear) {
+          this.nearChunkIds.push(i)
+        } else if (status === ChunkVisibility.VisibleMid) {
+          this.midChunkIds.push(i)
+        } else {
+          this.farChunkIds.push(i)
         }
       }
-      this.visibility.fill(Status.VISIBLE)
-      this.visibleChunkIds.length = 0
-      for (let i = 0; i < totalChunks; i++) {
-        this.visibleChunkIds.push(i)
-      }
-      if (changed) this._revision++
+
+      if (lodChanged) this._revision++
+      if (visibleSetChanged) this._visibleSetRevision++
     }
   }
 
   /** @returns number of visible chunks */
-  public update(matrix: ArrayLike<number>, chunkMaxHeight: Uint8Array, terrainHeight: number): number {
-    if (this.cullingDisabled) return this.visibleChunkIds.length
+  public update(
+    matrix: ArrayLike<number>,
+    cameraEye: ArrayLike<number>,
+    chunkMaxHeight: Uint8Array,
+    terrainHeight: number,
+  ): number {
+    if (!this.cullingDisabled) {
+      extractFrustumPlanes(matrix, this.frustumPlanes)
+    }
 
-    extractFrustumPlanes(matrix, this.frustumPlanes)
+    const eyeX = cameraEye[0]!
+    const eyeY = cameraEye[1]!
+    const eyeZ = cameraEye[2]!
     const safeTerrainHeight = terrainHeight > 0 ? terrainHeight : 0
     const verticalPadding = Math.max(MIN_VERTICAL_CONTENT_PADDING, 2 * safeTerrainHeight + 5)
 
+    const bypassHysteresis = this.bypassHysteresisOnNextUpdate
+    this.bypassHysteresisOnNextUpdate = false
+
     this.visibleChunkIds.length = 0
-    let changed = false
+    this.nearChunkIds.length = 0
+    this.midChunkIds.length = 0
+    this.farChunkIds.length = 0
+
+    let lodChanged = false
+    let visibleSetChanged = false
     let chunkIndex = 0
     for (let cx = 0, size = this.size; cx < size; cx++) {
-      const minX = cx * GENERIC_CHUNK_SIZE - HORIZONTAL_CHUNK_PADDING
-      const maxX = (cx + 1) * GENERIC_CHUNK_SIZE + HORIZONTAL_CHUNK_PADDING
+      const bx0 = cx * GENERIC_CHUNK_SIZE
+      const bx1 = bx0 + GENERIC_CHUNK_SIZE
+      const paddedMinX = bx0 - HORIZONTAL_CHUNK_PADDING
+      const paddedMaxX = bx1 + HORIZONTAL_CHUNK_PADDING
+
       for (let cz = 0; cz < size; cz++) {
-        const minZ = cz * GENERIC_CHUNK_SIZE - HORIZONTAL_CHUNK_PADDING
-        const maxZ = (cz + 1) * GENERIC_CHUNK_SIZE + HORIZONTAL_CHUNK_PADDING
-        const maxY = chunkMaxHeight[chunkIndex]! * safeTerrainHeight + verticalPadding
+        const bz0 = cz * GENERIC_CHUNK_SIZE
+        const bz1 = bz0 + GENERIC_CHUNK_SIZE
+        const by1 = chunkMaxHeight[chunkIndex]! * safeTerrainHeight
 
-        const nextStatus = isAabbInFrustum(this.frustumPlanes, minX, 0, minZ, maxX, maxY, maxZ)
-          ? Status.VISIBLE
-          : Status.INVISIBLE
+        const isVisible =
+          this.cullingDisabled ||
+          isAabbInFrustum(
+            this.frustumPlanes,
+            paddedMinX,
+            0,
+            bz0 - HORIZONTAL_CHUNK_PADDING,
+            paddedMaxX,
+            by1 + verticalPadding,
+            bz1 + HORIZONTAL_CHUNK_PADDING,
+          )
 
-        if (this.visibility[chunkIndex] !== nextStatus) {
-          this.visibility[chunkIndex] = nextStatus
-          changed = true
-        }
-        if (nextStatus === Status.VISIBLE) {
+        const prevStatus = this.visibility[chunkIndex]! as ChunkVisibility
+        let nextStatus: ChunkVisibility
+
+        if (isVisible) {
+          const distSq = distanceSqToAabb(eyeX, eyeY, eyeZ, bx0, 0, bz0, bx1, by1, bz1)
+          nextStatus = classifyVisibleChunkLod(bypassHysteresis ? ChunkVisibility.Invisible : prevStatus, distSq)
           this.visibleChunkIds.push(chunkIndex)
+          if (nextStatus === ChunkVisibility.VisibleNear) {
+            this.nearChunkIds.push(chunkIndex)
+          } else if (nextStatus === ChunkVisibility.VisibleMid) {
+            this.midChunkIds.push(chunkIndex)
+          } else {
+            this.farChunkIds.push(chunkIndex)
+          }
+        } else {
+          nextStatus = ChunkVisibility.Invisible
+        }
+
+        if (nextStatus !== prevStatus) {
+          this.visibility[chunkIndex] = nextStatus
+          lodChanged = true
+          if ((prevStatus === ChunkVisibility.Invisible) !== (nextStatus === ChunkVisibility.Invisible)) {
+            visibleSetChanged = true
+          }
         }
 
         chunkIndex++
       }
     }
 
-    if (changed) this._revision++
+    if (lodChanged) this._revision++
+    if (visibleSetChanged) this._visibleSetRevision++
     return this.visibleChunkIds.length
   }
 
-  public isPointInViewport(pointX: number, pointZ: number): boolean {
-    if (pointX < 0 || pointZ < 0) return false
+  public getChunkVisibility(chunkIndex: number): ChunkVisibility {
+    return this.visibility[chunkIndex]! as ChunkVisibility
+  }
+
+  public getPointVisibility(pointX: number, pointZ: number): ChunkVisibility {
+    if (pointX < 0 || pointZ < 0) return ChunkVisibility.Invisible
     const chunkX = (pointX / GENERIC_CHUNK_SIZE) | 0
     const chunkZ = (pointZ / GENERIC_CHUNK_SIZE) | 0
 
-    if (chunkX >= this.size || chunkZ >= this.size) return false
+    if (chunkX >= this.size || chunkZ >= this.size) return ChunkVisibility.Invisible
 
     const chunkIndex = (chunkX * this.size + chunkZ) | 0
-    return this.isChunkIndexVisible(chunkIndex)
+    return this.visibility[chunkIndex]! as ChunkVisibility
+  }
+
+  public isPointInViewport(pointX: number, pointZ: number): boolean {
+    return this.getPointVisibility(pointX, pointZ) !== ChunkVisibility.Invisible
   }
 
   public isChunkIndexVisible(chunkIndex: number): boolean {
-    const status = this.visibility[chunkIndex]!
-    return status === Status.VISIBLE
+    return this.visibility[chunkIndex]! !== ChunkVisibility.Invisible
   }
 }

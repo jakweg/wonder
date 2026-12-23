@@ -7,6 +7,9 @@ const RENDERER_NAME_BUFFER_BYTES = 256
 
 export const enum RenderCounterField {
   VisibleChunksCount,
+  VisibleChunksNearCount,
+  VisibleChunksMidCount,
+  VisibleChunksFarCount,
   SIZE,
 }
 
@@ -69,7 +72,10 @@ export class RenderDebugDataCollector {
     this.rendererNameBytes[0] = length
   }
 
-  public setVisibleChunksCount(count: number): void {
-    this.counters[RenderCounterField.VisibleChunksCount] = count | 0
+  public setVisibleChunkCounts(total: number, near: number, mid: number, far: number): void {
+    this.counters[RenderCounterField.VisibleChunksCount] = total | 0
+    this.counters[RenderCounterField.VisibleChunksNearCount] = near | 0
+    this.counters[RenderCounterField.VisibleChunksMidCount] = mid | 0
+    this.counters[RenderCounterField.VisibleChunksFarCount] = far | 0
   }
 }

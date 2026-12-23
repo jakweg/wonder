@@ -62,8 +62,7 @@ export default (({ pipeline: { visibility, terrainSnapshot }, globals, game }) =
   const syncedRawFoliage = new Uint8Array(totalChunksCount * TILES_PER_CHUNK)
   const syncedOccupiedCounts = new Uint16Array(totalChunksCount)
 
-  const lastVisibleChunkIds = new Int32Array(totalChunksCount)
-  let lastVisibleChunksCount = -1
+  let lastVisibleSetRevision = -1
   let lastSyncedChangeId = -1
   let lastUploadedChangeId = -1
 
@@ -94,31 +93,19 @@ export default (({ pipeline: { visibility, terrainSnapshot }, globals, game }) =
         return
       }
 
-      const visibleChunkIds = visibility.getVisibleChunkIds()
-      const visibleCount = visibleChunkIds.length
-
-      let visibilityChanged = visibleCount !== lastVisibleChunksCount
-      if (!visibilityChanged) {
-        for (let i = 0; i < visibleCount; ++i) {
-          if (visibleChunkIds[i]! !== lastVisibleChunkIds[i]!) {
-            visibilityChanged = true
-            break
-          }
-        }
-      }
+      const currentVisibleSetRevision = visibility.visibleSetRevision
+      const visibilityChanged = currentVisibleSetRevision !== lastVisibleSetRevision
 
       const foliageChanged = lastSyncedChangeId !== lastUploadedChangeId
       if (!visibilityChanged && !foliageChanged) {
         return
       }
 
-      if (visibilityChanged) {
-        for (let i = 0; i < visibleCount; ++i) {
-          lastVisibleChunkIds[i] = visibleChunkIds[i]!
-        }
-        lastVisibleChunksCount = visibleCount
-      }
+      lastVisibleSetRevision = currentVisibleSetRevision
       lastUploadedChangeId = lastSyncedChangeId
+
+      const visibleChunkIds = visibility.getVisibleChunkIds()
+      const visibleCount = visibleChunkIds.length
 
       visibleSlotCounts.fill(0)
       let totalVisibleInstances = 0

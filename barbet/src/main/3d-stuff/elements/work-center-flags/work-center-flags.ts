@@ -16,7 +16,7 @@ const packFlagTile = (x: number, z: number): number =>
  * in `uploadToGpu()` so flags remain visible when their Steve walks off-screen or while paused.
  * Each flag writes its owning Steve's `entityId` to COLOR_ATTACHMENT1 so hover/click picks the Steve directly.
  */
-export default (({ pipeline: { visibility, terrainSnapshot }, globals, game }) => {
+export default (({ pipeline: { visibility }, globals, game }) => {
   const impl = globals.createGpuResources(spec)
   impl.buffers.mesh.setContent(buildWorkCenterFlagMesh(impl.buffers.mesh.layout))
 
@@ -28,11 +28,10 @@ export default (({ pipeline: { visibility, terrainSnapshot }, globals, game }) =
   const syncedEntityIds = new Uint32Array(maxSteves)
   const syncedPackedTiles = new Uint32Array(maxSteves)
   const stagingInstances = new Uint32Array(maxSteves * strideUint32)
-  const lastVisibleChunkIds = new Int32Array(terrainSnapshot.sizeLevel * terrainSnapshot.sizeLevel)
 
   let syncedFlagCount = 0
   let syncedDataChanged = false
-  let lastVisibleChunksCount = -1
+  let lastVisibleSetRevision = -1
   let visibleFlagCount = 0
 
   return {
@@ -66,19 +65,11 @@ export default (({ pipeline: { visibility, terrainSnapshot }, globals, game }) =
       if (changed) syncedDataChanged = true
     },
     uploadToGpu() {
-      const visibleChunkIds = visibility.getVisibleChunkIds()
-      const visibleChunksCount = visibleChunkIds.length
-
-      let visibilityChanged = visibleChunksCount !== lastVisibleChunksCount
-      for (let i = 0; !visibilityChanged && i < visibleChunksCount; ++i) {
-        if (visibleChunkIds[i]! !== lastVisibleChunkIds[i]!) visibilityChanged = true
-      }
+      const currentVisibleSetRevision = visibility.visibleSetRevision
+      const visibilityChanged = currentVisibleSetRevision !== lastVisibleSetRevision
       if (!syncedDataChanged && !visibilityChanged) return
 
-      if (visibilityChanged) {
-        lastVisibleChunkIds.set(visibleChunkIds)
-        lastVisibleChunksCount = visibleChunksCount
-      }
+      lastVisibleSetRevision = currentVisibleSetRevision
       syncedDataChanged = false
 
       let visibleCount = 0

@@ -10,12 +10,18 @@ export default () => {
   const table = TimesTable('Render phase', 'FPS', REQUESTED_MEASUREMENTS, DrawPhase.SIZE, getDrawPhaseName)
   let lastRendererNameLength = -1
   let lastVisibleChunks = -1
+  let lastNearChunks = -1
+  let lastMidChunks = -1
+  let lastFarChunks = -1
 
   return {
     bindGame(stats: RenderDebugStats | null): void {
       table.reset()
       lastRendererNameLength = -1
       lastVisibleChunks = -1
+      lastNearChunks = -1
+      lastMidChunks = -1
+      lastFarChunks = -1
       if (!stats) {
         rendererSpan['textContent'] = '?'
         visibleChunksSpan['textContent'] = '0'
@@ -28,9 +34,20 @@ export default () => {
         rendererSpan['textContent'] = stats.readRendererName()
       }
       const visibleChunks = stats.counters[RenderCounterField.VisibleChunksCount]!
-      if (visibleChunks !== lastVisibleChunks) {
+      const nearChunks = stats.counters[RenderCounterField.VisibleChunksNearCount]!
+      const midChunks = stats.counters[RenderCounterField.VisibleChunksMidCount]!
+      const farChunks = stats.counters[RenderCounterField.VisibleChunksFarCount]!
+      if (
+        visibleChunks !== lastVisibleChunks ||
+        nearChunks !== lastNearChunks ||
+        midChunks !== lastMidChunks ||
+        farChunks !== lastFarChunks
+      ) {
         lastVisibleChunks = visibleChunks
-        visibleChunksSpan['textContent'] = visibleChunks.toString()
+        lastNearChunks = nearChunks
+        lastMidChunks = midChunks
+        lastFarChunks = farChunks
+        visibleChunksSpan['textContent'] = `${visibleChunks} (N:${nearChunks} M:${midChunks} F:${farChunks})`
       }
       table.updateFromArray(stats.drawTimes)
     },
