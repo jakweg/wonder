@@ -3,42 +3,62 @@ name: barbet-render-sync
 description: >-
   Architecture and invariants for mutex-budgeted true vs. extrapolated (fake)
   frame synchronization, StateUpdater tick estimation, lock-free terrain/camera
-  snapshots, and shader end-tick clamping in barbet/. Use whenever editing
-  new-render-context.ts, game-mutex.ts, state-updater/, world-terrain-snapshot.ts,
-  pipeline elements' updateWorldSync/uploadToGpu, or entity animation timing.
+  snapshots, render-helper-worker scheduling, TicketAllocatedBuffer, and shader
+  end-tick clamping in barbet/. Use whenever editing new-render-context.ts,
+  game-mutex.ts, state-updater/, world-terrain-snapshot.ts, work-scheduler.ts,
+  camera-updater.ts, pipeline elements' updateWorldSync/uploadToGpu, or entity
+  animation timing.
 ---
 
 # `barbet` Render Sync & Tick Estimation Architecture
 
-## 1. True vs. Extrapolated (Fake) Frame Loop (`new-render-context.ts`)
+## 1. True vs. Extrapolated (Fake) Frame Loop (`barbet/src/main/3d-stuff/new-render-context.ts`)
 
-- **Same tick (`Math.floor(gameTickValue) <= lastTrueRenderedTick`)**: Skip `GameMutex` and `updateWorldSync()`; update camera/visibility from `terrainSnapshot`, refresh `Globals` UBO (`u_gameTick`), and draw existing GPU buffers.
-- **New tick due (`intEstimation > lastTrueRenderedTick`, including initial `-1`)**:
-  - Try `mutex.tryEnterForRender(timeoutMs)` / `tryEnterForRenderAsync(timeoutMs)` with quadratic backoff `consecutiveMutexTimeouts ** 2 * 2 + 1` ms (`1ms, 3ms, 9ms, 19ms, ...`).
+- **Same tick (`!forceWorldSync && Math.floor(gameTickValue) <= lastTrueRenderedTick`)**: Skip `GameMutex` and `updateWorldSync()`; update camera/visibility from `terrainSnapshot`, refresh `Globals` UBO, run `uploadToGpu()` (updating foliage/terrain/work-center-flags on visibility changes and draining async mesh queues, while `skeletal/element.ts` and `slime/slime.ts` skip via `instancesDirty` or `visibleCount === 0`), and draw.
+- **Override/culling sync trigger**: Changing `debug/disable-culling` or `debug/lod-override` sets `forceWorldSync = true` so the next frame acquires `GameMutex` and runs `updateWorldSync()` even on the same tick.
+- **Camera aspect & `Globals` UBO (`common-shader.ts` / `global-gpu-resources.ts`)**:
+  - Call `context.syncCameraAspectRatio()` before `camera.updateMatrix()` and `visibility.update(camera.combinedMatrix, camera.eye, terrainSnapshot.chunkMaxHeight, terrainHeight)` (also called inside `context.prepareForDraw()`).
+  - `Globals` UBO is **128 bytes** (`std140`), refreshed on every frame (true and extrapolated):
+    - `u_combinedMatrix` (`mat4`) @ 0 (`f32[0..15]`)
+    - `u_gameTimes` (`vec3`: `.x` render time, `.y` game time, `.z` game tick) @ 64 (`f32[16..18]`)
+    - `u_terrainHeight` (`float`) @ 76 (`f32[19]`)
+    - `u_light` (`vec4`) @ 80 (`f32[20..23]`)
+    - `u_worldLevel` (`uint`) @ 96 (`u32[24]`), `u_renderFlags` (`uint`) @ 100 (`u32[25]`), 8B pad @ 104
+    - `u_cameraEye` (`vec4`, `CameraEyeUniform = 'u_cameraEye.xyz'`) @ 112 (`f32[28..31]`)
+- **New tick due (`forceWorldSync || intEstimation > lastTrueRenderedTick`, starting at `-1`)**:
+  - Try `mutex.tryEnterForRender(timeoutMs)` (in worker) or `tryEnterForRenderAsync(timeoutMs)` with quadratic backoff `consecutiveMutexTimeouts ** 2 * 2 + 1` ms (`1, 3, 9, 19, ...`).
   - **Contended timeout**: Increment `consecutiveMutexTimeouts` and render an extrapolated frame without touching `decodedGame`.
-  - **Acquired with `decodedGame.currentTick === lastTrueRenderedTick` (late timer)**: Reset `consecutiveMutexTimeouts = 0`, call `mutex.exitRender()` immediately so `update-worker` can acquire the lock, and fall back to an extrapolated frame.
-  - **Acquired with new tick**: Update `lastTrueRenderedTick = currentTick`, reset `consecutiveMutexTimeouts = 0`, sync `terrainSnapshot` + `updateWorldSync()` inside `try..finally { mutex.exitRender() }`.
+  - **Acquired with `!forceWorldSync && decodedGame.currentTick === lastTrueRenderedTick` (late timer)**: Reset `consecutiveMutexTimeouts = 0`, call `mutex.exitRender()` immediately so `update-worker` can acquire the lock, and fall back to an extrapolated frame.
+  - **Acquired with new tick (or `forceWorldSync`)**: Clear `forceWorldSync`, update `lastTrueRenderedTick = currentTick`, reset `consecutiveMutexTimeouts = 0`, then inside `try..finally { mutex.exitRender() }` run `terrainSnapshot.syncFromGameWithMutexHeld` → `updateCamera` → `syncCameraAspectRatio` → `camera.updateMatrix` → `visibility.update` → `updateWorldSync()` (so entity queries in `updateWorldSync()` always see fresh visibility and `chunkMaxHeight`). Run `globals.update(...)` and `uploadToGpu()` after exiting the mutex.
 
 ## 2. Zero Shared-Memory Reads Outside `GameMutex`
 
 - **Never** read `decodedGame` (`metaData`, `world`, `entities`) outside `GameMutex` or in `uploadToGpu()` / `updateCamera()`.
-- `WorldTerrainSnapshot` (`world-terrain-snapshot.ts`) copies `rawHeightData` and `rawBlockData` inside `GameMutex` only when `MetadataField.LastWorldChange` advances. Camera clamping/raycasting (`mouse-interpreter.ts`) and `terrain.ts` `uploadToGpu()` read only `terrainSnapshot`.
-- Gate instance buffer `setContent(...)` uploads in `skeletal/element.ts` and `slime/slime.ts` with `instancesDirty` so skipped/extrapolated frames perform zero redundant `bufferData` uploads. (Async chunk meshes in `chunksThatNeedUpload` from `RenderHelperWorkScheduler` still upload on any frame.)
+- `WorldTerrainSnapshot` (`barbet/src/main/3d-stuff/world-terrain-snapshot.ts`) copies `rawHeightData`, `rawBlockData`, and recomputes `chunkMaxHeight` (`Uint8Array`, 1 byte per `32×32` chunk) inside `GameMutex` only when `MetadataField.LastWorldChange` advances.
+- Camera clamping/raycasting (`barbet/src/main/3d-stuff/pipeline/camera-updater.ts`) and `elements/terrain/terrain.ts` `uploadToGpu()` read only `terrainSnapshot`.
+- Prefer `visibility.revision` (any tier change) or `visibility.visibleSetRevision` (only `Invisible ↔ Visible*`) for dirty-checking in `uploadToGpu()` instead of diffing chunk-ID arrays.
+- Gate dynamic instance buffer `setContent(...)` uploads in `skeletal/element.ts` and `elements/slime/slime.ts` with `instancesDirty` so skipped/extrapolated frames perform zero redundant uploads. (Async worker mesh queues — `chunksThatNeedUpload` in `terrain.ts` and `chunksReadyToUpload` in `ground-items.ts` — still drain and upload on any frame.)
 
-## 3. `StateUpdater` Timing & Live TPS Changes (`state-updater/`)
+## 3. `StateUpdater` Timing & Live TPS Changes (`barbet/src/main/game-state/state-updater/`)
 
-- **Shared epoch**: Both `implementation.ts` and `controller.ts` use `getSharedWallClockMs()` (`performance.timeOrigin + performance.now()`) so cross-worker `startupTimeDifference` is not needed.
-- **Seqlock (`ScheduleVersion`)**: `publishScheduleSnapshot` writes `Float64` `(RunStartTickLow/High, RunStartTimeLow/High)` and `TicksPerSecond` between odd/even `ScheduleVersion` stores inside `try..finally`; `estimateCurrentGameTickTime` spin-reads until even and unchanged.
-- **Phase-continuous TPS & immediate wakeup**: `implementation.ts` waits via `waitAsyncCompat` on `BufferField.WakeCounter` woken by `Atomics.notify` in `start()`, `changeTickRate()`, `stop()`, and `terminate()`. On TPS change, it preserves exact fractional tick phase rather than jumping to an integer tick, and `controller.ts` adopts re-anchored `ScheduleVersion` snapshots immediately if `lastEstimatedTick >= executedTicks + 1` so lowering TPS never freezes `u_gameTick` or triggers `lateInterval` storms.
+- **Shared epoch**: `implementation.ts` and `controller.ts` both use `getSharedWallClockMs()` (`performance.timeOrigin + performance.now()`), avoiding cross-worker clock offsets.
+- **Seqlock (`BufferField.ScheduleVersion`)**: `publishScheduleSnapshot` writes `Float64` `(RunStartTickLow/High, RunStartTimeLow/High)` and `TicksPerSecond` between odd/even `ScheduleVersion` stores inside `try..finally`; `estimateCurrentGameTickTime` spin-reads until even and unchanged. Single-threaded mode cannot deadlock because the odd→even transition runs synchronously without yielding.
+- **Phase-continuous TPS & wakeup**: `implementation.ts` awaits `Atomics.waitAsync(memory, BufferField.WakeCounter, ...)` directly, woken by `Atomics.add` + `Atomics.notify` in `start()`, `changeTickRate()`, `stop()`, `terminate()`, and the `pause` updater action.
+  - On TPS change, commits a single crossed tick if `phaseBefore >= executedBefore + 1 && phaseBefore < executedBefore + 2`, then preserves fractional phase in `[latestExecuted, latestExecuted + 0.999999]`.
+  - Stalled `tickQueue` caps `runStartTick = latestExecuted + 0.999` and yields `2ms`. Lag jumps (`ticksToExecute > 100 || < 0`) re-anchor to `currentTick`.
+  - `controller.ts` clamps paused ticks (`status !== Status.Running || tps <= 0`) to `[executedTicks, executedTicks + 0.999999]`, ignores `rawEstimated - executedTicks > 100`, and adopts re-anchored `ScheduleVersion` snapshots immediately when `lastEstimatedTick >= executedTicks + 1` so lowering TPS never freezes `u_gameTick`.
 
 ## 4. End-Tick Animation Clamping
 
-- Step-movement clips (`SteveAnimationId.Walk`, `WalkUp`, `WalkDown`) have `"loop": false` and clamp `progress` to `[0.0, 1.0]` in `glsl-rig.ts` (`evaluateClipTiming`) so `worldStepOffset` settles at `vec3(0.0)` on extrapolated frames past `startTick + duration`.
-- `SkeletalAnimationStore.setSkeletalAnimation` skips freeze-frame cross-fade (`SKELETAL_NO_PREVIOUS_FRAME`) for completed consecutive non-looping steps (`outgoingId === animationId && (outgoingLoops || elapsedTicks >= duration)`), while still cross-fading mid-step interruptions.
+- Step-movement clips (`Walk*`, `Carry*Walk*` in `steve-animation-id.2bc.json`) set `"loop": false`, and `evaluateClipTiming` in `barbet/src/main/3d-stuff/skeletal/glsl-rig.ts` guards `(isLoop && !hasStepMovement) ? fract(rawProgress) : clamp(rawProgress, 0.0, 1.0)` so `worldStepOffset` settles at `vec3(0.0)` on extrapolated frames past `startTick + duration`.
+- `SkeletalAnimationStore.setSkeletalAnimation` (`barbet/src/main/game-state/entities/stores/skeletal-animation.ts`) skips freeze-frame cross-fade (`SKELETAL_NO_PREVIOUS_FRAME = 255`) when `outgoingId === animationId && (outgoingLoops || elapsedTicks >= duration)`, while still cross-fading mid-step interruptions.
 
-## 5. `render-helper-worker` Isolation & Chunk Mesh Versioning
+## 5. `render-helper-worker` Pool, Isolation & Chunk Mesh Versioning
 
-- **No `CONFIG` sync in `render-helper-worker`:** Live `CONFIG.update(settings)` is synced only to `render-worker` and `update-worker`. Read live settings on `render-worker` (e.g. in `uploadToGpu()`) and pass boolean/scalar flags inside scheduled task payloads.
-- **Lock-free chunk tasks:** Copy dirty chunk data slices into renderer-private buffers under `GameMutex` in `updateWorldSync()`, then schedule worker tasks with `.slice()` copies + `impl.buffers.<buf>.layout` so `render-helper-worker` needs **zero `GameMutex` locks** (reading immutable `env.world.sizeLevel` also needs no lock).
-- **Stale async task rejection:** Track a single monotonic per-chunk `chunkBuildVersion: Uint32Array` + `inFlightVersion: Uint32Array` (skipping `0` as sentinel; bumped on both world mutations and setting toggles — see `elements/ground-items/ground-items.ts`) so superseded worker results return immediately with zero redundant rebuilds.
-- **`TicketAllocatedBuffer` `-1` sentinel:** When `replaceContent` returns `-1` for empty data (`byteLength === 0`), preserve `-1` as the unallocated sentinel — never compute `(-1 / stride) | 0` (which truncates to `0` and corrupts offset `0` on later rebuilds).
+- **Worker count & dispatch (`barbet/src/main/3d-stuff/pipeline/work-scheduler.ts`)**: `WorkerImplementation.createNew` spawns `Math.max(1, (navigator['hardwareConcurrency'] / 4) | 0)` workers (LIFO queue via `tasksWaitingForExecution.pop()`), or uses `InstantImplementation` when `!sharedMemoryIsAvailable` or `other/preferred-environment === Environment.SingleThreaded`.
+- **No `CONFIG` sync in `render-helper-worker`**: Live `CONFIG.update(settings)` runs only in `render-worker.ts` and `update-worker.ts`. Read live settings on `render-worker` (e.g. in `uploadToGpu()`) and pass flags inside task payloads.
+- **Task locking split**:
+  - `create-ground-items-chunk-mesh.ts` is **lock-free**: `elements/ground-items/ground-items.ts` snapshots dirty chunk slices under `GameMutex` in `updateWorldSync()` and passes `.slice()` copies + `impl.buffers.chunks.layout` (reading immutable `env.world.sizeLevel` needs no lock).
+  - `create-chunk-2d-mesh.ts` **still acquires `env.mutexEnter()` / `env.mutexExit()`** to read `env.world` directly.
+- **Stale async task rejection (`elements/ground-items/ground-items.ts`)**: Track monotonic per-chunk `chunkBuildVersion: Uint32Array` (incremented via `(... + 1) >>> 0 || 1` to skip `0` sentinel; bumped on both world mutations and setting toggles) + `inFlightVersion: Uint32Array` so superseded worker results drop cleanly and re-queue `needsRebuild` when needed.
+- **`TicketAllocatedBuffer` (`barbet/src/main/3d-stuff/gpu-resources/ticket-allocated-buffer.ts`)**: Default capacity 8 MiB, auto-grows via `COPY_READ_BUFFER`/`COPY_WRITE_BUFFER`, `free(< 0)` is a no-op, and `replaceContent` frees `currentOffset` first then returns `-1` for `byteLength === 0`. Always preserve `-1` as the unallocated sentinel and guard `>= 0` before dividing by vertex stride (`terrain.ts` `sidesBuffer`, `ground-items.ts` `chunks`).

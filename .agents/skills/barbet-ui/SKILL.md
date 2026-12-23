@@ -3,77 +3,65 @@ name: barbet-ui
 description: >-
   Definitive guide and reference for building, modifying, and verifying UI in
   barbet/src/main/ui/ using the singleton reactive framework (framework.ts),
-  State/IndexedState bridges (signals.ts), ConditionalElement unmounting,
-  MountNode SVGs, CSS _css_* conventions, and mangleProps guardrails. Use
-  whenever creating or editing UI components, styles, or main.ts UI wiring in
-  barbet/.
+  State/IndexedState bridges (signals.ts), backend query manager (query.ts),
+  ConditionalElement unmounting, MountNode SVGs, CSS _css_* conventions, and
+  mangleProps guardrails. Use whenever creating or editing UI components,
+  styles, or main.ts UI wiring in barbet/.
 ---
 
 # `barbet` UI Framework Guide
 
 ## Key Files
 
-- **Framework:** `barbet/src/main/ui/framework.ts` — singleton-root reactive runtime + DOM DSL (`initRoot`, `disposeRoot`, `Variable`, `Transform`, `SideEffect`, `ToString`, `Element`, `Div`, `Span`, `Button`, `MountNode`, `ConditionalElement`, `onDispose`).
-- **State bridges:** `barbet/src/main/ui/signals.ts` — `observeField(state, key)` and `intervalSignal(producer, ms)`.
-- **Root composition:** `barbet/src/main/ui/root.ts` (`createUi`, mounted into `document['body']` from `barbet/src/main/entry-points/main.ts`).
+- **Framework:** `barbet/src/main/ui/framework.ts` — singleton-root reactive runtime & DOM DSL (`initRoot`, `disposeRoot`, `Variable`, `Transform`, `SideEffect`, `ToString`, `NotNull`, `Element`, `Div`, `Br`, `Span`, `Button`, `MountNode`, `ConditionalElement`, `onDispose`).
+- **State bridges:** `barbet/src/main/ui/signals.ts` — `observeField(state, key)` and `intervalSignal(producer, ms)` (implemented with `setTimeout` + `requestAnimationFrame`, cleaned up via `onDispose`).
+- **Backend queries:** `barbet/src/main/ui/query.ts` — `createQueryManager(activeGame)` (Proxy over `state-query` returning `[RoSignal<R | null>, (params: P) => void]`, auto-disposed via `onDispose`).
+- **Root composition:** `barbet/src/main/ui/root.ts` — `createUi(props)` mounts into `props.root` (passed `document['body']` by `barbet/src/main/entry-points/main.ts`) and binds debug hotkeys (`KeyK`, `KeyT`, `KeyG`, `KeyF`, `KeyR`, `KeyH`, `KeyO`); `Escape` is bound in `barbet/src/main/ui/selection.ts`.
 - **Animations & icons:** `barbet/src/main/ui/preferences/animated-visibility.ts`, `barbet/src/main/ui/svg.ts`, `barbet/src/main/ui/icons.ts`.
-- **Canvas ownership:** `barbet/src/main/ui/canvas-background.ts` (exports `UICanvas`, imported across `game-session/`, `3d-stuff/`, `util/`, `entry-points/` — keep its export path stable).
+- **Canvas ownership:** `barbet/src/main/ui/canvas-background.ts` — exports `UICanvas` (imported across `entry-points/feature-environments/`, `game-session/`, `3d-stuff/`, `util/frontend-variables-updaters.ts`, and `ui/`) and default `CanvasBackground`; keep its export path stable.
 
-## 1. Choosing Between `State` / `IndexedState` and `Variable`
+## 1. Choosing Between `State` / `IndexedState`, Shared Stats, and `Variable`
 
-- **`State` (`@utils/state`) / `IndexedState` (`@utils/state/indexed-state`):** Multi-field, serializable stores shared across Web Workers or persisted to `localStorage` (`CONFIG`, `renderDebugStats`, `updateDebugStats`, `NetworkState`). Use directly in workers (never import `ui/framework.ts` in workers).
-- **`Variable` / `Transform` (`src/main/ui/framework`):** Main-thread, UI-scoped single-value signals with automatic dynamic dependency tracking, glitch-free derived computation, `queueMicrotask` batching, and automatic disposal.
-- **Bridging `State` into UI:** Always use `observeField(state, key)` from `src/main/ui/signals`. Under the hood it passes `initialCall = false` to `state.observe(...)` (required because calling `.set()` during `DOMSetup` throws in `DEBUG`) and unsubscribes via `onDispose`.
+- **`State` (`@utils/state`) / `IndexedState` (`@utils/state/indexed-state`):** Multi-field observable stores (`CONFIG` via `State.fromInitial`; network state schema `NetworkStateField` + `defaults` in `network/state.ts`, instantiated via `IndexedState.fromObject` in `network-worker.ts` and `game-session/remote.ts`). Use directly in workers (never import `ui/framework.ts` in workers).
+- **Shared-memory debug stats:** `renderDebugStats` and `updateDebugStats` (`util/worker/debug-stats/{render,update}.ts`) are plain `SharedArrayBuffer`-backed collectors (not `State`), polled via `setInterval(..., 100)` in `ui/debug-info/index.ts`.
+- **`Variable` / `Transform` (`src/main/ui/framework`):** Main-thread, UI-scoped single-value signals with dynamic dependency tracking, glitch-free derived computation, microtask batching, and scoped disposal.
+- **Bridging into UI:** Use `observeField(state, key)` from `src/main/ui/signals` (passes `initialCall = false` because `.set()` throws during `DOMSetup` in `DEBUG`, and unsubscribes via `onDispose`). Use `intervalSignal(..., 50)` for `Atomics.load(canvas.getFrontendVariables(), ...)` in `entity-details`/`hover-details`.
 
 ## 2. Reactive Core & Lifecycle Rules
 
-- **Singleton root & synchronous initial mount:** `initRoot(init, className?)` initializes the single global UI root and runs `flush()` synchronously before returning the root `HTMLDivElement`, so the DOM is populated on first paint with no blank flash. `disposeRoot()` tears down the root and resets queues (useful for tests/teardown).
-- **Execution phases:**
-  - `DOMSetup` (inside `initRoot` or mounting a `ConditionalElement` branch): create `Variable`, `Transform`, `SideEffect`, `Element`, `MountNode`, `ConditionalElement`, and register `onDispose(cleanup)`. Calling `.get()` or `.set()` on signals throws in `DEBUG`.
-  - `Idle` (DOM event handlers, `setInterval`/`setTimeout`, `requestAnimationFrame`, external observers): call `signal.set(value)` directly—no wrapper needed. `.set()` updates immediately and schedules a single `queueMicrotask(flush)`. Calling `transform.get()` right after `.set()` lazily pulls the fresh value synchronously.
+- **Singleton root & sync mount:** `initRoot(init, className?)` creates the global root and runs `flush()` synchronously before returning the root `HTMLDivElement` (populated on first paint). `disposeRoot()` tears down the root and resets queues.
+- **Execution phases (`DEBUG` checks):**
+  - `DOMSetup` (`initRoot` or mounting a `ConditionalElement` branch): create signals/effects/elements and register `onDispose(cleanup)`. Calling `.get()` or `.set()` throws in `DEBUG`.
+  - `Idle` (DOM events, timers, RAF, external observers): `.set(value)` updates synchronously (no-op if `===`) and notifies listeners, which call `scheduleUpdate()` (`queueMicrotask(flush)` once if not already scheduled). Reading `transform.get()` lazily pulls fresh values synchronously.
   - `TransformUpdate` / `SinkUpdate`: calling `.set()` throws in `DEBUG`.
-- **Fail-fast exception stance:** This framework (like all of `barbet`) does not use exceptions for control flow. Exceptions are fatal and should crash the app—do not add `try/catch` recovery or rollback wrappers around user callbacks; represent expected failures with normal values (`null`/unions). Keep internal error messages lean (numeric phase codes are fine).
-- **Glitch-free acyclic `Transform`s:** Uses `Clean`/`Check`/`Dirty` + versioned pull-on-read and reusable double-buffered `Map` tracking (no per-update `Map` allocation). Equal values (`===`) suppress downstream recomputation and `SideEffect` runs. Cyclic transforms are unsupported.
-- **`SideEffect` per-run cleanup:** Return an optional `() => void` cleanup function from `SideEffect` to cancel timers/RAF/listeners before the next re-run *and* on scope disposal (see `animated-visibility.ts` and `TimesTable` in `debug-info/index.ts`). Non-function return values are ignored, so expression-bodied arrows are safe.
-- **Scoped disposal & `onDispose`:** Register custom teardown logic (`clearInterval`, `clearTimeout`, `cancelAnimationFrame`, external `removeEventListener`, `state.observe` cancelers) via `onDispose(fn)` during `DOMSetup`. Cleanups run in reverse registration order when the enclosing `ConditionalElement` branch (or root) disposes.
-- **`ConditionalElement(condition, body)`:**
-  - Uses a comment anchor node so branches mount/unmount/remount in exact sibling order (including nested conditionals).
-  - Flushes transforms and conditionals level-by-level by `depth` so unmounting a parent branch disposes child transforms/effects *before* they run (preventing zombie-child crashes when an outer nullable signal becomes `null`).
-  - All elements, event listeners, signals, nested conditionals, and `onDispose` hooks created inside `body()` are disposed automatically on unmount.
+- **Glitch-free acyclic `Transform`s:** Uses `Clean`/`Check`/`Dirty` + versioned pull-on-read and double-buffered `Map` tracking. Equal values (`===`) suppress downstream recomputation and `SideEffect` runs. Cyclic transforms are unsupported.
+- **`SideEffect` cleanup & `onDispose`:** Returning `() => void` from `SideEffect` cancels timers/RAF/listeners before re-run and on scope disposal (non-function returns are ignored). Register external teardowns via `onDispose(fn)` during `DOMSetup`; cleanups run in reverse order.
+- **`ConditionalElement(condition, body)`:** Uses a comment anchor node to preserve sibling order across mount/unmount/remount. Only `ConditionalElement` increments `depth + 1` (`MountNode` and `Element` keep `parent.depth`); branch `body()` runs in `Phase.DOMSetup` (restoring `Phase.TransformUpdate` during flush). `flush()` drains `dirtyTransformsByDepth[d]` then `dirtyConditionalsByDepth[d]` level-by-level before running `dirtySideEffects` (`SinkUpdate`), disposing child branches *before* their transforms/effects run (prevents zombie-child crashes).
+- **Fail-fast:** No `try/catch` recovery around UI callbacks (see `barbet/AGENTS.md`).
 
 ## 3. Authoring DOM Components
 
-- **Unified `MaybeSignal<T>` props:** `classNames` (`readonly string[]` for static classes, or `Record<string, MaybeSignal<boolean> | undefined>` for conditional/reactive classes), `textContent`, `attributes` values, and `style` values all accept either a static value or a `RoSignal`. Static values apply immediately without creating a `SideEffect`; signals create element-scoped `SideEffect`s.
-- **Element return values:** `Element(tag, options?, body?)` (and `Div`, `Span`, `Button`) returns the typed `HTMLElementTagNameMap[K]`. Use the returned reference when imperative access is needed (`AnimatedVisibility`, `<canvas>`, `TimesTable` cells).
-- **Never combine `textContent` with `body`:** Setting `textContent` wipes child DOM nodes (including `ConditionalElement` comment anchors); `DEBUG` throws immediately. For mixed text and elements (or explicit line breaks like `build-info-section.ts`), mount text nodes with `MountNode(document['createTextNode'](str))` alongside child elements (e.g. `Element('br')`).
-- **Events (`options.on`):**
-  - Accepts either `(event) => void` or `{ handler, passive?, capture?, once? }` for any event listed in `EVENT_NAMES` in `framework.ts` (`click`, `input`, `change`, `pointerdown`, `pointerup`, `pointermove`, `pointerleave`, `keydown`, `keyup`, `focus`, `blur`), automatically cleaned up via `removeEventListener` on dispose.
-  - Because `barbet` production builds run `mangleProps: /./`, `EVENT_NAMES` maps mangled keys back to real DOM event names without adding common words to `exclude-from-mangling.txt`. To support a new DOM event, add 1 entry to `EVENT_NAMES` in `framework.ts`.
-- **Attributes (`options.attributes`):**
-  - Accepts `Record<string, MaybeSignal<string | boolean | null> | undefined>`.
-  - `'value'` and `'checked'` assign to DOM properties (`el['value']`, `el['checked']`) so `<input>`/`<select>`/`<textarea>` remain live after user interaction.
-  - `false` and `null` call `removeAttribute`; `true` sets `''`; `undefined` is skipped.
-  - On `<input type="range">`, static `'type'`/`'min'`/`'max'`/`'step'` apply before reactive `'value'` flushes, avoiding browser `0..100` clamping.
-- **Styles & CSS variables (`options.style`):**
-  - Accepts `Record<string, MaybeSignal<string | null> | undefined>`, calling `style['setProperty'](k, v)` (or `removeProperty(k)` for `null`). Ideal for reactive `--_css_*` variables (e.g. `'--_css_progress'` in `Range`).
-- **SVGs & raw DOM nodes (`MountNode`):**
-  - Use `MountNode(node, body?)` for any `ChildNode` created outside `Element` (e.g. `document['createElementNS']('http://www.w3.org/2000/svg', ...)` in `svg.ts`, or `document['createTextNode'](...)`). It respects `ConditionalElement` anchors, removes `node` on branch unmount, and supports nested reactive children/cleanups via `body`.
+- **`MaybeSignal<T>` props:** `classNames` (`readonly string[]` or `Record<string, MaybeSignal<boolean> | undefined>`), `textContent`, `attributes` values, and `style` values accept static values or `RoSignal`s. Static values apply immediately without creating a `SideEffect`. In `DEBUG`, `classNames` tokens containing spaces throw.
+- **Element return values:** `Element(tag, options?, body?)` (and `Div`, `Span`, `Button`, `Br`) returns `HTMLElementTagNameMap[K]` for imperative refs (`AnimatedVisibility`, `<canvas>`, `TimesTable` cells).
+- **Never combine `textContent` with `body`:** Setting `textContent` wipes child nodes (including `ConditionalElement` anchors); `DEBUG` throws. For mixed text and elements (e.g. `build-info-section.ts`), use `MountNode(document['createTextNode'](str))` alongside child elements.
+- **Events (`options.on`):** Accepts `(event) => void` or `{ handler, passive?, capture?, once? }` for keys in `EVENT_NAMES` (`framework.ts`: `click`, `input`, `change`, `pointerdown`, `pointerup`, `pointermove`, `pointerleave`, `keydown`, `keyup`, `focus`, `blur`), auto-removed on dispose. Unlisted keys fall back to `?? key`, which gets mangled in production — add new DOM events to `EVENT_NAMES`.
+- **Attributes (`options.attributes`):** `'value'` and `'checked'` assign to DOM properties (`el['value']`, `el['checked']`). `false`/`null` call `removeAttribute`; `true` sets `''`; `undefined` is skipped. Static attributes apply during `DOMSetup` before reactive `'value'` flushes (prevents `<input type="range">` `0..100` clamping; see `RangeInput` in `ui/floating-preferences/index.ts`).
+- **Styles & CSS vars (`options.style`):** Calls `style['setProperty'](k, v)` (or `removeProperty(k)` for `null`). Use for reactive `--_css_*` variables (e.g. `'--_css_progress'` on the custom `Div` slider `Range` in `ui/preferences/helper-components.ts`).
+- **Raw DOM / SVG (`MountNode`):** Use `MountNode(node, body?)` for any `ChildNode` created outside `Element` (e.g. SVG elements in `svg.ts` or text nodes). Respects `ConditionalElement` anchors, removes `node` on unmount, and supports nested children/cleanups via `body`.
 
 ## 4. `mangleProps: /./` & CSS `_css_*` Guardrails (Production Safety)
 
-Production builds (`encytem/src/build/index.ts`) apply two aggressive passes that UI code must respect:
+Production builds (`encytem/src/build/index.ts`) run `mangleProps: /./` against `barbet/src/build/exclude-from-mangling.txt`, followed by `_css_*` token renaming:
 
-1. **Property mangling (`mangleProps: /./` against `barbet/src/build/exclude-from-mangling.txt`):**
-   - **Always quote keys** in `options.classNames` (`{ '_css_hover-details': true, '_css_hover-visible': sig }`), `options.attributes` (`{ 'type': 'range', 'min': '1', 'value': sig }`), and `options.style` (`{ '--_css_progress': sig }`). `barbet/.prettierrc.json` sets `"quoteProps": "preserve"`; unquoted keys get mangled in production and silently fail.
-   - **Bracket-quote DOM APIs** not listed in `exclude-from-mangling.txt`: `['textContent']`, `['className']`, `['appendChild']`, `['insertBefore']`, `['remove']`, `['parentNode']`, `['classList']['remove']`, `['classList']['contains']`, `['style']['setProperty']`, `['setAttribute']`, `['removeAttribute']`, `['createElementNS']`, `['createTextNode']`, `['createComment']`, `['target']`, `['value']`, `['offsetX']`, `['clientWidth']`, `document['body']`.
-   - Avoid unexcluded JS array/object methods like `Array.prototype.some` (use `for..of`), or add built-ins to `exclude-from-mangling.txt`.
-2. **CSS bundling & `_css_*` minification:**
-   - Every `.css` file under `barbet/src/main/` is automatically concatenated into `main.css` (no JS import required).
-   - In production, `encytem/src/build/index.ts` renames every `_css_<name>` token in `.css` and `.js` (including `--_css_<name>` CSS variables) using `/[^a-z0-9_-]/gi` as the token delimiter and generates short alphanumeric names (without hyphens, so unquoted JS object keys stay valid). Always write `_css_...` classes and `--_css_...` vars as **complete literal tokens**—never construct them dynamically via string concatenation. Prefer hyphenated `_css_*` names in `options.classNames` object keys so `esbuild --minify` keeps them quoted even on older un-rebuilt compiler images.
+1. **Quote object keys** in `options.classNames` (object form), `options.attributes`, and `options.style` (e.g. `{ '_css_hover-visible': sig }`, `{ 'type': 'range', 'value': sig }`, `{ '--_css_progress': sig }`). `barbet/.prettierrc.json` sets `"quoteProps": "preserve"`; unquoted keys are mangled and silently fail.
+2. **Bracket-quote unexcluded DOM/JS properties & methods** not in `barbet/src/build/exclude-from-mangling.txt`:
+   - **Must bracket-quote (NOT excluded):** `['textContent']`, `['className']`, `['appendChild']`, `['insertBefore']`, `['remove']`, `['parentNode']`, `['contains']` (e.g. `classList['contains']`), `['style']`, `['setProperty']`, `['removeProperty']`, `['setAttribute']`, `['removeAttribute']`, `['createElementNS']`, `['createTextNode']`, `['createComment']`, `['target']`, `['value']`, `['checked']`, `['offsetX']`, `['clientWidth']`, `document['body']`, `window['devicePixelRatio']`, `Map`/`Set` `['size']`, listener options `{ 'passive', 'capture', 'once' }`.
+   - **Safe unquoted (excluded):** `classList`, `add`, `toggle`, `createElement`, `addEventListener`, `removeEventListener`, `forEach`, `indexOf`, `splice`, `push`, `pop`, `keys`, `values`, `entries`, `isArray`, `length`, `has`, `get`, `set`, `delete`, `clear`.
+   - Avoid unexcluded JS methods like `Array.prototype.some` (use `for..of`), or add built-ins to `exclude-from-mangling.txt`.
+3. **CSS bundling & `_css_*` minification:**
+   - All `.css` files under `barbet/src/main/` are automatically concatenated into `main.css` (no JS import needed).
+   - In production, `encytem/src/build/index.ts` scans `.css` and `.js` via `indexOf('_css_')` and renames every `_css_<name>` substring (including `--_css_<name>` and occurrences in comments/strings) delimited by `/[^a-z0-9_-]/gi` to short `[a-z][a-z0-9]*` identifiers. Always write `_css_*` classes and `--_css_*` vars as **complete literal tokens** — never build them via string concatenation.
 
-## 5. Verification Checklist
+## 5. Verification
 
-Follow `barbet-build-and-verify` after UI edits:
-1. Format touched files with `prettier --config /workspaces/wonder/barbet/.prettierrc.json --write ...` and run `tsc --noEmit` (expect 0 errors).
-2. Bundle entrypoints (`main.ts` and workers) with `esbuild`.
-3. For non-trivial UI or framework changes, run a headless Node test script in **three modes**—`DEBUG=true`, `DEBUG=false`, and a minified `mangleProps: /./` pass using `barbet/src/build/exclude-from-mangling.txt`—to catch mangling regressions that only appear in production.
+Follow `barbet-build-and-verify` for formatting, `tsc --noEmit`, and bundling. For non-trivial UI or `framework.ts` changes, also run a headless Node test script in **three modes** — `DEBUG=true`, `DEBUG=false`, and a minified `mangleProps: /./` pass using `barbet/src/build/exclude-from-mangling.txt` — to catch mangling regressions that only appear in production.

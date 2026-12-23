@@ -8,79 +8,75 @@ description: >-
 
 # Wonder `.2bc.json` Enum Compiler
 
+For host NVM setup, `prettier` / `tsc --noEmit`, and `mangleProps: /./` rules, see **`barbet-build-and-verify`**.
+
 ## Key Files
 
-- **Compiler:** `encytem/src/build/compile-enums.ts` (uses only Node built-ins `child_process` & `fs/promises`; baked into Docker image by `encytem/compiler.Dockerfile`)
-- **Schema:** `barbet/enum-schema.json` (mapped to `**/*.2bc.json` in `.vscode/settings.json`; do not add `"$schema"` inside `.2bc.json` files)
-- **Prod mangling allowlist:** `barbet/src/build/exclude-from-mangling.txt`
-- **Examples:**
+- **Compiler:** `encytem/src/build/compile-enums.ts` (uses only Node built-ins `child_process`, `fs/promises`, `path`; executes `await doEnumCompilation()` at top level; baked to `/tmp/compiled-builder/compile-enums.mjs` by `encytem/compiler.Dockerfile`).
+- **Schema:** `barbet/enum-schema.json` (mapped to `**/*.2bc.json` in `.vscode/settings.json`; the `"$schema"` key is allowed by the schema via `"$schema": true`, though existing `.2bc.json` files omit it).
+- **Representative examples (9 total `*.2bc.json` in `barbet/src/`):**
   - `barbet/src/main/game-state/world/block.2bc.json` -> `block.ts` (`add-size`, `convert-hex-colors`)
-  - `barbet/src/main/game-state/entities/kind.2bc.json` -> `kind.ts` (`#comment`, `@store` array, `reverse-mapping`, `all-values`)
+  - `barbet/src/main/game-state/entities/kind.2bc.json` -> `kind.ts` (`#comment`, `@store` array, `value-identifier`, `reverse-mapping`, `all-values`)
   - `barbet/src/main/game-state/entities/activities/activities.2bc.json` -> `index.ts` (`#Group` + `import-prefix`)
-  - `barbet/src/main/game-state/entities/stores/steve-animation-id.2bc.json` -> `steve-animation-id.ts` (`add-size`, numeric & boolean primitive getters)
+  - `barbet/src/main/game-state/foliage/foliage.2bc.json` -> `index.ts` (`export-all-values`, `bit-size`, `@` imports from `@3d/*`)
+  - `barbet/src/main/game-state/entities/stores/steve-animation-id.2bc.json` -> `steve-animation-id.ts` (`add-size`, numeric & boolean getters)
+  - Also: `items/items.2bc.json`, `entities/occupations/occupations.2bc.json`, `util/worker/debug-stats/{draw-phase,update-phase}.2bc.json`.
 
 ## `.2bc.json` Format Reference
 
 Top-level object (`additionalProperties: false`):
 
-- `name` _(string, required)_: Name of emitted `export const enum <name>`.
-- `output-file` _(string, optional)_: Output `.ts` basename in same directory (defaults to filename before first `.`).
-- `add-size` _(boolean, optional)_: Appends `SIZE,` as final enum member. Cannot be `true` when `bit-mapping` is used (compile-time error).
-- `export-all-values` _(string, optional)_: Exported TypeScript constant name emitting `export const <Name>: readonly <Enum>[] = [...]` containing every valid enum member in declaration order (recommended for iterating over bit-mapped/sparse enums instead of `0 .. SIZE - 1`).
-- `bit-size` _(integer 1..32, optional; required when `bit-mapping` is present)_: Enforces that all enum values fit within `bit-size` bits (`0 .. 2^bit-size - 1`).
-- `bit-mapping` _(object, optional, `minProperties: 1`, `additionalProperties: false`)_: Maps boolean entry fields to dedicated bit positions (0-indexed from LSB / right). Each key is an exported TypeScript bitmask constant name (e.g. `"FOLIAGE_TREE_MASK": { "field": "is-tree", "bit": 4 }`), emitting `export const <MaskName> = 0b...`:
-  - Entry fields omitted on an enum member default to `false` (bit `0`); non-boolean values throw at compile time.
-  - Remaining unmapped bits are allocated sequentially per unique flag combination (scattered LSB-to-MSB across free bit positions) and validated against overflow.
-  - Enum members are emitted with explicit binary literals padded to `bit-size` (e.g. `OakTree = 0b10000`).
-  - Default `"getter"` functions for a bit-mapped field (without an explicit `if-invalid-enum`) are optimized to `(value & <MaskName>) !== 0` instead of a `switch`. Getters with explicit `if-invalid-enum`, `"reverse-mapping"`, or `"all-values"` treat omitted bit-mapped fields as `false`.
-- `values` _(object, required)_: Enum entries in declaration order (`0, 1, ...`). **Never reorder** persisted/serialized enums (e.g. `BlockId`).
+- `name` _(string, required)_: Emits `export const enum <name>`.
+- `output-file` _(string, optional)_: Output `.ts` basename in the same directory; defaults to basename before the **first** `.` (so `foo.bar.2bc.json` emits `foo.ts` unless `output-file` is set).
+- `add-size` _(boolean, optional)_: Appends `SIZE,` as final enum member. Cannot be `true` with `bit-mapping`.
+- `export-all-values` _(string, optional)_: Emits `export const <Name>: readonly <Enum>[] = [...]` in declaration order (preferred for iterating sparse/bit-mapped enums). Cannot collide with `name`, getter names, or `bit-mapping` mask names.
+- `bit-size` _(integer 1..32, optional; required with `bit-mapping`)_: Asserts enum values fit in `0 .. 2^bit-size - 1`.
+- `bit-mapping` _(object, optional, `minProperties: 1`, `additionalProperties: false`)_: Supported by compiler and schema (**no current `.2bc.json` uses it**; `foliage.2bc.json` removed its `FOLIAGE_IS_TREE_MASK` rule in `0bb038f`). Maps boolean entry fields to dedicated LSB-indexed bits, e.g. (with `bit-size: 5`) `"MY_FLAG_MASK": { "field": "is-special", "bit": 4 }` -> `export const MY_FLAG_MASK = 0b10000`:
+  - Mask names must match `/^[A-Za-z_$][A-Za-z0-9_$]*$/` and cannot collide with `name`, getter names, or `export-all-values`; `field` cannot start with `@`/`#`; no duplicate `field` or `bit`; `bit` in `[0, bit-size - 1]`.
+  - Omitted entry fields default to `false` (bit `0`); non-boolean values throw. Remaining free bits are allocated LSB-to-MSB per unique flag combination and checked for overflow; members emit padded `0b...` literals.
+  - Default `"getter"` without explicit `if-invalid-enum` emits `(value & <MaskName>) !== 0`. Explicit `if-invalid-enum`, `"reverse-mapping"`, or `"all-values"` emit switch/array code treating omitted bit-mapped fields as `false`. `convert-hex-colors: true` throws on bit-mapped fields.
+- `values` _(object, required)_: Declaration-ordered enum entries (`0, 1, ...`). **Never reorder** persisted/serialized enums (e.g. `BlockId`).
   - **Flat entry** `"Member": { ... }`:
     - `"#comment"`: Emits `/** ... */` JSDoc above member.
     - Primitive field `"key": string | number | boolean`.
-    - Import field `"@key"`: Single import object or array of import objects (**arrays only support import objects, not primitives**):
-      - `{ "from": "./mod", "property": "fn" }` -> `import * as <alias> from './mod'` and emits `<alias>.fn` (`property` supports dotted paths like `"AttrType.UByte"`; `property: null` or `""` imports default).
+    - Import field `"@key"`: Import object or array of import objects (arrays reject primitives):
+      - `{ "from": "./mod", "property": "fn" }` -> `import * as <alias> from './mod'` and emits `<alias>.fn` (`"property"` is required as `string | null` — omitting it fails both schema and compiler; supports dotted paths like `"FoliageStageMode.Growth"`; `property: null` or `""` emits a **default** import `import <alias> from './mod'`).
       - `{ "default-from": "./mod" }` -> `import <alias> from './mod'` and emits `<alias>`.
-      - Duplicate import paths are deduplicated per output file.
-  - **Grouped entry** `"#Prefix": { "import-prefix": "./dir/", "values": { "Child": { ... } } }`:
-    - Emits `Prefix_Child` and prepends `import-prefix` to `from`/`default-from`. (`#comment` is supported on grouped children as well.)
+      - Imports are deduplicated **solely by `modulePath`** (mixing default and namespace imports from the exact same path reuses the first import's style/alias).
+  - **Grouped entry** `"#Prefix": { "import-prefix": "./dir/", "values": { "Child": { ... } } }`: Emits `Prefix_Child` and prepends `import-prefix` to `from`/`default-from`; `#comment` works on children.
 - `getters` _(object, optional, `additionalProperties: false`)_:
-  - `field` _(string, required)_: Reads `entry[field] ?? entry["@" + field]` (`@` prefix optional).
+  - `field` _(string, required)_: Reads `entry[field] ?? entry["@" + field]` (`@` prefix optional). Still required for `value-identifier` (existing files pass `""`).
   - `type` _(optional, default `"getter"`)_:
-    - `"getter"`: `(value: <Enum>) => ...` via `switch (value)`.
-    - `"reverse-mapping"`: `(value: unknown) => <Enum>[]` inverting field values (including array items) back to matching enum members.
-    - `"all-values"`: `() => [...]` returning unique values deduplicated via `Set<string>`.
-    - `"value-identifier"`: `(value: <Enum>) => '<MemberName>'` returning the enum member's identifier string.
-  - `if-invalid-enum` _(optional, default `"throw"`)_: `"throw"` | `"return-null"` | `"return-undefined"` (ignored for `"all-values"`).
-  - `convert-hex-colors` _(boolean, optional)_: Validates `/^#[0-9a-fA-F]{6}$/` strings and emits lowercase `0xrrggbb` integer literals (works with all getter types; throws at compile time on invalid values).
+    - `"getter"`: `(value: <Enum>) => ...` via `switch (value)` (merges duplicate return expressions into fall-through `case` labels).
+    - `"reverse-mapping"`: `(value: unknown) => <Enum>[]` inverting field values (including array items).
+    - `"all-values"`: `() => [...]` deduplicated via `Set<string>`.
+    - `"value-identifier"`: `(value: <Enum>) => '<MemberName>'`.
+  - `if-invalid-enum` _(optional, default `"throw"`)_: `"throw"` | `"return-null"` | `"return-undefined"` (ignored by `"all-values"`).
+  - `convert-hex-colors` _(boolean, optional)_: Validates `/^#[0-9a-fA-F]{6}$/` only (no 3-digit/alpha) and emits lowercase `0xrrggbb` literals.
 
-## Compiling `.2bc.json`
+## Isolated Single-File Compilation
 
-`compile-enums.ts` runs natively on **Node 24+** (type-stripping; on this host load NVM with `source "$HOME/.nvm/nvm.sh"` since non-interactive shells don't source `~/.bashrc`) with no `node_modules` required.
+`compile-enums.ts` scans **all** `src/**/*.2bc.json` under `cwd`, writes multi-line TS with semicolons, then runs `npx --no-install prettier --write <outputPath>` (ignoring errors). Running it inside `barbet/` overwrites unrelated generated files; running it in `/tmp` without `.prettierrc.json` may invoke a globally cached Prettier with default rules (adding semicolons). Always isolate and reformat with `barbet/.prettierrc.json`:
 
-### Pitfall: Avoid Clobbering Prettier Formatting on Other Files
+```bash
+# Run from repo root:
+source "$HOME/.nvm/nvm.sh"
+COMPILER="$PWD/encytem/src/build/compile-enums.ts"
+TMP=$(mktemp -d /tmp/compile-2bc.XXXXXX)
+mkdir -p "$TMP/src" && \
+cp barbet/src/path/to/file.2bc.json "$TMP/src/" && \
+(cd "$TMP" && node "$COMPILER") && \
+cp "$TMP/src/<output-file>.ts" barbet/src/path/to/<output-file>.ts && \
+rm -rf "$TMP" && \
+npx --yes prettier --config barbet/.prettierrc.json --write barbet/src/path/to/<output-file>.ts
+```
 
-`compile-enums.ts` scans **all** `src/**/*.2bc.json` under `cwd` and invokes `npx --no-install prettier --write <file>`, silently ignoring errors if Prettier is missing. Running it directly in `barbet/` without Prettier locally installed overwrites all generated `.ts` files with single-line unformatted output.
+## Pitfalls & Schema Quirks
 
-- **If Prettier is installed locally (or inside Docker):**
-  ```bash
-  source "$HOME/.nvm/nvm.sh" && cd barbet && node ../encytem/src/build/compile-enums.ts
-  ```
-- **Single-file isolated compile from repo root (recommended on host):**
-  ```bash
-  source "$HOME/.nvm/nvm.sh"
-  COMPILER="$PWD/encytem/src/build/compile-enums.ts"
-  rm -rf /tmp/compile-2bc && mkdir -p /tmp/compile-2bc/src && \
-  cp barbet/src/path/to/file.2bc.json /tmp/compile-2bc/src/ && \
-  (cd /tmp/compile-2bc && node "$COMPILER") && \
-  cp /tmp/compile-2bc/src/<output-file>.ts barbet/src/path/to/<output-file>.ts && \
-  rm -rf /tmp/compile-2bc && \
-  npx --yes prettier --config barbet/.prettierrc.json --write barbet/src/path/to/<output-file>.ts
-  ```
-
-## Pitfalls & Verification
-
-1. **Do NOT use `"type": "all-values"` for enum-indexed tables** (e.g., shader lookup arrays): `Set` deduplication collapses duplicate values and shifts indices. Use `"add-size": true` and iterate `for (let id = 0; id < Enum.SIZE; id++)` calling the getter.
-2. **Keep schema and compiler in sync:** Whenever adding a new `.2bc.json` option in `encytem/src/build/compile-enums.ts`, add it to `barbet/enum-schema.json` too.
-3. **Docker `dev-compiler` rebuild:** `encytem/compiler.Dockerfile` bakes `compile-enums.ts` at image build time — remind the user to rebuild the container after modifying `compile-enums.ts`.
-4. **Prod property mangling:** `encytem/src/build/index.ts` runs esbuild with `mangleProps: /./` using `barbet/src/build/exclude-from-mangling.txt`. Avoid unlisted built-in properties in callers (e.g., do not use `Array.from`; use plain loops or allowlisted methods/bracket notation).
-5. **Verify:** Run `source "$HOME/.nvm/nvm.sh" && cd barbet && npx --yes -p typescript tsc --noEmit` and check `git status` to ensure no unrelated generated `.ts` files were reformatted.
+1. **Never use `"type": "all-values"` for enum-indexed tables:** `Set` deduplication collapses duplicates and shifts indices. Use `add-size: true` (`0 .. Enum.SIZE - 1`) or `export-all-values`.
+2. **Schema vs. compiler drift:**
+   - `barbet/enum-schema.json` writes `"minItems": 1` (typo for `minLength`) on `"output-file"`; compiler only checks `typeof === 'string'`.
+   - For `#Prefix` groups, the schema **requires** `"import-prefix"` and `"values": { "type": "object" }`, but puts `"^@.*$"`, `"^@@.*$"`, `"^[^@].*$"`, and `"^#comment$"` directly under `"^values$"` without `"patternProperties"` or child-member nesting, so JSON Schema draft-07 silently ignores them (compiler defaults missing `import-prefix` to `''`, ignores `@@`, and accepts arrays in grouped `@field` values). Follow the flat-entry shape inside grouped `values`.
+   - `getters` keys are not validated for identifier syntax or collisions against `name` (though `export-all-values` and `bit-mapping` check collisions against getter names).
+3. **Keep schema, compiler, and Docker image in sync:** Update `barbet/enum-schema.json` alongside `compile-enums.ts`, and remind the user to rebuild the `dev-compiler` image (`encytem/compiler.Dockerfile` bakes `compile-enums.mjs` at build time).
+4. **Verify:** Run `source "$HOME/.nvm/nvm.sh" && cd barbet && npx --yes -p typescript tsc --noEmit` and check `git status` to confirm no unrelated generated `.ts` files changed.
