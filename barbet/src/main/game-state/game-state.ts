@@ -16,7 +16,6 @@ import { FoliageIndex } from './foliage-index'
 import { PASS, SERIALIZE } from './game-state-piece'
 import { GroundItemsIndex } from './ground-items-index'
 import { execute, ScheduledAction } from './scheduled-actions'
-import { SurfaceResourcesIndex } from './surface-resources/surface-resources-index'
 import { TileMetaDataIndex } from './tile-meta-data-index'
 import { TileReservations } from './tile-reservations'
 import { World } from './world/world'
@@ -28,7 +27,6 @@ export interface GameState {
   readonly foliage: FoliageIndex
   readonly entities: GeneralEntityStoreReadonly
   readonly tileMetaDataIndex: TileMetaDataIndex
-  readonly surfaceResources: SurfaceResourcesIndex
   readonly tileReservations: TileReservations
 
   readonly currentTick: number
@@ -49,7 +47,6 @@ export const createGameStateForRenderer = (object: any): GameState => {
     foliage: FoliageIndex.fromReceived(object.foliage),
     entities: createEntityStore(true, { rendererReceived: object.entities }),
     tileMetaDataIndex: TileMetaDataIndex.fromReceived(object.tileMetaDataIndex),
-    surfaceResources: SurfaceResourcesIndex.fromReceived(object.surfaceResources),
     tileReservations: TileReservations.fromReceived(object.tileReservations, metaData),
 
     get currentTick(): number {
@@ -70,7 +67,6 @@ export class GameStateImplementation implements GameState {
     public readonly entities: GeneralEntityStore,
     public readonly tileMetaDataIndex: TileMetaDataIndex,
     public readonly delayedComputer: DelayedComputer,
-    public readonly surfaceResources: SurfaceResourcesIndex,
     public readonly tileReservations: TileReservations,
     public readonly seededRandom: SeededRandom,
     private readonly mutex: GameMutex,
@@ -87,7 +83,6 @@ export class GameStateImplementation implements GameState {
     entities: GeneralEntityStore,
     tileMetaDataIndex: TileMetaDataIndex,
     delayedComputer: DelayedComputer,
-    surfaceResources: SurfaceResourcesIndex,
     seededRandom: SeededRandom,
     mutex: GameMutex,
   ): GameStateImplementation {
@@ -100,7 +95,6 @@ export class GameStateImplementation implements GameState {
       entities,
       tileMetaDataIndex,
       delayedComputer,
-      surfaceResources,
       TileReservations.createNew(metaData),
       seededRandom,
       mutex,
@@ -119,7 +113,6 @@ export class GameStateImplementation implements GameState {
       createEntityStore(false, { serializedState: object['entities'] }),
       tileMetaDataIndex,
       deserializeDelayedComputer(object['delayedComputer'], delayedComputerEngine),
-      SurfaceResourcesIndex.deserialize(object['surfaceResources']),
       TileReservations.deserialize(object['tileReservations'], metaData),
       SeededRandom.fromSeed(object['random']),
       mutex,
@@ -133,7 +126,6 @@ export class GameStateImplementation implements GameState {
       groundItems: this.groundItems[PASS](),
       foliage: this.foliage[PASS](),
       entities: this.entities[PASS](),
-      surfaceResources: this.surfaceResources.pass(),
       tileMetaDataIndex: this.tileMetaDataIndex.pass(),
       tileReservations: this.tileReservations[PASS](),
     }
@@ -147,7 +139,6 @@ export class GameStateImplementation implements GameState {
       'groundItems': this.groundItems[SERIALIZE](),
       'foliage': this.foliage[SERIALIZE](),
       'entities': this.entities[SERIALIZE](),
-      'surfaceResources': this.surfaceResources.serialize(),
       'tileMetaDataIndex': this.tileMetaDataIndex.serialize(),
       'tileReservations': this.tileReservations[SERIALIZE](),
       'delayedComputer': this.delayedComputer.serialize(),

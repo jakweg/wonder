@@ -10,7 +10,6 @@ import { ArrayEncodingType, setArrayEncodingType } from '@utils/persistence/seri
 import { UpdateDebugDataCollector } from '@utils/worker/debug-stats/update'
 import { FoliageIndex } from '../foliage-index'
 import { GroundItemsIndex } from '../ground-items-index'
-import { SurfaceResourcesIndex } from '../surface-resources/surface-resources-index'
 import { TileMetaDataIndex } from '../tile-meta-data-index'
 import { fillEmptyWorldWithDefaultData } from './generator/example-world-creator'
 import { WorldSizeLevel } from './size'
@@ -25,7 +24,6 @@ export const createEmptyGame = (mutex: GameMutex, delayedComputerEngine: Engine)
   const tileMetaDataIndex = TileMetaDataIndex.createNew(world.sizeLevel, world.rawHeightData)
   const delayedComputer = createNewDelayedComputer(delayedComputerEngine)
   const entities = createEntityStore(false, null)
-  const resources = SurfaceResourcesIndex.createNew(world.sizeLevel)
   const random = SeededRandom.fromSeed(1)
   const gameState = GameStateImplementation.createNew(
     world,
@@ -34,7 +32,6 @@ export const createEmptyGame = (mutex: GameMutex, delayedComputerEngine: Engine)
     entities,
     tileMetaDataIndex,
     delayedComputer,
-    resources,
     random,
     mutex,
   )

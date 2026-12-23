@@ -75,36 +75,3 @@ void main() {
 	finalColor1 = v_color1;
 }
 `
-
-export function calculateNormals(
-  elements: Uint16Array | Uint8Array,
-  vertexes: Float32Array,
-  vertexSize: number,
-  normalsOffset: number,
-): void {
-  for (let i = 0, l = elements.length; i < l;) {
-    const a = elements[i++]!
-    const b = elements[i++]!
-    const c = elements[i++]!
-
-    const aIndex = a * vertexSize
-    const ax = vertexes[aIndex]!
-    const ay = vertexes[aIndex + 1]!
-    const az = vertexes[aIndex + 2]!
-
-    const bIndex = b * vertexSize
-    const bx = vertexes[bIndex]!
-    const by = vertexes[bIndex + 1]!
-    const bz = vertexes[bIndex + 2]!
-
-    const cIndex = c * vertexSize
-
-    const nx = ay * bz - az * by
-    const ny = az * bx - ax * bz
-    const nz = ax * by - ay * bx
-
-    vertexes[cIndex + normalsOffset] = -Math.min(1, Math.max(-1, nx))
-    vertexes[cIndex + normalsOffset + 1] = Math.min(1, Math.max(-1, ny))
-    vertexes[cIndex + normalsOffset + 2] = -Math.min(1, Math.max(-1, nz))
-  }
-}
