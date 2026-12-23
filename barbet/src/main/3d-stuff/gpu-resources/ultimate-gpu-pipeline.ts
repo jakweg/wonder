@@ -650,10 +650,9 @@ function createPrograms<S extends AnySpec<S>>(
 
       gl.useProgram(program)
       for (const jsName of Object.keys(description.textureSamplers ?? {})) {
-        const glslName = makeGlslNameValid(jsName)
-        const location = uniforms[glslName]
+        const location = uniforms[jsName]
         if (!location) {
-          console.warn('texture', jsName, 'or', glslName, 'is declared, but not used')
+          console.warn('texture', jsName, 'or', makeGlslNameValid(jsName), 'is declared, but not used')
           continue
         }
         const bindingPoint = (textures[jsName]?.spec as TextureSpecification)?.textureSlot
