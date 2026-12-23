@@ -5,8 +5,7 @@ import {
   TerrainHeightMultiplierUniform,
   WorldSizeInChunksUniform,
 } from '@3d/common-shader'
-import { AttrType } from '@3d/gpu-resources/program'
-import { createFromSpec, Spec } from '@3d/gpu-resources/ultimate-gpu-pipeline'
+import { AttrType, createFromSpec, Spec } from '@3d/gpu-resources/ultimate-gpu-pipeline'
 import { TextureSlot } from '@3d/texture-slot-counter'
 import { BlockId, getBlockColor } from '@game/world/block'
 import { GENERIC_CHUNK_SIZE } from '@game/world/size'
