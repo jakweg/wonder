@@ -108,9 +108,14 @@ const createBerryBushStage2 = (): BakedFoliageGeometry => {
         BERRY_MAIN,
         BERRY_BRIGHT,
         ww,
+        { omitInner: true },
       ),
-      cardinalBoxSpan(box, dir, 0, 0, face, face + 0.72, b2a, b2b, y - 1.67, y - 0.57, BERRY_DEEP, BERRY_MAIN, ww),
-      cardinalBoxSpan(box, dir, 0, 0, face, face + 0.648, b3a, b3b, y + 0.47, y + 1.47, BERRY_BRIGHT, BERRY_SHINE, ww),
+      cardinalBoxSpan(box, dir, 0, 0, face, face + 0.72, b2a, b2b, y - 1.67, y - 0.57, BERRY_DEEP, BERRY_MAIN, ww, {
+        omitInner: true,
+      }),
+      cardinalBoxSpan(box, dir, 0, 0, face, face + 0.648, b3a, b3b, y + 0.47, y + 1.47, BERRY_BRIGHT, BERRY_SHINE, ww, {
+        omitInner: true,
+      }),
     )
   }
 

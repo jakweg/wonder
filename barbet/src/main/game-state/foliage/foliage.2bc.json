@@ -25,12 +25,12 @@
       }
     },
     "Grass": {
-      "#comment": "Wild grass tuft",
+      "#comment": "Wild grass variants (short sparse, short patchy, classic, tall lush)",
       "display-name": "Grass",
-      "max-growth-stage": 0,
+      "max-growth-stage": 3,
       "@stage-mode": {
         "from": "./stage-mode",
-        "property": "FoliageStageMode.Growth"
+        "property": "FoliageStageMode.Variant"
       },
       "@stage-geometries": {
         "from": "@3d/foliage/models/grass",
@@ -245,6 +245,74 @@
       },
       "@variation-profile": {
         "from": "@3d/foliage/models/stone",
+        "property": "variationProfile"
+      }
+    },
+    "Fern": {
+      "#comment": "Woodland shade fern variants",
+      "display-name": "Fern",
+      "max-growth-stage": 3,
+      "@stage-mode": {
+        "from": "./stage-mode",
+        "property": "FoliageStageMode.Variant"
+      },
+      "@stage-geometries": {
+        "from": "@3d/foliage/models/fern",
+        "property": "stageGeometries"
+      },
+      "@variation-profile": {
+        "from": "@3d/foliage/models/fern",
+        "property": "variationProfile"
+      }
+    },
+    "Pumpkin": {
+      "#comment": "Decorative harvest pumpkin variants",
+      "display-name": "Pumpkin",
+      "max-growth-stage": 3,
+      "@stage-mode": {
+        "from": "./stage-mode",
+        "property": "FoliageStageMode.Variant"
+      },
+      "@stage-geometries": {
+        "from": "@3d/foliage/models/pumpkin",
+        "property": "stageGeometries"
+      },
+      "@variation-profile": {
+        "from": "@3d/foliage/models/pumpkin",
+        "property": "variationProfile"
+      }
+    },
+    "BlueFlower": {
+      "#comment": "Blue and purple wildflower variants",
+      "display-name": "Blue Flower",
+      "max-growth-stage": 3,
+      "@stage-mode": {
+        "from": "./stage-mode",
+        "property": "FoliageStageMode.Variant"
+      },
+      "@stage-geometries": {
+        "from": "@3d/foliage/models/blue-flower",
+        "property": "stageGeometries"
+      },
+      "@variation-profile": {
+        "from": "@3d/foliage/models/blue-flower",
+        "property": "variationProfile"
+      }
+    },
+    "Cattail": {
+      "#comment": "Waterside cattail and marsh reed variants",
+      "display-name": "Cattail",
+      "max-growth-stage": 3,
+      "@stage-mode": {
+        "from": "./stage-mode",
+        "property": "FoliageStageMode.Variant"
+      },
+      "@stage-geometries": {
+        "from": "@3d/foliage/models/cattail",
+        "property": "stageGeometries"
+      },
+      "@variation-profile": {
+        "from": "@3d/foliage/models/cattail",
         "property": "variationProfile"
       }
     }

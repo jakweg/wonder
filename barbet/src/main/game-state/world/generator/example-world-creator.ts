@@ -200,7 +200,7 @@ const placeDebugFeatures = (game: GameStateImplementation) => {
   groundItems.setTileItems(3, 3, ItemType.Hay, 2)
 
   // Showcase every foliage species, growth stage, and visual variant for quick review
-  for (let x = 4; x <= 6; x++) foliage.setFoliage(x, 4, FoliageType.Grass)
+  placeFoliageStages(foliage, FoliageType.Grass, [3, 4, 5, 6], 4)
   for (let i = 0; i < 8; i++) foliage.setFoliage(3 + (i & 3), 5 + (i >> 2), FoliageType.Mushroom, i)
   placeFoliageStages(foliage, FoliageType.OakTree, [8, 11, 14, 18], 4)
   placeFoliageStages(foliage, FoliageType.Cactus, [11, 13, 15, 17, 19], 16)
@@ -214,12 +214,21 @@ const placeDebugFeatures = (game: GameStateImplementation) => {
   }
 
   placeFoliageStages(foliage, FoliageType.BerryBush, [4, 6, 8], 21)
+  placeFoliageStages(foliage, FoliageType.BlueFlower, [21, 23, 25, 27], 3)
   placeFoliageStages(foliage, FoliageType.RedFlower, [21, 23, 25, 27], 5)
   placeFoliageStages(foliage, FoliageType.YellowFlower, [21, 23, 25, 27], 7)
   placeFoliageStages(foliage, FoliageType.BirchTree, [13, 16, 19, 23], 22)
+  placeFoliageStages(foliage, FoliageType.Fern, [12, 14, 16, 18], 24)
+  placeFoliageStages(foliage, FoliageType.Pumpkin, [18, 20, 22, 24], 27)
   // PineTree stages (0..3) on Snow + one mature PineTree on Grass for comparison
   placeFoliageStages(foliage, FoliageType.PineTree, [5, 8, 11, 15], 26)
   foliage.setFoliage(25, 26, FoliageType.PineTree, 3)
+
+  // Cattail variants (0..3) along north water bank + small clustered stand on west shore
+  placeFoliageStages(foliage, FoliageType.Cattail, [5, 7, 9, 11], 2)
+  foliage.setFoliage(2, 6, FoliageType.Cattail, 0)
+  foliage.setFoliage(2, 7, FoliageType.Cattail, 1)
+  foliage.setFoliage(2, 8, FoliageType.Cattail, 3)
 
   // SmallStones variants (0..3) on Grass + one on Sand for comparison
   placeFoliageStages(foliage, FoliageType.SmallStones, [4, 6, 8, 10], 23)
@@ -495,11 +504,22 @@ const placeBiomeFoliage = (game: GameStateImplementation, biomeMap: Uint8Array):
   const maxBerryStage = getFoliageMaxGrowthStage(FoliageType.BerryBush)
   const maxWheatStage = getFoliageMaxGrowthStage(FoliageType.Wheat)
   const mushroomVariantCount = getFoliageMaxGrowthStage(FoliageType.Mushroom) + 1
+  const fernVariantCount = getFoliageMaxGrowthStage(FoliageType.Fern) + 1
+  const pumpkinVariantCount = getFoliageMaxGrowthStage(FoliageType.Pumpkin) + 1
+  const cattailVariantCount = getFoliageMaxGrowthStage(FoliageType.Cattail) + 1
   const cactusVariantCount = getFoliageMaxGrowthStage(FoliageType.Cactus) + 1
+  const wildflowerTypes: readonly FoliageType[] = [
+    FoliageType.RedFlower,
+    FoliageType.YellowFlower,
+    FoliageType.BlueFlower,
+  ]
   const meadowNoise = makeNoise2D(67890)
   const mushroomNoise = makeNoise2D(98765)
+  const fernNoise = makeNoise2D(46821)
   const flowerNoise = makeNoise2D(71717)
   const wheatNoise = makeNoise2D(83838)
+  const pumpkinNoise = makeNoise2D(39157)
+  const cattailNoise = makeNoise2D(44777)
   const treeShade = new Uint8Array(blocksPerAxis * blocksPerAxis)
 
   // Pass 1: Oak & Birch woodland groves in Forest, Pine evergreen groves in Snowy
@@ -594,13 +614,57 @@ const placeBiomeFoliage = (game: GameStateImplementation, biomeMap: Uint8Array):
     pickStage: () => Math.min(pickBerryBushStage(seededRandom.next()), maxBerryStage),
   })
 
-  // Pass 4: Shaded Forest mushrooms, sunlit wild wheat pockets, wildflower drifts, and meadow grass
+  // Pass 4: Shoreline cattails & marsh reeds bordering Water in Forest & Desert low banks
+  for (let z = 1; z < blocksPerAxis - 1; z++) {
+    const rowOffset = z * blocksPerAxis
+    const zCattail = z * 0.11
+    for (let x = 1; x < blocksPerAxis - 1; x++) {
+      const biome = biomeMap[rowOffset + x]!
+      if (biome !== BiomeId.Forest && biome !== BiomeId.Desert) continue
+      if (foliage.hasFoliage(x, z) || groundItems.hasItem(x, z) || !isTerrainValidForFoliage(world, x, z)) continue
+      if (world.getHighestBlockHeight_unsafe(x, z) > 5) continue
+
+      const touchesWater =
+        world.getBlock_unsafe(x + 1, z) === BlockId.Water ||
+        world.getBlock_unsafe(x - 1, z) === BlockId.Water ||
+        world.getBlock_unsafe(x, z + 1) === BlockId.Water ||
+        world.getBlock_unsafe(x, z - 1) === BlockId.Water
+      if (!touchesWater) continue
+
+      const marsh = cattailNoise(x * 0.11, zCattail)
+      const chance =
+        biome === BiomeId.Forest
+          ? marsh > 0.25
+            ? 0.58
+            : marsh > -0.05
+              ? 0.24
+              : 0.04
+          : marsh > 0.35
+            ? 0.26
+            : marsh > 0.1
+              ? 0.08
+              : 0
+      if (chance > 0 && seededRandom.next() < chance) {
+        const variant = pickClusteredVariant(
+          hashGridCell(Math.floor(x / 5), Math.floor(z / 5)),
+          cattailVariantCount,
+          0.65,
+          seededRandom,
+        )
+        foliage.setFoliage(x, z, FoliageType.Cattail, variant)
+      }
+    }
+  }
+
+  // Pass 5: Shaded Forest mushrooms & ferns, sunlit wild wheat & pumpkins, wildflower drifts, and meadow grass
   for (let z = 0; z < blocksPerAxis; z++) {
     const rowOffset = z * blocksPerAxis
     const zMushroom = z * 0.095
+    const zFern = z * 0.09
     const zMeadow = z * 0.085
     const zFlower = z * 0.075
     const zWheat = z * 0.065
+    const zPumpkin = z * 0.085
     for (let x = 0; x < blocksPerAxis; x++) {
       const tileIndex = rowOffset + x
       if (biomeMap[tileIndex] !== BiomeId.Forest) continue
@@ -618,7 +682,34 @@ const placeBiomeFoliage = (game: GameStateImplementation, biomeMap: Uint8Array):
         continue
       }
 
-      // Rare wild wheat pockets in sunny open clearings
+      // Lush woodland ferns thriving under oak/birch shade
+      if (shade > 0) {
+        const fernVal = fernNoise(x * 0.09, zFern)
+        const fernChance =
+          shade >= 2
+            ? fernVal > 0.08
+              ? 0.36
+              : fernVal > -0.18
+                ? 0.14
+                : 0
+            : fernVal > 0.22
+              ? 0.22
+              : fernVal > -0.02
+                ? 0.06
+                : 0
+        if (fernChance > 0 && seededRandom.next() < fernChance) {
+          const variant = pickClusteredVariant(
+            hashGridCell(Math.floor(x / 6) + 19, Math.floor(z / 6) + 53),
+            fernVariantCount,
+            0.7,
+            seededRandom,
+          )
+          foliage.setFoliage(x, z, FoliageType.Fern, variant)
+          continue
+        }
+      }
+
+      // Rare wild wheat & cozy harvest pumpkin patches in sunny open clearings
       if (shade === 0) {
         const wheatPatch = wheatNoise(x * 0.065, zWheat)
         if (wheatPatch > 0.64 && seededRandom.next() < (wheatPatch > 0.74 ? 0.78 : 0.42)) {
@@ -626,18 +717,27 @@ const placeBiomeFoliage = (game: GameStateImplementation, biomeMap: Uint8Array):
           foliage.setFoliage(x, z, FoliageType.Wheat, stage)
           continue
         }
+
+        const pumpkinPatch = pumpkinNoise(x * 0.085, zPumpkin)
+        if (pumpkinPatch > 0.67 && seededRandom.next() < (pumpkinPatch > 0.76 ? 0.45 : 0.18)) {
+          foliage.setFoliage(x, z, FoliageType.Pumpkin, seededRandom.nextInt(pumpkinVariantCount))
+          continue
+        }
       }
 
-      // Blooming wildflower drifts (RedFlower & YellowFlower) in sunny & lightly dappled meadows
+      // Blooming wildflower drifts (Red, Yellow, and Blue/Purple) in sunny & lightly dappled meadows
       if (shade <= 1) {
         const flowerVal = flowerNoise(x * 0.075, zFlower)
-        const flowerChance = flowerVal > 0.38 ? 0.16 : flowerVal > 0.14 ? 0.045 : 0
+        const flowerChance = flowerVal > 0.36 ? 0.18 : flowerVal > 0.12 ? 0.05 : 0
         if (flowerChance > 0 && seededRandom.next() < flowerChance) {
           const cellHash = hashGridCell(Math.floor(x / 8) + 37, Math.floor(z / 8) + 91)
-          const isRed = seededRandom.next() < 0.78 ? (cellHash & 1) === 0 : seededRandom.next() < 0.5
-          const flowerType = isRed ? FoliageType.RedFlower : FoliageType.YellowFlower
+          const colorIdx =
+            seededRandom.next() < 0.78
+              ? cellHash % wildflowerTypes.length
+              : seededRandom.nextInt(wildflowerTypes.length)
+          const flowerType = wildflowerTypes[colorIdx]!
           const variant = pickClusteredVariant(
-            cellHash >>> 1,
+            cellHash >>> 2,
             getFoliageMaxGrowthStage(flowerType) + 1,
             0.75,
             seededRandom,
@@ -662,12 +762,21 @@ const placeBiomeFoliage = (game: GameStateImplementation, biomeMap: Uint8Array):
               : 0
 
       if (grassChance > 0 && seededRandom.next() < grassChance) {
-        foliage.setFoliage(x, z, FoliageType.Grass, 0)
+        const r = seededRandom.next()
+        let grassVariant: number
+        if (shade >= 2 || meadow < -0.05) {
+          grassVariant = r < 0.55 ? 0 : r < 0.9 ? 1 : 2
+        } else if (meadow > 0.3 && shade === 0) {
+          grassVariant = r < 0.42 ? 3 : r < 0.78 ? 2 : r < 0.92 ? 1 : 0
+        } else {
+          grassVariant = r < 0.25 ? 0 : r < 0.55 ? 1 : r < 0.88 ? 2 : 3
+        }
+        foliage.setFoliage(x, z, FoliageType.Grass, grassVariant)
       }
     }
   }
 
-  // Pass 5: Sparse Desert cactus variants (> 5-tile spacing across arid groves and open dunes)
+  // Pass 6: Sparse Desert cactus variants (> 5-tile spacing across arid groves and open dunes)
   placeSpacedBiomeFoliage(game, biomeMap, {
     biome: BiomeId.Desert,
     type: FoliageType.Cactus,
@@ -679,7 +788,7 @@ const placeBiomeFoliage = (game: GameStateImplementation, biomeMap: Uint8Array):
     pickStage: () => seededRandom.nextInt(cactusVariantCount),
   })
 
-  // Pass 6: Rare Snowy biome snowmen (> 18-tile spacing on solid gentle Snow away from Ice/Water/Air)
+  // Pass 7: Rare Snowy biome snowmen (> 18-tile spacing on solid gentle Snow away from Ice/Water/Air)
   placeSpacedBiomeFoliage(game, biomeMap, {
     biome: BiomeId.Snowy,
     type: FoliageType.Snowman,
@@ -690,7 +799,7 @@ const placeBiomeFoliage = (game: GameStateImplementation, biomeMap: Uint8Array):
     chance: p => (p > 0.25 ? 0.0016 : p > -0.2 ? 0.00045 : 0),
   })
 
-  // Pass 7: Common ground stones & pebbles scattered across Forest, Desert, and Snowy land
+  // Pass 8: Common ground stones & pebbles scattered across Forest, Desert, and Snowy land
   const stoneNoise = makeNoise2D(91919)
   const stoneVariantCount = getFoliageMaxGrowthStage(FoliageType.SmallStones) + 1
   for (let z = 0; z < blocksPerAxis; z++) {

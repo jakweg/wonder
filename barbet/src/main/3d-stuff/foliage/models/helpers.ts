@@ -39,9 +39,15 @@ export const createWindRamp =
   (y: number): number =>
     wMin + (wMax - wMin) * Math.max(0, Math.min(1, (y - minY) / (maxY - minY)))
 
+export type CardinalBoxOpts = BoxOpts & {
+  /** Omit the inner face facing `(cx, cz)`. Only enable when 100% covered by a flush larger parent box. */
+  readonly omitInner?: boolean
+}
+
 /**
  * Emits a cuboid projecting outward from `(cx, cz)` along cardinal `dir` across `[innerR, outerR]`
- * with lateral span `[u0, u1]` and automatically omits the flush inner back-face.
+ * with lateral span `[u0, u1]`. Keeps all faces solid by default so protruding petals, fronds,
+ * and stepped blades never expose hollow invisible rectangles from interior camera angles.
  */
 export const cardinalBoxSpan = (
   box: BoxBuilder,
@@ -57,30 +63,23 @@ export const cardinalBoxSpan = (
   botColor: number,
   topColor: number,
   windWeight: FoliageCuboid['windWeight'],
-  extraOpts?: BoxOpts,
+  extraOpts?: CardinalBoxOpts,
 ): FoliageCuboid => {
+  const omitInner = extraOpts?.omitInner === true
   if (dir === 0) {
-    return box(cx + innerR, cx + outerR, y0, y1, cz + u0, cz + u1, botColor, topColor, windWeight, {
-      ...extraOpts,
-      omitNegX: true,
-    })
+    const opts = omitInner ? { ...extraOpts, omitNegX: true } : extraOpts
+    return box(cx + innerR, cx + outerR, y0, y1, cz + u0, cz + u1, botColor, topColor, windWeight, opts)
   }
   if (dir === 1) {
-    return box(cx - outerR, cx - innerR, y0, y1, cz + u0, cz + u1, botColor, topColor, windWeight, {
-      ...extraOpts,
-      omitPosX: true,
-    })
+    const opts = omitInner ? { ...extraOpts, omitPosX: true } : extraOpts
+    return box(cx - outerR, cx - innerR, y0, y1, cz + u0, cz + u1, botColor, topColor, windWeight, opts)
   }
   if (dir === 2) {
-    return box(cx + u0, cx + u1, y0, y1, cz + innerR, cz + outerR, botColor, topColor, windWeight, {
-      ...extraOpts,
-      omitNegZ: true,
-    })
+    const opts = omitInner ? { ...extraOpts, omitNegZ: true } : extraOpts
+    return box(cx + u0, cx + u1, y0, y1, cz + innerR, cz + outerR, botColor, topColor, windWeight, opts)
   }
-  return box(cx + u0, cx + u1, y0, y1, cz - outerR, cz - innerR, botColor, topColor, windWeight, {
-    ...extraOpts,
-    omitPosZ: true,
-  })
+  const opts = omitInner ? { ...extraOpts, omitPosZ: true } : extraOpts
+  return box(cx + u0, cx + u1, y0, y1, cz - outerR, cz - innerR, botColor, topColor, windWeight, opts)
 }
 
 export const addCardinalRing = (

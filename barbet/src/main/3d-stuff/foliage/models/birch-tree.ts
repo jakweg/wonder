@@ -44,6 +44,7 @@ const addBarkStripes = (
         BIRCH_STRIPE_DARK,
         BIRCH_STRIPE_MID,
         wind ?? 0,
+        { omitInner: true },
       ),
     )
   }
