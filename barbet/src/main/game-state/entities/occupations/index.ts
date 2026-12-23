@@ -1,4 +1,5 @@
-import * as imported_game_entities_activities_steve_gather_mushroom_2 from '@game/entities/activities/steve/gather-mushroom'
+import * as imported_game_entities_activities_steve_occupations_extractor_stone_3 from '@game/entities/activities/steve/occupations/extractor-stone'
+import * as imported_game_entities_activities_steve_occupations_gatherer_mushroom_2 from '@game/entities/activities/steve/occupations/gatherer-mushroom'
 import * as imported_game_entities_activities_defaults_1 from '@game/entities/activities/defaults'
 import * as imported_game_entities_activities_0 from '@game/entities/activities'
 /*
@@ -11,6 +12,8 @@ export const enum OccupationType {
   None,
   /** Forages nearby wild mushrooms into baskets and stores them near their work center */
   GathererMushroom,
+  /** Crushes nearby stone boulders with a pickaxe and hauls extracted stone to their work center */
+  ExtractorStone,
   SIZE,
 }
 export const getOccupationDisplayName = (value: OccupationType) => {
@@ -20,6 +23,8 @@ export const getOccupationDisplayName = (value: OccupationType) => {
       return 'Civilian'
     case OccupationType.GathererMushroom:
       return 'Mushroom Gatherer'
+    case OccupationType.ExtractorStone:
+      return 'Stone Extractor'
     default:
       throw new Error()
   }
@@ -30,6 +35,7 @@ export const occupationHasWorkCenter = (value: OccupationType) => {
     case OccupationType.None:
       return false
     case OccupationType.GathererMushroom:
+    case OccupationType.ExtractorStone:
       return true
     default:
       throw new Error()
@@ -41,7 +47,9 @@ export const getOccupationActivityId = (value: OccupationType) => {
     case OccupationType.None:
       return imported_game_entities_activities_0.ActivityId.None
     case OccupationType.GathererMushroom:
-      return imported_game_entities_activities_0.ActivityId.Steve_GatherMushroom
+      return imported_game_entities_activities_0.ActivityId.OccupationJob_GathererMushroom
+    case OccupationType.ExtractorStone:
+      return imported_game_entities_activities_0.ActivityId.OccupationJob_ExtractorStone
     default:
       throw new Error()
   }
@@ -52,7 +60,9 @@ export const getOccupationPushActivity = (value: OccupationType) => {
     case OccupationType.None:
       return imported_game_entities_activities_defaults_1.NO_ACTIVITY_PUSH
     case OccupationType.GathererMushroom:
-      return imported_game_entities_activities_steve_gather_mushroom_2.push
+      return imported_game_entities_activities_steve_occupations_gatherer_mushroom_2.push
+    case OccupationType.ExtractorStone:
+      return imported_game_entities_activities_steve_occupations_extractor_stone_3.push
     default:
       throw new Error()
   }

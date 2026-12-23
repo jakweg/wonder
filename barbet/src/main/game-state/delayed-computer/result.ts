@@ -28,9 +28,19 @@ export interface DropTileResult {
   readonly foundAtZ: number
 }
 
-export type Result = { readonly id: number; computedAt: number } & (
-  PathResult | ItemResult | FoliageResult | DropTileResult
-)
+export interface ResultMetadata {
+  readonly id: number
+  computedAt: number
+}
+
+export interface ResultByRequestType {
+  readonly [RequestType.FindPath]: ResultMetadata & PathResult
+  readonly [RequestType.FindItem]: ResultMetadata & ItemResult
+  readonly [RequestType.FindFoliage]: ResultMetadata & FoliageResult
+  readonly [RequestType.FindDropTile]: ResultMetadata & DropTileResult
+}
+
+export type Result = ResultByRequestType[RequestType]
 
 export const encode = (res: Result, destination: Int32Array, offset: number): number => {
   const initialOffset = offset

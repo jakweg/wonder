@@ -97,6 +97,11 @@
       "#comment": "Crouching reach toward an adjacent ground tile for picking up or placing an item",
       "duration-ticks": 8,
       "loop": false
+    },
+    "CrushStone": {
+      "#comment": "Powerful two-handed overhead hammer-pickaxe smash with impact body recoil",
+      "duration-ticks": 28,
+      "loop": false
     }
   },
   "getters": {

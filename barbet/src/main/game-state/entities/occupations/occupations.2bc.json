@@ -22,10 +22,23 @@
       "has-work-center": true,
       "@activity-id": {
         "from": "@game/entities/activities",
-        "property": "ActivityId.Steve_GatherMushroom"
+        "property": "ActivityId.OccupationJob_GathererMushroom"
       },
       "@push-activity": {
-        "from": "@game/entities/activities/steve/gather-mushroom",
+        "from": "@game/entities/activities/steve/occupations/gatherer-mushroom",
+        "property": "push"
+      }
+    },
+    "ExtractorStone": {
+      "#comment": "Crushes nearby stone boulders with a pickaxe and hauls extracted stone to their work center",
+      "display-name": "Stone Extractor",
+      "has-work-center": true,
+      "@activity-id": {
+        "from": "@game/entities/activities",
+        "property": "ActivityId.OccupationJob_ExtractorStone"
+      },
+      "@push-activity": {
+        "from": "@game/entities/activities/steve/occupations/extractor-stone",
         "property": "push"
       }
     }

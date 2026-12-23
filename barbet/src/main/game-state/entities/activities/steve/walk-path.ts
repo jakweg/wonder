@@ -1,4 +1,5 @@
 import { GameStateImplementation } from '@game'
+import { TASK_COMPUTATION_PENDING } from '@game/delayed-computer'
 import { RequestType } from '@game/delayed-computer/request'
 import { ActivityId } from '@game/entities/activities'
 import { finishActivity } from '@game/entities/activities/runner'
@@ -52,17 +53,13 @@ export const perform = (game: GameStateImplementation, self: EntityId, state: Wa
   }
 
   if (state.requestId !== 0) {
-    const result = game.delayedComputer.consumeResult(state.requestId)
-    if (result === null) {
-      if (!game.delayedComputer.hasPendingRequest(state.requestId)) {
-        finishActivity(game, self, ActivityId.Steve_WalkPath, false)
-        return
-      }
+    const result = game.delayedComputer.consumeResult(state.requestId, RequestType.FindPath)
+    if (result === TASK_COMPUTATION_PENDING) {
       game.entities.setWakeTick(self, (game.currentTick + 1) >>> 0)
       return
     }
     state.requestId = 0
-    if (result.type !== RequestType.FindPath || !result.found) {
+    if (result === null || !result.found) {
       finishActivity(game, self, ActivityId.Steve_WalkPath, false)
       return
     }

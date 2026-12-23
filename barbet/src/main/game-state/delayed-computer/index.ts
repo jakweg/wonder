@@ -22,7 +22,10 @@ import {
   ItemResult,
   PathResult,
   Result,
+  ResultByRequestType,
 } from './result'
+
+export const TASK_COMPUTATION_PENDING: unique symbol = Symbol()
 
 export interface DelayedComputer {
   tick(game: GameState): void
@@ -31,11 +34,12 @@ export interface DelayedComputer {
 
   request(request: PathRequest | ItemRequest | FoliageRequest | DropTileRequest): number
 
-  hasPendingRequest(requestId: number): boolean
-
   getResult(requestId: number): Result | null
 
-  consumeResult(requestId: number): Result | null
+  consumeResult<T extends RequestType>(
+    requestId: number,
+    expectedType: T,
+  ): ResultByRequestType[T] | typeof TASK_COMPUTATION_PENDING | null
 }
 
 class DelayedComputerImpl implements DelayedComputer {
@@ -51,7 +55,7 @@ class DelayedComputerImpl implements DelayedComputer {
     return id
   }
 
-  public hasPendingRequest(requestId: number): boolean {
+  private hasPendingRequest(requestId: number): boolean {
     for (const req of this.requestsQueue) {
       if (req.id === requestId) return true
     }
@@ -62,10 +66,16 @@ class DelayedComputerImpl implements DelayedComputer {
     return this.results.get(requestId) ?? null
   }
 
-  public consumeResult(requestId: number): Result | null {
-    const result = this.results.get(requestId) ?? null
-    if (result !== null) this.results.delete(requestId)
-    return result
+  public consumeResult<T extends RequestType>(
+    requestId: number,
+    expectedType: T,
+  ): ResultByRequestType[T] | typeof TASK_COMPUTATION_PENDING | null {
+    const result = this.results.get(requestId)
+    if (result !== undefined) {
+      this.results.delete(requestId)
+      return result.type === expectedType ? (result as ResultByRequestType[T]) : null
+    }
+    return this.hasPendingRequest(requestId) ? TASK_COMPUTATION_PENDING : null
   }
 
   public tick(game: GameState): void {

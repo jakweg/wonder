@@ -7,7 +7,8 @@ import EntityId, {
 } from 'src/main/game-state/entities/id'
 import { EntityKind, getEntityKindName } from 'src/main/game-state/entities/kind'
 import { getOccupationDisplayName, OccupationType } from 'src/main/game-state/entities/occupations'
-import { areFoliageStagesVariants, getFoliageDisplayName, getFoliageMaxGrowthStage } from 'src/main/game-state/foliage'
+import { getFoliageDisplayName, getFoliageMaxGrowthStage, getFoliageStageMode } from 'src/main/game-state/foliage'
+import { FoliageStageMode } from 'src/main/game-state/foliage/stage-mode'
 import { getItemDisplayName } from 'src/main/game-state/items'
 import { ScheduledAction, ScheduledActionId } from 'src/main/game-state/scheduled-actions'
 import CanvasBackground from 'src/main/ui/canvas-background'
@@ -170,8 +171,14 @@ index: ${entityId_extractIndex(value.entityId)}`
           const name = getFoliageDisplayName(tileFoliage.type)
           const maxStage = getFoliageMaxGrowthStage(tileFoliage.type)
           if (maxStage <= 0) return `Foliage: ${name}`
-          const stageLabel = areFoliageStagesVariants(tileFoliage.type) ? 'variant' : 'stage'
-          return `Foliage: ${name} (${stageLabel} ${tileFoliage.growthStage}/${maxStage})`
+          switch (getFoliageStageMode(tileFoliage.type)) {
+            case FoliageStageMode.Yield:
+              return `Foliage: ${name} (${tileFoliage.growthStage + 1}/${maxStage + 1} left)`
+            case FoliageStageMode.Variant:
+              return `Foliage: ${name} (variant ${tileFoliage.growthStage}/${maxStage})`
+            default:
+              return `Foliage: ${name} (stage ${tileFoliage.growthStage}/${maxStage})`
+          }
         }),
       })
     })

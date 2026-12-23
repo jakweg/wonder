@@ -225,6 +225,13 @@ const placeDebugFeatures = (game: GameStateImplementation) => {
   placeFoliageStages(foliage, FoliageType.SmallStones, [4, 6, 8, 10], 23)
   foliage.setFoliage(22, 16, FoliageType.SmallStones, 1)
 
+  // Large crushable Stone boulders: all 4 stages (0..3) spaced on Grass + interlocked 4-tile quarry outcrop on Sand
+  placeFoliageStages(foliage, FoliageType.Stone, [20, 22, 24, 27], 9)
+  foliage.setFoliage(22, 13, FoliageType.Stone, 3)
+  foliage.setFoliage(23, 13, FoliageType.Stone, 3)
+  foliage.setFoliage(24, 13, FoliageType.Stone, 3)
+  foliage.setFoliage(23, 12, FoliageType.Stone, 3)
+
   // Test slimes within SuperTiny world bounds (0..31) covering the 16-step size spectrum (0..15 -> 0.4x..1.9x)
   spawnSlimeEntity(game, { x: 12, z: 10, size: 15, color: SlimeColorId.Purple, facing: Direction.PositiveXNegativeZ })
   spawnSlimeEntity(game, { x: 14, z: 8, size: 12, color: SlimeColorId.Emerald, facing: Direction.NegativeXNegativeZ })
@@ -242,6 +249,12 @@ const placeDebugFeatures = (game: GameStateImplementation) => {
     z: 8,
     facing: Direction.PositiveX,
     occupation: OccupationType.GathererMushroom,
+  })
+  spawnSteveEntity(game, {
+    x: 23,
+    z: 15,
+    facing: Direction.NegativeZ,
+    occupation: OccupationType.ExtractorStone,
   })
   spawnSteveEntity(game, {
     x: 20,
@@ -514,7 +527,62 @@ const placeBiomeFoliage = (game: GameStateImplementation, biomeMap: Uint8Array):
     w > 0.22 ? 0.28 : w > -0.06 ? 0.09 : w > -0.32 ? 0.016 : 0,
   )
 
-  // Pass 2: Berry bushes clustered along Forest clearings & woodland edges
+  // Pass 2: Crushable large Stone boulder outcrops (2..5 contiguous interlocking rock tiles per formation)
+  // Placed before meadow grass/flowers so grass naturally grows right up to the rocky edges.
+  const maxBoulderStage = getFoliageMaxGrowthStage(FoliageType.Stone)
+  const boulderClusterDirs: readonly [number, number][] = [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ]
+  const growBoulderOutcrop = (biome: BiomeId, seedX: number, seedZ: number): void => {
+    const targetTiles = 2 + seededRandom.nextInt(4) // 2..5 touching boulder tiles
+    const placedX: number[] = [seedX]
+    const placedZ: number[] = [seedZ]
+    const seedHeight = world.getHighestBlockHeight_unsafe(seedX, seedZ)
+
+    for (let attempt = 0; attempt < 16 && placedX.length < targetTiles; attempt++) {
+      const parentIdx = seededRandom.nextInt(placedX.length)
+      const [dx, dz] = boulderClusterDirs[seededRandom.nextInt(4)]!
+      const nx = placedX[parentIdx]! + dx
+      const nz = placedZ[parentIdx]! + dz
+      if (nx < 2 || nx >= blocksPerAxis - 2 || nz < 2 || nz >= blocksPerAxis - 2) continue
+      if (biomeMap[nz * blocksPerAxis + nx] !== biome) continue
+      if (groundItems.hasItem(nx, nz) || !canPlaceFoliageOnTile(world, foliage, nx, nz, FoliageType.Stone)) continue
+      if (world.getHighestBlockHeight_unsafe(nx, nz) !== seedHeight) continue
+      if (!hasGentleSameBiomeNeighbors(world, biomeMap, nx, nz, blocksPerAxis, biome)) continue
+      if (hasNearbyFoliage(foliage, blocksPerAxis, nx, nz, foliageIsTree, 4)) continue
+
+      const edgeStage = Math.min(seededRandom.next() < 0.65 ? 3 : 2, maxBoulderStage)
+      if (foliage.setFoliage(nx, nz, FoliageType.Stone, edgeStage)) {
+        placedX.push(nx)
+        placedZ.push(nz)
+      }
+    }
+  }
+  const boulderBiomes: readonly [BiomeId, number, (p: number) => number][] = [
+    [BiomeId.Forest, 55111, p => (p > 0.42 ? 0.014 : p > 0.16 ? 0.0035 : 0)],
+    [BiomeId.Desert, 55222, p => (p > 0.36 ? 0.018 : p > 0.08 ? 0.0045 : 0)],
+    [BiomeId.Snowy, 55333, p => (p > 0.38 ? 0.016 : p > 0.12 ? 0.004 : 0)],
+  ]
+  for (let i = 0; i < boulderBiomes.length; i++) {
+    const [biome, noiseSeed, chance] = boulderBiomes[i]!
+    placeSpacedBiomeFoliage(game, biomeMap, {
+      biome,
+      type: FoliageType.Stone,
+      edgeMargin: 2,
+      maxSpacingSq: 100,
+      noiseSeed,
+      noiseScale: 0.042,
+      chance,
+      isSuitableSite: (x, z) => !hasNearbyFoliage(foliage, blocksPerAxis, x, z, foliageIsTree, 4),
+      pickStage: () => Math.min(seededRandom.next() < 0.75 ? 3 : 2, maxBoulderStage),
+      onPlaced: (x, z) => growBoulderOutcrop(biome, x, z),
+    })
+  }
+
+  // Pass 3: Berry bushes clustered along Forest clearings & woodland edges
   placeSpacedBiomeFoliage(game, biomeMap, {
     biome: BiomeId.Forest,
     type: FoliageType.BerryBush,
@@ -647,7 +715,7 @@ const placeMoreRealTerrain = (game: GameStateImplementation) => {
   const groundItems = game.groundItems
   const blocksPerAxis = game.world.sizeLevel * GENERIC_CHUNK_SIZE
   const biomeMap = generateRandomTerrain(game.world)
-  for (let i = 0; i < 2_000; i++) {
+  for (let i = 0; i < 200; i++) {
     spawnSlimeEntity(game, {
       x: game.seededRandom.nextInt(blocksPerAxis),
       z: game.seededRandom.nextInt(blocksPerAxis),
@@ -656,7 +724,7 @@ const placeMoreRealTerrain = (game: GameStateImplementation) => {
       color: game.seededRandom.nextInt(SLIME_COLOR_PALETTE.length) as SlimeColorId,
     })
   }
-  for (let i = 0; i < 20_000; i++) {
+  for (let i = 0; i < 2_000; i++) {
     spawnSteveEntity(game, {
       x: game.seededRandom.nextInt(blocksPerAxis),
       z: game.seededRandom.nextInt(blocksPerAxis),

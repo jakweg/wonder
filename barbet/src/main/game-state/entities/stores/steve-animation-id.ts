@@ -42,6 +42,8 @@ export const enum SteveAnimationId {
   CarryShoulderWalkDown,
   /** Crouching reach toward an adjacent ground tile for picking up or placing an item */
   ReachDown,
+  /** Powerful two-handed overhead hammer-pickaxe smash with impact body recoil */
+  CrushStone,
   SIZE,
 }
 export const getSteveAnimationDuration = (value: SteveAnimationId) => {
@@ -72,6 +74,8 @@ export const getSteveAnimationDuration = (value: SteveAnimationId) => {
       return 50
     case SteveAnimationId.ReachDown:
       return 8
+    case SteveAnimationId.CrushStone:
+      return 28
     default:
       throw new Error()
   }
@@ -99,6 +103,7 @@ export const isSteveAnimationLooping = (value: SteveAnimationId) => {
     case SteveAnimationId.CarryShoulderWalkUp:
     case SteveAnimationId.CarryShoulderWalkDown:
     case SteveAnimationId.ReachDown:
+    case SteveAnimationId.CrushStone:
       return false
     default:
       throw new Error()

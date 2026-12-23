@@ -102,6 +102,26 @@
         "from": "@3d/items/models/mushroom-basket",
         "property": "mushroomBasketPileLayout"
       }
+    },
+    "Stone": {
+      "#comment": "Heavy quarried stone chunk carried in both hands",
+      "@carry-style": {
+        "from": "./carry-style",
+        "property": "ItemCarryStyle.TwoHands"
+      },
+      "display-name": "Stone",
+      "@ground-geometry": {
+        "from": "@3d/items/models/stone",
+        "property": "stoneGroundGeometry"
+      },
+      "@held-geometry": {
+        "from": "@3d/items/models/stone",
+        "property": "stoneHeldGeometry"
+      },
+      "@ground-pile-layout": {
+        "from": "@3d/items/models/stone",
+        "property": "stonePileLayout"
+      }
     }
   },
   "getters": {

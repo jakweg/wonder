@@ -14,7 +14,10 @@
       "#comment": "No foliage",
       "display-name": "None",
       "max-growth-stage": 0,
-      "stages-are-variants": false,
+      "@stage-mode": {
+        "from": "./stage-mode",
+        "property": "FoliageStageMode.Growth"
+      },
       "@stage-geometries": [],
       "@variation-profile": {
         "from": "@3d/foliage/variations",
@@ -25,7 +28,10 @@
       "#comment": "Wild grass tuft",
       "display-name": "Grass",
       "max-growth-stage": 0,
-      "stages-are-variants": false,
+      "@stage-mode": {
+        "from": "./stage-mode",
+        "property": "FoliageStageMode.Growth"
+      },
       "@stage-geometries": {
         "from": "@3d/foliage/models/grass",
         "property": "stageGeometries"
@@ -40,7 +46,10 @@
       "display-name": "Oak Tree",
       "is-tree": true,
       "max-growth-stage": 3,
-      "stages-are-variants": false,
+      "@stage-mode": {
+        "from": "./stage-mode",
+        "property": "FoliageStageMode.Growth"
+      },
       "@stage-geometries": {
         "from": "@3d/foliage/models/oak-tree",
         "property": "stageGeometries"
@@ -54,7 +63,10 @@
       "#comment": "Wild mushroom variants",
       "display-name": "Mushroom",
       "max-growth-stage": 7,
-      "stages-are-variants": true,
+      "@stage-mode": {
+        "from": "./stage-mode",
+        "property": "FoliageStageMode.Variant"
+      },
       "@stage-geometries": {
         "from": "@3d/foliage/models/mushroom",
         "property": "stageGeometries"
@@ -68,7 +80,10 @@
       "#comment": "Desert cactus variants",
       "display-name": "Cactus",
       "max-growth-stage": 4,
-      "stages-are-variants": true,
+      "@stage-mode": {
+        "from": "./stage-mode",
+        "property": "FoliageStageMode.Variant"
+      },
       "@stage-geometries": {
         "from": "@3d/foliage/models/cactus",
         "property": "stageGeometries"
@@ -82,7 +97,10 @@
       "#comment": "Winter snowman",
       "display-name": "Snowman",
       "max-growth-stage": 0,
-      "stages-are-variants": false,
+      "@stage-mode": {
+        "from": "./stage-mode",
+        "property": "FoliageStageMode.Growth"
+      },
       "@stage-geometries": {
         "from": "@3d/foliage/models/snowman",
         "property": "stageGeometries"
@@ -96,7 +114,10 @@
       "#comment": "Growable wheat crop (stages 0..3)",
       "display-name": "Wheat",
       "max-growth-stage": 3,
-      "stages-are-variants": false,
+      "@stage-mode": {
+        "from": "./stage-mode",
+        "property": "FoliageStageMode.Growth"
+      },
       "@stage-geometries": {
         "from": "@3d/foliage/models/wheat",
         "property": "stageGeometries"
@@ -110,7 +131,10 @@
       "#comment": "Fruiting berry bush providing food (stages 0..2)",
       "display-name": "Berry Bush",
       "max-growth-stage": 2,
-      "stages-are-variants": false,
+      "@stage-mode": {
+        "from": "./stage-mode",
+        "property": "FoliageStageMode.Growth"
+      },
       "@stage-geometries": {
         "from": "@3d/foliage/models/berry-bush",
         "property": "stageGeometries"
@@ -125,7 +149,10 @@
       "display-name": "Pine Tree",
       "is-tree": true,
       "max-growth-stage": 3,
-      "stages-are-variants": false,
+      "@stage-mode": {
+        "from": "./stage-mode",
+        "property": "FoliageStageMode.Growth"
+      },
       "@stage-geometries": {
         "from": "@3d/foliage/models/pine-tree",
         "property": "stageGeometries"
@@ -140,7 +167,10 @@
       "display-name": "Birch Tree",
       "is-tree": true,
       "max-growth-stage": 3,
-      "stages-are-variants": false,
+      "@stage-mode": {
+        "from": "./stage-mode",
+        "property": "FoliageStageMode.Growth"
+      },
       "@stage-geometries": {
         "from": "@3d/foliage/models/birch-tree",
         "property": "stageGeometries"
@@ -154,7 +184,10 @@
       "#comment": "Red wildflower variants",
       "display-name": "Red Flower",
       "max-growth-stage": 3,
-      "stages-are-variants": true,
+      "@stage-mode": {
+        "from": "./stage-mode",
+        "property": "FoliageStageMode.Variant"
+      },
       "@stage-geometries": {
         "from": "@3d/foliage/models/red-flower",
         "property": "stageGeometries"
@@ -168,7 +201,10 @@
       "#comment": "Yellow wildflower variants",
       "display-name": "Yellow Flower",
       "max-growth-stage": 3,
-      "stages-are-variants": true,
+      "@stage-mode": {
+        "from": "./stage-mode",
+        "property": "FoliageStageMode.Variant"
+      },
       "@stage-geometries": {
         "from": "@3d/foliage/models/yellow-flower",
         "property": "stageGeometries"
@@ -182,13 +218,33 @@
       "#comment": "Small ground stones and pebbles",
       "display-name": "Small Stones",
       "max-growth-stage": 3,
-      "stages-are-variants": true,
+      "@stage-mode": {
+        "from": "./stage-mode",
+        "property": "FoliageStageMode.Variant"
+      },
       "@stage-geometries": {
         "from": "@3d/foliage/models/small-stones",
         "property": "stageGeometries"
       },
       "@variation-profile": {
         "from": "@3d/foliage/models/small-stones",
+        "property": "variationProfile"
+      }
+    },
+    "Stone": {
+      "#comment": "Large crushable granite boulder (growthStage 0..3 = 1..4 extractable stones)",
+      "display-name": "Stone",
+      "max-growth-stage": 3,
+      "@stage-mode": {
+        "from": "./stage-mode",
+        "property": "FoliageStageMode.Yield"
+      },
+      "@stage-geometries": {
+        "from": "@3d/foliage/models/stone",
+        "property": "stageGeometries"
+      },
+      "@variation-profile": {
+        "from": "@3d/foliage/models/stone",
         "property": "variationProfile"
       }
     }
@@ -200,8 +256,8 @@
     "getFoliageMaxGrowthStage": {
       "field": "max-growth-stage"
     },
-    "areFoliageStagesVariants": {
-      "field": "stages-are-variants"
+    "getFoliageStageMode": {
+      "field": "stage-mode"
     },
     "getFoliageStageGeometries": {
       "field": "stage-geometries"

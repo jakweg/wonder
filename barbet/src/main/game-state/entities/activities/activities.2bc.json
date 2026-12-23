@@ -209,21 +209,62 @@
             "property": "onAbort"
           }
         },
-        "GatherMushroom": {
+        "CrushStone": {
           "@perform": {
-            "from": "gather-mushroom",
+            "from": "crush-stone",
             "property": "perform"
           },
           "@onInterruption": {
-            "from": "gather-mushroom",
+            "from": "crush-stone",
             "property": "onInterruption"
           },
           "@onChildFinished": {
-            "from": "gather-mushroom",
+            "from": "crush-stone",
             "property": "onChildFinished"
           },
           "@onAbort": {
-            "from": "gather-mushroom",
+            "from": "crush-stone",
+            "property": "onAbort"
+          }
+        }
+      }
+    },
+    "#OccupationJob": {
+      "import-prefix": "./steve/occupations/",
+      "values": {
+        "GathererMushroom": {
+          "@perform": {
+            "from": "gatherer-mushroom",
+            "property": "perform"
+          },
+          "@onInterruption": {
+            "from": "gatherer-mushroom",
+            "property": "onInterruption"
+          },
+          "@onChildFinished": {
+            "from": "gatherer-mushroom",
+            "property": "onChildFinished"
+          },
+          "@onAbort": {
+            "from": "gatherer-mushroom",
+            "property": "onAbort"
+          }
+        },
+        "ExtractorStone": {
+          "@perform": {
+            "from": "extractor-stone",
+            "property": "perform"
+          },
+          "@onInterruption": {
+            "from": "extractor-stone",
+            "property": "onInterruption"
+          },
+          "@onChildFinished": {
+            "from": "extractor-stone",
+            "property": "onChildFinished"
+          },
+          "@onAbort": {
+            "from": "extractor-stone",
             "property": "onAbort"
           }
         }

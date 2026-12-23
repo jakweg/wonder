@@ -1,3 +1,4 @@
+import * as imported_3d_items_models_stone_6 from '@3d/items/models/stone'
 import * as imported_3d_items_models_mushroom_basket_5 from '@3d/items/models/mushroom-basket'
 import * as imported_3d_items_models_hay_4 from '@3d/items/models/hay'
 import * as imported_3d_items_models_brick_3 from '@3d/items/models/brick'
@@ -20,6 +21,8 @@ export const enum ItemType {
   Hay,
   /** Woven basket of freshly foraged mushrooms carried in one hand */
   MushroomBasket,
+  /** Heavy quarried stone chunk carried in both hands */
+  Stone,
   SIZE,
 }
 export const getItemCarryStyle = (value: ItemType) => {
@@ -30,6 +33,7 @@ export const getItemCarryStyle = (value: ItemType) => {
     case ItemType.WoodLog:
       return imported_carry_style_0.ItemCarryStyle.Shoulder
     case ItemType.Brick:
+    case ItemType.Stone:
       return imported_carry_style_0.ItemCarryStyle.TwoHands
     case ItemType.Hay:
     case ItemType.MushroomBasket:
@@ -51,6 +55,8 @@ export const getItemDisplayName = (value: ItemType) => {
       return 'Hay'
     case ItemType.MushroomBasket:
       return 'Mushroom Basket'
+    case ItemType.Stone:
+      return 'Stone'
     default:
       throw new Error()
   }
@@ -68,6 +74,8 @@ export const getGroundItemGeometry = (value: ItemType) => {
       return imported_3d_items_models_hay_4.hayGroundGeometry
     case ItemType.MushroomBasket:
       return imported_3d_items_models_mushroom_basket_5.mushroomBasketGroundGeometry
+    case ItemType.Stone:
+      return imported_3d_items_models_stone_6.stoneGroundGeometry
     default:
       throw new Error()
   }
@@ -85,6 +93,8 @@ export const getHeldItemGeometry = (value: ItemType) => {
       return imported_3d_items_models_hay_4.hayHeldGeometry
     case ItemType.MushroomBasket:
       return imported_3d_items_models_mushroom_basket_5.mushroomBasketHeldGeometry
+    case ItemType.Stone:
+      return imported_3d_items_models_stone_6.stoneHeldGeometry
     default:
       throw new Error()
   }
@@ -102,6 +112,8 @@ export const getGroundItemPileLayout = (value: ItemType) => {
       return imported_3d_items_models_hay_4.hayPileLayout
     case ItemType.MushroomBasket:
       return imported_3d_items_models_mushroom_basket_5.mushroomBasketPileLayout
+    case ItemType.Stone:
+      return imported_3d_items_models_stone_6.stonePileLayout
     default:
       throw new Error()
   }

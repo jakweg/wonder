@@ -6,3 +6,5 @@ export const WALK_STEPS_MAX = 5
 export const GATHERER_SEARCH_RADIUS = 24
 export const WORK_CENTER_DROP_RADIUS = 12
 export const GATHERER_IDLE_RETRY_TICKS = 60
+/** 1-in-N chance per pickaxe swing (`nextInt(N) === 0`) to crack loose one Stone item. */
+export const STONE_CRUSH_EXTRACT_CHANCE_DENOMINATOR = 5
