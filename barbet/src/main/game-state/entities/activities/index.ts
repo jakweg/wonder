@@ -1,5 +1,7 @@
-import * as imported_steve_occupations_extractor_stone_13 from './steve/occupations/extractor-stone'
-import * as imported_steve_occupations_gatherer_mushroom_12 from './steve/occupations/gatherer-mushroom'
+import * as imported_steve_occupations_extractor_clay_15 from './steve/occupations/extractor-clay'
+import * as imported_steve_occupations_extractor_stone_14 from './steve/occupations/extractor-stone'
+import * as imported_steve_occupations_gatherer_mushroom_13 from './steve/occupations/gatherer-mushroom'
+import * as imported_steve_dig_clay_12 from './steve/dig-clay'
 import * as imported_steve_crush_stone_11 from './steve/crush-stone'
 import * as imported_steve_harvest_foliage_10 from './steve/harvest-foliage'
 import * as imported_steve_place_item_9 from './steve/place-item'
@@ -30,8 +32,10 @@ export const enum ActivityId {
   Steve_PlaceItem,
   Steve_HarvestFoliage,
   Steve_CrushStone,
+  Steve_DigClay,
   OccupationJob_GathererMushroom,
   OccupationJob_ExtractorStone,
+  OccupationJob_ExtractorClay,
   SIZE,
 }
 export const getActivityPerform = (value: ActivityId) => {
@@ -61,10 +65,14 @@ export const getActivityPerform = (value: ActivityId) => {
       return imported_steve_harvest_foliage_10.perform
     case ActivityId.Steve_CrushStone:
       return imported_steve_crush_stone_11.perform
+    case ActivityId.Steve_DigClay:
+      return imported_steve_dig_clay_12.perform
     case ActivityId.OccupationJob_GathererMushroom:
-      return imported_steve_occupations_gatherer_mushroom_12.perform
+      return imported_steve_occupations_gatherer_mushroom_13.perform
     case ActivityId.OccupationJob_ExtractorStone:
-      return imported_steve_occupations_extractor_stone_13.perform
+      return imported_steve_occupations_extractor_stone_14.perform
+    case ActivityId.OccupationJob_ExtractorClay:
+      return imported_steve_occupations_extractor_clay_15.perform
     default:
       throw new Error()
   }
@@ -96,10 +104,14 @@ export const getActivityOnInterruption = (value: ActivityId) => {
       return imported_steve_harvest_foliage_10.onInterruption
     case ActivityId.Steve_CrushStone:
       return imported_steve_crush_stone_11.onInterruption
+    case ActivityId.Steve_DigClay:
+      return imported_steve_dig_clay_12.onInterruption
     case ActivityId.OccupationJob_GathererMushroom:
-      return imported_steve_occupations_gatherer_mushroom_12.onInterruption
+      return imported_steve_occupations_gatherer_mushroom_13.onInterruption
     case ActivityId.OccupationJob_ExtractorStone:
-      return imported_steve_occupations_extractor_stone_13.onInterruption
+      return imported_steve_occupations_extractor_stone_14.onInterruption
+    case ActivityId.OccupationJob_ExtractorClay:
+      return imported_steve_occupations_extractor_clay_15.onInterruption
     default:
       throw new Error()
   }
@@ -131,10 +143,14 @@ export const getActivityOnChildFinished = (value: ActivityId) => {
       return imported_steve_harvest_foliage_10.onChildFinished
     case ActivityId.Steve_CrushStone:
       return imported_steve_crush_stone_11.onChildFinished
+    case ActivityId.Steve_DigClay:
+      return imported_steve_dig_clay_12.onChildFinished
     case ActivityId.OccupationJob_GathererMushroom:
-      return imported_steve_occupations_gatherer_mushroom_12.onChildFinished
+      return imported_steve_occupations_gatherer_mushroom_13.onChildFinished
     case ActivityId.OccupationJob_ExtractorStone:
-      return imported_steve_occupations_extractor_stone_13.onChildFinished
+      return imported_steve_occupations_extractor_stone_14.onChildFinished
+    case ActivityId.OccupationJob_ExtractorClay:
+      return imported_steve_occupations_extractor_clay_15.onChildFinished
     default:
       throw new Error()
   }
@@ -166,10 +182,14 @@ export const getActivityOnAbort = (value: ActivityId) => {
       return imported_steve_harvest_foliage_10.onAbort
     case ActivityId.Steve_CrushStone:
       return imported_steve_crush_stone_11.onAbort
+    case ActivityId.Steve_DigClay:
+      return imported_steve_dig_clay_12.onAbort
     case ActivityId.OccupationJob_GathererMushroom:
-      return imported_steve_occupations_gatherer_mushroom_12.onAbort
+      return imported_steve_occupations_gatherer_mushroom_13.onAbort
     case ActivityId.OccupationJob_ExtractorStone:
-      return imported_steve_occupations_extractor_stone_13.onAbort
+      return imported_steve_occupations_extractor_stone_14.onAbort
+    case ActivityId.OccupationJob_ExtractorClay:
+      return imported_steve_occupations_extractor_clay_15.onAbort
     default:
       throw new Error()
   }

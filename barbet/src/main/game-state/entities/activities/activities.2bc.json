@@ -226,6 +226,24 @@
             "from": "crush-stone",
             "property": "onAbort"
           }
+        },
+        "DigClay": {
+          "@perform": {
+            "from": "dig-clay",
+            "property": "perform"
+          },
+          "@onInterruption": {
+            "from": "dig-clay",
+            "property": "onInterruption"
+          },
+          "@onChildFinished": {
+            "from": "dig-clay",
+            "property": "onChildFinished"
+          },
+          "@onAbort": {
+            "from": "dig-clay",
+            "property": "onAbort"
+          }
         }
       }
     },
@@ -265,6 +283,24 @@
           },
           "@onAbort": {
             "from": "extractor-stone",
+            "property": "onAbort"
+          }
+        },
+        "ExtractorClay": {
+          "@perform": {
+            "from": "extractor-clay",
+            "property": "perform"
+          },
+          "@onInterruption": {
+            "from": "extractor-clay",
+            "property": "onInterruption"
+          },
+          "@onChildFinished": {
+            "from": "extractor-clay",
+            "property": "onChildFinished"
+          },
+          "@onAbort": {
+            "from": "extractor-clay",
             "property": "onAbort"
           }
         }

@@ -275,6 +275,12 @@ const placeDebugFeatures = (game: GameStateImplementation) => {
     occupation: OccupationType.ExtractorStone,
   })
   spawnSteveEntity(game, {
+    x: 25,
+    z: 20,
+    facing: Direction.PositiveX,
+    occupation: OccupationType.ExtractorClay,
+  })
+  spawnSteveEntity(game, {
     x: 20,
     z: 20,
     facing: Direction.PositiveX,

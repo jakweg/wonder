@@ -41,6 +41,19 @@
         "from": "@game/entities/activities/steve/occupations/extractor-stone",
         "property": "push"
       }
+    },
+    "ExtractorClay": {
+      "#comment": "Digs nearby clay deposits with a shovel and hauls extracted clay to their work center",
+      "display-name": "Clay Extractor",
+      "has-work-center": true,
+      "@activity-id": {
+        "from": "@game/entities/activities",
+        "property": "ActivityId.OccupationJob_ExtractorClay"
+      },
+      "@push-activity": {
+        "from": "@game/entities/activities/steve/occupations/extractor-clay",
+        "property": "push"
+      }
     }
   },
   "getters": {
