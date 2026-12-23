@@ -241,6 +241,15 @@ const placeDebugFeatures = (game: GameStateImplementation) => {
   foliage.setFoliage(24, 13, FoliageType.Stone, 3)
   foliage.setFoliage(23, 12, FoliageType.Stone, 3)
 
+  // Waterside banded terracotta & pale-marl Clay deposits: all 4 yield stages along north shore + 3x2 east-shore bank
+  placeFoliageStages(foliage, FoliageType.Clay, [13, 15, 17, 19], 2)
+  foliage.setFoliage(27, 20, FoliageType.Clay, 3)
+  foliage.setFoliage(28, 20, FoliageType.Clay, 3)
+  foliage.setFoliage(29, 20, FoliageType.Clay, 3)
+  foliage.setFoliage(27, 21, FoliageType.Clay, 2)
+  foliage.setFoliage(28, 21, FoliageType.Clay, 3)
+  foliage.setFoliage(29, 21, FoliageType.Clay, 2)
+
   // Test slimes within SuperTiny world bounds (0..31) covering the 16-step size spectrum (0..15 -> 0.4x..1.9x)
   spawnSlimeEntity(game, { x: 12, z: 10, size: 15, color: SlimeColorId.Purple, facing: Direction.PositiveXNegativeZ })
   spawnSlimeEntity(game, { x: 14, z: 8, size: 12, color: SlimeColorId.Emerald, facing: Direction.NegativeXNegativeZ })
@@ -613,6 +622,125 @@ const placeBiomeFoliage = (game: GameStateImplementation, biomeMap: Uint8Array):
     chance: n => (n > 0.36 ? 0.065 : n > 0.14 ? 0.018 : 0),
     pickStage: () => Math.min(pickBerryBushStage(seededRandom.next()), maxBerryStage),
   })
+
+  // Pass 3b: Waterside Clay deposit patches (5..11 contiguous tiles along gentle Forest & Desert river/lake banks)
+  // Placed before shoreline Cattails and meadow Grass so reeds and grass naturally frame the edges of clay banks.
+  const maxClayStage = getFoliageMaxGrowthStage(FoliageType.Clay)
+  const isClay = (existing: FoliageType): boolean => existing === FoliageType.Clay
+  const isTreeOrBoulder = (existing: FoliageType): boolean => foliageIsTree(existing) || existing === FoliageType.Stone
+  const clayNoise = makeNoise2D(48271)
+  const hasWaterWithinRadiusSq = (cx: number, cz: number, maxDistSq: number): boolean => {
+    const r = Math.ceil(Math.sqrt(maxDistSq))
+    for (let dz = -r; dz <= r; dz++) {
+      const nz = cz + dz
+      if (nz < 0 || nz >= blocksPerAxis) continue
+      for (let dx = -r; dx <= r; dx++) {
+        if (dx * dx + dz * dz > maxDistSq) continue
+        const nx = cx + dx
+        if (nx >= 0 && nx < blocksPerAxis && world.getBlock_unsafe(nx, nz) === BlockId.Water) return true
+      }
+    }
+    return false
+  }
+  const isSuitableClayBankTile = (cx: number, cz: number, expectedBiome: BiomeId, maxWaterDistSq: number): boolean => {
+    if (cx < 2 || cx >= blocksPerAxis - 2 || cz < 2 || cz >= blocksPerAxis - 2) return false
+    if (biomeMap[cz * blocksPerAxis + cx] !== expectedBiome) return false
+    if (groundItems.hasItem(cx, cz) || !canPlaceFoliageOnTile(world, foliage, cx, cz, FoliageType.Clay)) return false
+    const height = world.getHighestBlockHeight_unsafe(cx, cz)
+    if (height < 4 || height > 6) return false
+    if (!hasWaterWithinRadiusSq(cx, cz, maxWaterDistSq)) return false
+    if (hasNearbyFoliage(foliage, blocksPerAxis, cx, cz, isTreeOrBoulder, 4)) return false
+
+    let hasReachableCardinalLand = false
+    for (let dz = -1; dz <= 1; dz++) {
+      const nz = cz + dz
+      for (let dx = -1; dx <= 1; dx++) {
+        if (dx === 0 && dz === 0) continue
+        const nx = cx + dx
+        const nBlock = world.getBlock_unsafe(nx, nz)
+        if (nBlock === BlockId.Air || nBlock === BlockId.Ice) return false
+        const nHeight = world.getHighestBlockHeight_unsafe(nx, nz)
+        if (nHeight <= 0) return false
+        if (nBlock !== BlockId.Water) {
+          if (Math.abs(nHeight - height) > 2) return false
+          if (Math.abs(dx) + Math.abs(dz) === 1 && Math.abs(nHeight - height) <= 1) {
+            hasReachableCardinalLand = true
+          }
+        }
+      }
+    }
+    return hasReachableCardinalLand
+  }
+
+  const clayCandidates: number[] = []
+  for (let z = 2; z < blocksPerAxis - 2; z++) {
+    const rowOffset = z * blocksPerAxis
+    const zClay = z * 0.055
+    for (let x = 2; x < blocksPerAxis - 2; x++) {
+      const biome = biomeMap[rowOffset + x]!
+      if (biome !== BiomeId.Forest && biome !== BiomeId.Desert) continue
+      if (!isSuitableClayBankTile(x, z, biome, 2)) continue
+
+      const bankVal = clayNoise(x * 0.055, zClay)
+      const chance =
+        biome === BiomeId.Forest
+          ? bankVal > 0.16
+            ? 0.58
+            : bankVal > -0.08
+              ? 0.24
+              : 0
+          : bankVal > 0.24
+            ? 0.4
+            : bankVal > 0.0
+              ? 0.16
+              : 0
+      if (chance > 0 && seededRandom.next() < chance) {
+        clayCandidates.push(rowOffset + x)
+      }
+    }
+  }
+
+  shuffleCandidates(clayCandidates, seededRandom)
+
+  for (let i = 0; i < clayCandidates.length; i++) {
+    const tileIndex = clayCandidates[i]!
+    const seedZ = (tileIndex / blocksPerAxis) | 0
+    const seedX = tileIndex - seedZ * blocksPerAxis
+    const biome = biomeMap[tileIndex]!
+    if (!isSuitableClayBankTile(seedX, seedZ, biome, 2)) continue
+    if (hasNearbyFoliage(foliage, blocksPerAxis, seedX, seedZ, isClay, 121)) continue
+
+    if (!foliage.setFoliage(seedX, seedZ, FoliageType.Clay, maxClayStage)) continue
+
+    const targetTiles = 5 + seededRandom.nextInt(7) // 5..11 contiguous waterside clay tiles
+    const placedX: number[] = [seedX]
+    const placedZ: number[] = [seedZ]
+
+    for (let attempt = 0; attempt < 48 && placedX.length < targetTiles; attempt++) {
+      const parentIdx = seededRandom.nextInt(placedX.length)
+      const parentX = placedX[parentIdx]!
+      const parentZ = placedZ[parentIdx]!
+      const [dx, dz] = boulderClusterDirs[seededRandom.nextInt(4)]!
+      const nx = parentX + dx
+      const nz = parentZ + dz
+      if (!isSuitableClayBankTile(nx, nz, biome, 10)) continue
+      if (
+        Math.abs(world.getHighestBlockHeight_unsafe(nx, nz) - world.getHighestBlockHeight_unsafe(parentX, parentZ)) > 1
+      ) {
+        continue
+      }
+
+      const roll = seededRandom.next()
+      const stage = Math.min(
+        placedX.length < 3 ? (roll < 0.8 ? 3 : 2) : roll < 0.55 ? 3 : roll < 0.88 ? 2 : 1,
+        maxClayStage,
+      )
+      if (foliage.setFoliage(nx, nz, FoliageType.Clay, stage)) {
+        placedX.push(nx)
+        placedZ.push(nz)
+      }
+    }
+  }
 
   // Pass 4: Shoreline cattails & marsh reeds bordering Water in Forest & Desert low banks
   for (let z = 1; z < blocksPerAxis - 1; z++) {

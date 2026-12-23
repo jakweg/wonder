@@ -327,6 +327,24 @@
         "from": "@3d/foliage/models/cattail",
         "property": "variationProfile"
       }
+    },
+    "Clay": {
+      "#comment": "Waterside banded terracotta and pale-marl clay deposit (growthStage 0..3 = 1..4 extractable clay)",
+      "display-name": "Clay",
+      "is-tree": false,
+      "max-growth-stage": 3,
+      "@stage-mode": {
+        "from": "./stage-mode",
+        "property": "FoliageStageMode.Yield"
+      },
+      "@stage-lod-geometries": {
+        "from": "@3d/foliage/models/clay",
+        "property": "stageLodGeometries"
+      },
+      "@variation-profile": {
+        "from": "@3d/foliage/models/clay",
+        "property": "variationProfile"
+      }
     }
   },
   "getters": {
