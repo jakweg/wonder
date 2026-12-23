@@ -102,6 +102,11 @@
       "#comment": "Powerful two-handed overhead hammer-pickaxe smash with impact body recoil",
       "duration-ticks": 28,
       "loop": false
+    },
+    "DigClay": {
+      "#comment": "Two-handed shovel plunge, pry, and scoop for digging riverside clay deposits",
+      "duration-ticks": 30,
+      "loop": false
     }
   },
   "getters": {

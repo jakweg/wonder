@@ -7,6 +7,7 @@ import {
 import { steveSkeleton } from '../mesh'
 import { carryOneHandClips, carryShoulderClips, carryTwoHandsClips } from './carry'
 import { crushStoneClip } from './crush-stone'
+import { digClayClip } from './dig-clay'
 import { idleClip } from './idle'
 import { reachDownClip } from './reach-down'
 import { walkClip, walkDownClip, walkUpClip } from './walk'
@@ -36,6 +37,7 @@ export const stevePoseAtlasAllocation = registerClipRecord(
     [SteveAnimationId.CarryShoulderWalkDown]: carryShoulderClips.walkDown,
     [SteveAnimationId.ReachDown]: reachDownClip,
     [SteveAnimationId.CrushStone]: crushStoneClip,
+    [SteveAnimationId.DigClay]: digClayClip,
   },
   getSteveAnimationDuration,
   isSteveAnimationLooping,

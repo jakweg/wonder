@@ -17,14 +17,14 @@ description: >-
 - **Override cycling (non-`3d-stuff`):** `barbet/src/main/util/persistence/observable-settings.ts` — `'debug/lod-override'` + `nextLodOverride()` (reused by `barbet/src/main/ui/preferences/debug-section.ts` and `barbet/src/main/util/keyboard-mappings.ts`: `F5` toggles `debug/disable-culling`, `F6` cycles `debug/lod-override`).
 - **Foliage registry & storage:**
   - `barbet/src/main/game-state/foliage/stage-mode.ts` — `FoliageStageMode` (`Growth | Variant | Yield`).
-  - `barbet/src/main/game-state/foliage/foliage.2bc.json` → `index.ts` — `FoliageType` (`bit-size: 5`, `export-all-values: ALL_FOLIAGE_TYPES`; `18/32` used), `foliageIsTree`, `getFoliageStageMode`, `@stage-lod-geometries`, `@variation-profile`.
+  - `barbet/src/main/game-state/foliage/foliage.2bc.json` → `index.ts` — `FoliageType` (`bit-size: 5`, `export-all-values: ALL_FOLIAGE_TYPES`; `19/32` used), `foliageIsTree`, `getFoliageStageMode`, `@stage-lod-geometries`, `@variation-profile`.
   - `barbet/src/main/game-state/foliage-index.ts` — `FoliageIndex` (1 B/tile chunk-major: low 5 bits `FoliageType` `0x1f`, high 3 bits `growthStage` `0..7`). Debug cycling: `KeyF`/`KeyR` in `barbet/src/main/ui/root.ts` → `barbet/src/main/game-state/scheduled-actions/executors/debug-toggle-foliage.ts`.
 - **Worldgen:** `barbet/src/main/game-state/world/generator/example-world-creator.ts` (`placeDebugFeatures`, `placeBiomeFoliage`).
 - **Pure-TS foliage models:**
   - `barbet/src/main/3d-stuff/foliage/model.ts` — `FoliageCuboid`, `BakedFoliageGeometry`, `FoliageStageLodGeometries`, `resolveFoliageStageGeometry`, `buildFoliageMegaVbo` (reference-equality slot deduplication before `registerSlot`).
   - `barbet/src/main/3d-stuff/foliage/vertex-format.ts` — `FOLIAGE_TILE_*`, `FOLIAGE_INSTANCE_META_*`, `FOLIAGE_WIND_WEIGHT_MAX`, `FOLIAGE_NORMAL_*`, `packFoliageInstanceTile`.
   - `barbet/src/main/3d-stuff/foliage/models/helpers.ts` — `oppositeDir`, `createBoxBuilder`, `createWindRamp`, `cardinalBoxSpan`, `addCardinalRing`, `addSteppedStemLeaf`, `addSplitStemWithLeaf`, `addSimpleBloom`, `FLOWER_VARIATION_PROFILE`.
-  - `barbet/src/main/3d-stuff/foliage/models/*.ts` — 17 non-`None` pure-TS multi-LOD foliage definitions.
+  - `barbet/src/main/3d-stuff/foliage/models/*.ts` — 18 non-`None` pure-TS multi-LOD foliage definitions.
 - **Rendering element:** `barbet/src/main/3d-stuff/elements/foliage/{foliage,shaders}.ts` — single `spec.programs.foliage` program and flat instanced draw loop.
 
 ## 1. Chunk Frustum Culling & Multi-Tier Visibility Invariants
@@ -50,7 +50,7 @@ description: >-
 - `buildFoliageMegaVbo` deduplicates identical `BakedFoliageGeometry` references within each `(foliageType, rawByte)` entry via explicit reference-equality checks (`mid === near`, `far === near`, `far === mid`) before appending with `registerSlot()`, emitting 256-entry LUTs (`slotByRawByteNear`, `slotByRawByteMid`, `slotByRawByteFar`; `-1` = omitted).
 - **Current 17 non-`None` model tiers:**
   - Custom `mid` + `far` (5): `berry-bush`, `wheat`, and trees `birch-tree` / `oak-tree` / `pine-tree` (stage 0 sapling has `far: null`).
-  - Custom `mid`, `far` omitted/inherited from `mid` (3): `cactus`, `snowman`, `stone` (`Mid === Far` slot merge).
+  - Custom `mid`, `far` omitted/inherited from `mid` (4): `cactus`, `clay`, `snowman`, `stone` (`Mid === Far` slot merge).
   - Custom `mid`, `far: null` (8): `blue-flower`, `cattail`, `fern`, `grass`, `mushroom`, `pumpkin`, `red-flower`, `yellow-flower`.
   - `mid` omitted/inherited from `near`, `far: null` (1): `small-stones` (`Near === Mid` slot merge).
 
@@ -74,10 +74,10 @@ description: >-
 1. **Keep model files pure TS & pass-1 tree-shakeable:**
    - Mark top-level pure factory calls with `/* @__PURE__ */` (e.g. `createBoxBuilder`, `createWindRamp`, and `export const stageLodGeometries: FoliageStageLodGeometries = /* @__PURE__ */ createStageLodGeometries()`).
    - Use **plain numeric/hex literals** at module top level and as arguments to top-level `/* @__PURE__ */` helpers (`createBoxBuilder`, `createWindRamp`) — never expressions like `1 << 0`, `1 / 12`, `5 / 15`, or `Math.max(...)` — so esbuild pass 1 folds and drops model files from `main.js`. Keep helper calls inside functions invoked from `createStageLodGeometries()`.
-   - Geometry guardrails: `cardinalBoxSpan` keeps all 6 faces solid by default — pass `{ omitInner: true }` only when 100% flush-covered by a larger parent wall (never `omitTop: true` on overhanging rims). Keep every `y = 0` vertex at `windWeight = 0` and within tile radius `<= 0.50` under max scale/offset (except multi-tile formations like `Stone` boulders); match `windWeight` at connected joins.
+   - Geometry guardrails: `cardinalBoxSpan` keeps all 6 faces solid by default — pass `{ omitInner: true }` only when 100% flush-covered by a larger parent wall (never `omitTop: true` on overhanging rims). Keep every `y = 0` vertex at `windWeight = 0` and within tile radius `<= 0.50` under max scale/offset (except multi-tile formations like `Stone`/`Clay`); match `windWeight` at connected joins. In mesh audits, check **both same-normal and opposite-normal** (`Math.abs(dot) > 0.9999`) coplanar overlaps to prevent z-fighting.
    - Parameterize builders with `simplified = false` (or reuse `addSimpleBloom` in `helpers.ts`) so Near/Mid/Far silhouettes, bounds, and palettes stay aligned.
    - Register `@stage-lod-geometries` and `@variation-profile` (compiled into `foliageVariationTransform` / `foliageVariationScale` GLSL tables) in `foliage.2bc.json`, then compile (see `enum-compiler-2bc`).
-   - Wire showcase & worldgen in `example-world-creator.ts`: `placeDebugFeatures` and the appropriate pass in `placeBiomeFoliage` (8-pass order: trees `OakTree`/`BirchTree`/`PineTree` → `Stone` 2–5 tile outcrops → `BerryBush` → shoreline `Cattail` → forest undergrowth `Mushroom`/`Fern`/`Wheat`/`Pumpkin`/wildflowers/`Grass` → `Cactus` → `Snowman` → `SmallStones`).
+   - Wire showcase & worldgen in `example-world-creator.ts`: `placeDebugFeatures` and the appropriate pass in `placeBiomeFoliage` (trees `OakTree`/`BirchTree`/`PineTree` → `Stone` 2–5 tile outcrops → `BerryBush` → waterside `Clay` patches → shoreline `Cattail` → forest undergrowth `Mushroom`/`Fern`/`Wheat`/`Pumpkin`/wildflowers/`Grass` → `Cactus` → `Snowman` → `SmallStones`). Note `placeSpacedBiomeFoliage` rejects tiles bordering `BlockId.Water`, so waterside deposits need a dedicated bank suitability check.
 2. **Profile before adding new LODs:**
    - Measure actual vertex share on the default world before building simplified meshes.
    - **High ROI:** High-instance clutter (`Grass`, `Fern`, wildflowers, `Mushroom`, `Wheat`) and common/high-poly landmarks (`OakTree`, `BirchTree`, `PineTree`, `BerryBush`, `Stone`, `Cactus`, `Snowman`).

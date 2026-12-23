@@ -44,6 +44,8 @@ export const enum SteveAnimationId {
   ReachDown,
   /** Powerful two-handed overhead hammer-pickaxe smash with impact body recoil */
   CrushStone,
+  /** Two-handed shovel plunge, pry, and scoop for digging riverside clay deposits */
+  DigClay,
   SIZE,
 }
 export const getSteveAnimationDuration = (value: SteveAnimationId) => {
@@ -76,6 +78,8 @@ export const getSteveAnimationDuration = (value: SteveAnimationId) => {
       return 8
     case SteveAnimationId.CrushStone:
       return 28
+    case SteveAnimationId.DigClay:
+      return 30
     default:
       throw new Error()
   }
@@ -104,6 +108,7 @@ export const isSteveAnimationLooping = (value: SteveAnimationId) => {
     case SteveAnimationId.CarryShoulderWalkDown:
     case SteveAnimationId.ReachDown:
     case SteveAnimationId.CrushStone:
+    case SteveAnimationId.DigClay:
       return false
     default:
       throw new Error()

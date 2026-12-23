@@ -7,11 +7,13 @@ import { EMPTY_ITEM_GEOMETRY } from '@3d/items/model'
 import { SteveAnimationId } from '@game/entities/stores/steve-animation-id'
 import { ItemType } from '@game/items'
 import { pickaxeToolGeometry } from './models/pickaxe'
+import { shovelToolGeometry } from './models/shovel'
 
 const enum SteveToolType {
   None = 0,
   Pickaxe = 1,
-  SIZE = 2,
+  Shovel = 2,
+  SIZE = 3,
 }
 
 const enum SteveToolAttachSlot {
@@ -20,16 +22,30 @@ const enum SteveToolAttachSlot {
 
 const TOOL_ATTACH_POINTS: readonly SteveAttachPoint[] = [STEVE_RIGHT_PALM_ATTACH_POINT]
 
-// Draws work tools (pickaxe, and future axe/hammer/scythe) attached to Steves performing tool animations.
+// Draws work tools (pickaxe, shovel, and future axe/hammer/scythe) attached to Steves performing tool animations.
 export default createSteveAttachmentElement({
   attachPoints: TOOL_ATTACH_POINTS,
   meshCount: SteveToolType.SIZE,
-  getGeometry: tool => (tool === SteveToolType.Pickaxe ? pickaxeToolGeometry : EMPTY_ITEM_GEOMETRY),
+  getGeometry: tool => {
+    switch (tool) {
+      case SteveToolType.Pickaxe:
+        return pickaxeToolGeometry
+      case SteveToolType.Shovel:
+        return shovelToolGeometry
+      default:
+        return EMPTY_ITEM_GEOMETRY
+    }
+  },
   getAttachSlot: () => SteveToolAttachSlot.RightPalm,
   selectMeshForSteve: (game, entityId) => {
     if (game.entities.getCarriedItem(entityId) !== ItemType.None) return SteveToolType.None
-    return game.entities.getSkeletalAnimationId(entityId) === SteveAnimationId.CrushStone
-      ? SteveToolType.Pickaxe
-      : SteveToolType.None
+    switch (game.entities.getSkeletalAnimationId(entityId)) {
+      case SteveAnimationId.CrushStone:
+        return SteveToolType.Pickaxe
+      case SteveAnimationId.DigClay:
+        return SteveToolType.Shovel
+      default:
+        return SteveToolType.None
+    }
   },
 })
