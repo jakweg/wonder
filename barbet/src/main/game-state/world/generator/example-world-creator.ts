@@ -594,7 +594,7 @@ const placeBiomeFoliage = (game: GameStateImplementation, biomeMap: Uint8Array):
     pickStage: () => Math.min(pickBerryBushStage(seededRandom.next()), maxBerryStage),
   })
 
-  // Pass 3: Shaded Forest mushrooms, sunlit wild wheat pockets, wildflower drifts, and meadow grass
+  // Pass 4: Shaded Forest mushrooms, sunlit wild wheat pockets, wildflower drifts, and meadow grass
   for (let z = 0; z < blocksPerAxis; z++) {
     const rowOffset = z * blocksPerAxis
     const zMushroom = z * 0.095
@@ -667,7 +667,7 @@ const placeBiomeFoliage = (game: GameStateImplementation, biomeMap: Uint8Array):
     }
   }
 
-  // Pass 4: Sparse Desert cactus variants (> 5-tile spacing across arid groves and open dunes)
+  // Pass 5: Sparse Desert cactus variants (> 5-tile spacing across arid groves and open dunes)
   placeSpacedBiomeFoliage(game, biomeMap, {
     biome: BiomeId.Desert,
     type: FoliageType.Cactus,
@@ -679,7 +679,7 @@ const placeBiomeFoliage = (game: GameStateImplementation, biomeMap: Uint8Array):
     pickStage: () => seededRandom.nextInt(cactusVariantCount),
   })
 
-  // Pass 5: Rare Snowy biome snowmen (> 18-tile spacing on solid gentle Snow away from Ice/Water/Air)
+  // Pass 6: Rare Snowy biome snowmen (> 18-tile spacing on solid gentle Snow away from Ice/Water/Air)
   placeSpacedBiomeFoliage(game, biomeMap, {
     biome: BiomeId.Snowy,
     type: FoliageType.Snowman,
@@ -690,7 +690,7 @@ const placeBiomeFoliage = (game: GameStateImplementation, biomeMap: Uint8Array):
     chance: p => (p > 0.25 ? 0.0016 : p > -0.2 ? 0.00045 : 0),
   })
 
-  // Pass 6: Common ground stones & pebbles scattered across Forest, Desert, and Snowy land
+  // Pass 7: Common ground stones & pebbles scattered across Forest, Desert, and Snowy land
   const stoneNoise = makeNoise2D(91919)
   const stoneVariantCount = getFoliageMaxGrowthStage(FoliageType.SmallStones) + 1
   for (let z = 0; z < blocksPerAxis; z++) {

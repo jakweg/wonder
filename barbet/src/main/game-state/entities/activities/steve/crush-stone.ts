@@ -2,16 +2,19 @@ import { GameStateImplementation } from '@game'
 import { ActivityId } from '@game/entities/activities'
 import { finishActivity } from '@game/entities/activities/runner'
 import { STONE_CRUSH_EXTRACT_CHANCE_DENOMINATOR } from '@game/entities/activities/steve/constants'
-import { beginReachDownAnimation, canSteveReachTile } from '@game/entities/activities/steve/item-interaction'
+import {
+  beginFacingTargetAnimation,
+  beginReachDownAnimation,
+  canSteveReachTile,
+} from '@game/entities/activities/steve/item-interaction'
 import * as SteveWalkPath from '@game/entities/activities/steve/walk-path'
 import { CompletedChild, InterruptionResolution } from '@game/entities/activities/types'
 import EntityId from '@game/entities/id'
 import { SLEEP_INDEFINITELY } from '@game/entities/stores/activity'
 import { Interruption, InterruptionType } from '@game/entities/stores/interruptions'
-import { getSteveAnimationDuration, SteveAnimationId } from '@game/entities/stores/steve-animation-id'
+import { SteveAnimationId } from '@game/entities/stores/steve-animation-id'
 import { FoliageType } from '@game/foliage'
 import { ItemType } from '@game/items'
-import { getRotationByChangeInCoords } from '@utils/direction'
 
 export { onAbort } from '@game/entities/activities/defaults'
 
@@ -40,14 +43,7 @@ const canCrushStoneNow = (game: GameStateImplementation, self: EntityId, targetX
 
 const startCrushStrike = (game: GameStateImplementation, self: EntityId, state: CrushStoneState): void => {
   state.phase = CrushStonePhase.Crushing
-  const { x, z } = game.entities.getPosition(self)!
-  const facingDirection = getRotationByChangeInCoords(state.targetX - x, state.targetZ - z)
-  const duration = getSteveAnimationDuration(SteveAnimationId.CrushStone)
-
-  game.entities.setFacing(self, facingDirection, game.currentTick)
-  game.entities.resetHeadLook(self, game.currentTick)
-  game.entities.setSkeletalAnimation(self, SteveAnimationId.CrushStone, game.currentTick)
-  game.entities.setWakeTick(self, (game.currentTick + duration) >>> 0)
+  beginFacingTargetAnimation(game, self, state.targetX, state.targetZ, SteveAnimationId.CrushStone)
 }
 
 export const tryPush = (game: GameStateImplementation, self: EntityId, targetX: number, targetZ: number): boolean => {

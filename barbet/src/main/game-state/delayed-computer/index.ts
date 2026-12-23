@@ -34,8 +34,6 @@ export interface DelayedComputer {
 
   request(request: PathRequest | ItemRequest | FoliageRequest | DropTileRequest): number
 
-  getResult(requestId: number): Result | null
-
   consumeResult<T extends RequestType>(
     requestId: number,
     expectedType: T,
@@ -60,10 +58,6 @@ class DelayedComputerImpl implements DelayedComputer {
       if (req.id === requestId) return true
     }
     return false
-  }
-
-  public getResult(requestId: number): Result | null {
-    return this.results.get(requestId) ?? null
   }
 
   public consumeResult<T extends RequestType>(

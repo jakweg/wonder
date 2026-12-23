@@ -90,7 +90,7 @@ const applyEasing = (t: number, easing: KeyframeEasing = KeyframeEasing.Linear):
   }
 }
 
-const sampleScalarTrack = <K extends { readonly at: number; readonly easing?: KeyframeEasing }>(
+export const sampleScalarTrack = <K extends { readonly at: number; readonly easing?: KeyframeEasing }>(
   keyframes: readonly K[],
   progress: number,
   readValue: (keyframe: K) => number,

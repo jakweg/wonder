@@ -189,12 +189,14 @@ const buildAttachmentMegaMesh = <TMeshId extends number, TAttachSlot extends num
   getGeometry: (meshId: TMeshId) => BakedItemGeometry,
   getAttachSlot: (meshId: TMeshId) => TAttachSlot,
 ) => {
+  const geometries = new Array<BakedItemGeometry>(meshCount)
   const firstVertexByMesh = new Int32Array(meshCount)
   const vertexCountByMesh = new Int32Array(meshCount)
 
   let totalVertices = 0
   for (let meshIndex = 0; meshIndex < meshCount; ++meshIndex) {
     const geometry = getGeometry(meshIndex as TMeshId)
+    geometries[meshIndex] = geometry
     firstVertexByMesh[meshIndex] = totalVertices
     vertexCountByMesh[meshIndex] = geometry.vertexCount
     totalVertices += geometry.vertexCount
@@ -208,12 +210,11 @@ const buildAttachmentMegaMesh = <TMeshId extends number, TAttachSlot extends num
 
   let writeVertex = 0
   for (let meshIndex = 0; meshIndex < meshCount; ++meshIndex) {
-    const meshId = meshIndex as TMeshId
-    const geometry = getGeometry(meshId)
+    const geometry = geometries[meshIndex]!
     const vertexCount = geometry.vertexCount
     if (vertexCount === 0) continue
 
-    const attachSlot = getAttachSlot(meshId)
+    const attachSlot = getAttachSlot(meshIndex as TMeshId)
     const { positions, normals, colors } = geometry
 
     for (let v = 0; v < vertexCount; ++v) {

@@ -7,26 +7,16 @@ export interface PathResult {
   readonly directions: readonly Direction[]
 }
 
-export interface ItemResult {
-  readonly type: RequestType.FindItem
+export interface TileSearchResult<T extends RequestType> {
+  readonly type: T
   readonly found: boolean
   readonly foundAtX: number
   readonly foundAtZ: number
 }
 
-export interface FoliageResult {
-  readonly type: RequestType.FindFoliage
-  readonly found: boolean
-  readonly foundAtX: number
-  readonly foundAtZ: number
-}
-
-export interface DropTileResult {
-  readonly type: RequestType.FindDropTile
-  readonly found: boolean
-  readonly foundAtX: number
-  readonly foundAtZ: number
-}
+export type ItemResult = TileSearchResult<RequestType.FindItem>
+export type FoliageResult = TileSearchResult<RequestType.FindFoliage>
+export type DropTileResult = TileSearchResult<RequestType.FindDropTile>
 
 export interface ResultMetadata {
   readonly id: number

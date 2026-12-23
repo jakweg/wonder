@@ -3,7 +3,7 @@ import {
   PICKAXE_LEFT_HAND_OFFSET_X,
   PICKAXE_RIGHT_HAND_Z,
 } from '@3d/elements/steve-tools/models/pickaxe'
-import { BoneAngles, defineAnimationClip, deg, KeyframeEasing } from '@3d/skeletal/clip'
+import { BoneAngles, defineAnimationClip, deg, KeyframeEasing, sampleScalarTrack } from '@3d/skeletal/clip'
 import { STEVE_ARM_OFFSET_Z, STEVE_ELBOW_Y, STEVE_PIXEL_SCALE, STEVE_SHOULDER_Y, SteveBoneName } from '../mesh'
 
 type Vec3 = readonly [number, number, number]
@@ -93,35 +93,8 @@ interface ScalarKeyframe {
   readonly easing?: KeyframeEasing
 }
 
-const applyEasing = (t: number, easing: KeyframeEasing = KeyframeEasing.Smoothstep): number => {
-  const c = Math.max(0, Math.min(1, t))
-  switch (easing) {
-    case KeyframeEasing.Linear:
-      return c
-    case KeyframeEasing.EaseIn:
-      return c * c
-    case KeyframeEasing.EaseOut:
-      return 1 - (1 - c) * (1 - c)
-    case KeyframeEasing.SineInOut:
-      return 0.5 - 0.5 * Math.cos(Math.PI * c)
-    default:
-      return c * c * (3 - 2 * c)
-  }
-}
-
-const sampleTrack = (keys: readonly ScalarKeyframe[], progress: number): number => {
-  if (progress <= keys[0]!.at) return keys[0]!.v
-  for (let i = 1; i < keys.length; ++i) {
-    const next = keys[i]!
-    if (progress <= next.at) {
-      const prev = keys[i - 1]!
-      const span = next.at - prev.at
-      const raw = span > 1e-6 ? (progress - prev.at) / span : 1
-      return prev.v + (next.v - prev.v) * applyEasing(raw, next.easing)
-    }
-  }
-  return keys[keys.length - 1]!.v
-}
+const sampleTrack = (keys: readonly ScalarKeyframe[], progress: number): number =>
+  sampleScalarTrack(keys, progress, k => k.v)
 
 // Frame 0 and Frame 1 share the exact same braced athletic mining stance so multi-hit repeats loop with zero pop.
 // Feet remain strictly planted on the tile while grounded (zero horizontal sliding); weight shift comes from

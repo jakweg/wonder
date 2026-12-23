@@ -31,20 +31,30 @@ export const canSteveReachTile = (
   return Math.abs(fromHeight - targetHeight) <= MAX_ITEM_INTERACTION_HEIGHT_DIFF
 }
 
+export const beginFacingTargetAnimation = (
+  game: GameStateImplementation,
+  self: EntityId,
+  targetX: number,
+  targetZ: number,
+  animationId: SteveAnimationId,
+): void => {
+  const { x, z } = game.entities.getPosition(self)!
+  const facingDirection = getRotationByChangeInCoords(targetX - x, targetZ - z)
+  const duration = getSteveAnimationDuration(animationId)
+
+  game.entities.setFacing(self, facingDirection, game.currentTick)
+  game.entities.resetHeadLook(self, game.currentTick)
+  game.entities.setSkeletalAnimation(self, animationId, game.currentTick)
+  game.entities.setWakeTick(self, (game.currentTick + duration) >>> 0)
+}
+
 export const beginReachDownAnimation = (
   game: GameStateImplementation,
   self: EntityId,
   targetX: number,
   targetZ: number,
 ): void => {
-  const { x, z } = game.entities.getPosition(self)!
-  const facingDirection = getRotationByChangeInCoords(targetX - x, targetZ - z)
-  const duration = getSteveAnimationDuration(SteveAnimationId.ReachDown)
-
-  game.entities.setFacing(self, facingDirection, game.currentTick)
-  game.entities.resetHeadLook(self, game.currentTick)
-  game.entities.setSkeletalAnimation(self, SteveAnimationId.ReachDown, game.currentTick)
-  game.entities.setWakeTick(self, (game.currentTick + duration) >>> 0)
+  beginFacingTargetAnimation(game, self, targetX, targetZ, SteveAnimationId.ReachDown)
 }
 
 export const resolveItemInteractionInterruption = (
