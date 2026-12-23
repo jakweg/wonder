@@ -1,7 +1,8 @@
-import { BakedFoliageGeometry, bakeFoliageGeometry, FoliageCuboid } from '../model'
+import { BakedFoliageGeometry, bakeFoliageGeometry, FoliageCuboid, FoliageStageLodGeometries } from '../model'
 import type { FoliageVariationProfile } from '../variations'
 import {
   addCardinalRing,
+  addSimpleBloom,
   addSplitStemWithLeaf,
   addSteppedStemLeaf,
   BoxOpts,
@@ -38,7 +39,7 @@ const DAISY_EYE_TOP = 0xffd738
 type FlowerTuple = readonly [cx: number, cz: number, stemH: number, scale: number, leafDir: CardinalDir, wind: number]
 
 // Variant 0 — Sunny Dandelion Cluster (~0.42 blocks tall)
-const createDandelionCluster = (): BakedFoliageGeometry => {
+const createDandelionCluster = (simplified: boolean = false): BakedFoliageGeometry => {
   const out: FoliageCuboid[] = []
   const items: readonly FlowerTuple[] = [
     [-1.8, -1.8, 7.8, 1.06, 1, 7 / 15],
@@ -46,6 +47,12 @@ const createDandelionCluster = (): BakedFoliageGeometry => {
     [-2.6, 2.4, 5.2, 0.88, 2, 5 / 15],
     [2.0, -2.8, 4.6, 0.82, 3, 5 / 15],
   ]
+  if (simplified) {
+    for (const [cx, cz, stemH, s, , w] of items) {
+      addSimpleBloom(out, box, cx, cz, 0.48 * s, stemH, 1.55 * s, 1.85 * s, STEM_COLORS, DAND_DEEP, DAND_CROWN, w)
+    }
+    return bakeFoliageGeometry(out)
+  }
   for (const [cx, cz, stemH, s, leafDir, w] of items) {
     const r = 1.05 * s
     const puffH = 1.15 * s
@@ -87,7 +94,7 @@ const createDandelionCluster = (): BakedFoliageGeometry => {
 }
 
 // Variant 1 — Meadow Buttercup Spray (~0.50 blocks tall)
-const createButtercupSpray = (): BakedFoliageGeometry => {
+const createButtercupSpray = (simplified: boolean = false): BakedFoliageGeometry => {
   const out: FoliageCuboid[] = []
   const items: readonly FlowerTuple[] = [
     [-2.0, -1.8, 10.6, 1.05, 1, 9 / 15],
@@ -95,6 +102,12 @@ const createButtercupSpray = (): BakedFoliageGeometry => {
     [-2.6, 2.8, 7.2, 0.88, 2, 7 / 15],
     [1.6, -2.8, 6.2, 0.82, 3, 6 / 15],
   ]
+  if (simplified) {
+    for (const [cx, cz, stemH, s, , w] of items) {
+      addSimpleBloom(out, box, cx, cz, 0.46 * s, stemH, 1.55 * s, 1.5 * s, STEM_COLORS, BCUP_BASE, BCUP_TIP, w)
+    }
+    return bakeFoliageGeometry(out)
+  }
   for (const [cx, cz, stemH, s, leafDir, w] of items) {
     const cR = 0.82 * s
     const h = 1.15 * s
@@ -120,7 +133,7 @@ const createButtercupSpray = (): BakedFoliageGeometry => {
 }
 
 // Variant 2 — Dual-Facing Mini Sunflower Pair (~0.69 blocks tall, orthogonal +Z & +X faces with 8-point golden halos)
-const createSunflowerPair = (): BakedFoliageGeometry => {
+const createSunflowerPair = (simplified: boolean = false): BakedFoliageGeometry => {
   const out: FoliageCuboid[] = []
   const flowers: readonly (readonly [cx: number, cz: number, stemH: number, s: number, faceX: boolean, w: number])[] = [
     [-2.0, -1.6, 12.6, 1.0, false, 9 / 15],
@@ -136,6 +149,74 @@ const createSunflowerPair = (): BakedFoliageGeometry => {
     const cornerR = 2.18 * s
     const headD = 0.62 * s
     const cy = stemH + seedR * 1.35
+
+    if (simplified) {
+      out.push(
+        box(
+          cx - sr * 1.15,
+          cx + sr * 1.15,
+          0,
+          cy - seedR,
+          cz - sr * 1.15,
+          cz + sr * 1.15,
+          STEM_COLORS[0],
+          STEM_COLORS[2],
+          [0, w],
+          {
+            omitBottom: true,
+          },
+        ),
+        faceX
+          ? box(
+              cx - headD * 0.6,
+              cx + headD * 0.6,
+              cy - petR,
+              cy + petR,
+              cz - petR,
+              cz + petR,
+              SUN_PETAL_DEEP,
+              SUN_PETAL_BRIGHT,
+              w,
+            )
+          : box(
+              cx - petR,
+              cx + petR,
+              cy - petR,
+              cy + petR,
+              cz - headD * 0.6,
+              cz + headD * 0.6,
+              SUN_PETAL_DEEP,
+              SUN_PETAL_BRIGHT,
+              w,
+            ),
+        faceX
+          ? box(
+              cx + headD * 0.6,
+              cx + headD * 1.1,
+              cy - seedR,
+              cy + seedR,
+              cz - seedR,
+              cz + seedR,
+              SUN_SEED_DARK,
+              SUN_SEED_MAIN,
+              w,
+              { omitNegX: true },
+            )
+          : box(
+              cx - seedR,
+              cx + seedR,
+              cy - seedR,
+              cy + seedR,
+              cz + headD * 0.6,
+              cz + headD * 1.1,
+              SUN_SEED_DARK,
+              SUN_SEED_MAIN,
+              w,
+              { omitNegZ: true },
+            ),
+      )
+      continue
+    }
 
     // Face-local box helper: `u` spans across the flower face, `v` vertically, `d` along face normal (+Z or +X)
     const faceBox = (
@@ -218,7 +299,7 @@ const createSunflowerPair = (): BakedFoliageGeometry => {
 }
 
 // Variant 3 — Golden-Eye Daisy Patch (~0.44 blocks tall)
-const createDaisyPatch = (): BakedFoliageGeometry => {
+const createDaisyPatch = (simplified: boolean = false): BakedFoliageGeometry => {
   const out: FoliageCuboid[] = []
   const items: readonly FlowerTuple[] = [
     [-2.4, -2.2, 8.8, 1.05, 1, 8 / 15],
@@ -227,6 +308,25 @@ const createDaisyPatch = (): BakedFoliageGeometry => {
     [2.4, -2.8, 5.8, 0.85, 3, 6 / 15],
     [0.0, 0.2, 9.8, 1.0, 0, 8 / 15],
   ]
+  if (simplified) {
+    for (const [cx, cz, stemH, s, , w] of items) {
+      addSimpleBloom(
+        out,
+        box,
+        cx,
+        cz,
+        0.44 * s,
+        stemH,
+        1.85 * s,
+        1.15 * s,
+        STEM_COLORS,
+        DAISY_PETAL_SHADE,
+        DAISY_PETAL_WHITE,
+        w,
+      )
+    }
+    return bakeFoliageGeometry(out)
+  }
   for (const [cx, cz, stemH, s, leafDir, w] of items) {
     const cR = 0.72 * s
     const h = 0.85 * s
@@ -251,13 +351,12 @@ const createDaisyPatch = (): BakedFoliageGeometry => {
   return bakeFoliageGeometry(out)
 }
 
-const createStageGeometries = (): readonly BakedFoliageGeometry[] => [
-  createDandelionCluster(),
-  createButtercupSpray(),
-  createSunflowerPair(),
-  createDaisyPatch(),
-]
+const createStageLodGeometries = (): FoliageStageLodGeometries => ({
+  near: [createDandelionCluster(), createButtercupSpray(), createSunflowerPair(), createDaisyPatch()],
+  mid: [createDandelionCluster(true), createButtercupSpray(true), createSunflowerPair(true), createDaisyPatch(true)],
+  far: null,
+})
 
-export const stageGeometries: readonly BakedFoliageGeometry[] = /* @__PURE__ */ createStageGeometries()
+export const stageLodGeometries: FoliageStageLodGeometries = /* @__PURE__ */ createStageLodGeometries()
 
 export const variationProfile: FoliageVariationProfile = FLOWER_VARIATION_PROFILE

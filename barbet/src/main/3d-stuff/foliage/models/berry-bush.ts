@@ -1,4 +1,4 @@
-import { BakedFoliageGeometry, bakeFoliageGeometry, FoliageCuboid } from '../model'
+import { BakedFoliageGeometry, bakeFoliageGeometry, FoliageCuboid, FoliageStageLodGeometries } from '../model'
 import type { FoliageVariationProfile } from '../variations'
 import { CardinalDir, cardinalBoxSpan, createBoxBuilder, createWindRamp } from './helpers'
 
@@ -132,13 +132,98 @@ const createBerryBushStage2 = (): BakedFoliageGeometry => {
   return bakeFoliageGeometry(out)
 }
 
-const createStageGeometries = (): readonly BakedFoliageGeometry[] => [
-  createBerryBushStage0(),
-  bakeFoliageGeometry(createOrganicBushBase(false)),
-  createBerryBushStage2(),
-]
+const createMidBerryBushStage0 = (): BakedFoliageGeometry =>
+  bakeFoliageGeometry([
+    box(-1.2, 1.2, 0, 2.8, -1.2, 1.2, WOOD_DARK, WOOD_MAIN, 0, { omitBottom: true, omitTop: true }),
+    box(-4.2, 3.8, 2.7, 6.8, -3.2, 3.4, LEAF_DEEP, LEAF_MID, [0, 2 / 15]),
+    box(-1.6, 4.4, 5.4, 9.6, -2.6, 2.4, LEAF_MID, LEAF_SUNLIT, [2 / 15, 3 / 15]),
+  ])
 
-export const stageGeometries: readonly BakedFoliageGeometry[] = /* @__PURE__ */ createStageGeometries()
+const createMidBushBase = (fuller: boolean): FoliageCuboid[] => {
+  const maxY = fuller ? 16.4 : 15.6
+  const w = createWindRamp(2.6, maxY, 0, 4 / 15)
+  const puff = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, c0: number, c1: number) =>
+    box(x0, x1, y0, y1, z0, z1, c0, c1, [w(y0), w(y1)])
+
+  return [
+    box(-2.0, 2.0, 0, 3.0, -2.0, 2.0, WOOD_DARK, WOOD_MAIN, 0, { omitBottom: true, omitTop: true }),
+    puff(-8.6, 0.8, 2.6, 11.4, -2.0, 7.8, LEAF_DEEP, LEAF_MID),
+    puff(-0.8, 8.5, 3.2, 12.2, -7.8, 1.8, LEAF_DARK, LEAF_LIGHT),
+    puff(-0.4, 7.8, 2.8, 10.6, 0.2, 8.4, LEAF_DEEP, LEAF_MID),
+    puff(-8.0, 0.4, 3.2, 11.6, -8.2, -0.2, LEAF_SHADOW, LEAF_DARK),
+    box(-4.8, 4.6, 10.8, maxY, -4.4, 4.0, LEAF_LIGHT, LEAF_SUNLIT, [w(10.8), w(maxY)], { omitBottom: true }),
+  ]
+}
+
+const createMidBerryBushStage2 = (): BakedFoliageGeometry => {
+  const out = createMidBushBase(true)
+  const w = createWindRamp(2.6, 16.4, 0, 4 / 15)
+  const midSideBerries: readonly (readonly [dir: CardinalDir, face: number, u: number, y: number])[] = [
+    [0, 8.5, -3.4, 8.4],
+    [1, 8.6, 2.8, 7.8],
+    [2, 8.4, 3.6, 7.4],
+    [3, 8.2, -3.8, 8.4],
+  ]
+  for (const [dir, face, u, y] of midSideBerries) {
+    out.push(
+      cardinalBoxSpan(
+        box,
+        dir,
+        0,
+        0,
+        face,
+        face + 1.0,
+        u - 1.2,
+        u + 1.2,
+        y - 1.2,
+        y + 1.2,
+        BERRY_MAIN,
+        BERRY_BRIGHT,
+        w(y),
+        { omitInner: true },
+      ),
+    )
+  }
+  out.push(
+    box(-3.8, -1.6, 16.4, 17.6, -1.2, 1.0, BERRY_BRIGHT, BERRY_SHINE, w(16.4), { omitBottom: true }),
+    box(1.4, 3.6, 16.4, 17.6, -2.4, -0.2, BERRY_MAIN, BERRY_BRIGHT, w(16.4), { omitBottom: true }),
+  )
+  return bakeFoliageGeometry(out)
+}
+
+const createFarBerryBushStage0 = (): BakedFoliageGeometry =>
+  bakeFoliageGeometry([
+    box(-1.2, 1.2, 0, 2.8, -1.2, 1.2, WOOD_DARK, WOOD_MAIN, 0, { omitBottom: true, omitTop: true }),
+    box(-4.2, 4.4, 2.7, 9.2, -3.0, 3.4, LEAF_DEEP, LEAF_SUNLIT, 0),
+  ])
+
+const createFarBushBase = (fuller: boolean): FoliageCuboid[] => {
+  const maxY = fuller ? 16.4 : 15.6
+  return [
+    box(-2.0, 2.0, 0, 3.0, -2.0, 2.0, WOOD_DARK, WOOD_MAIN, 0, { omitBottom: true, omitTop: true }),
+    box(-8.4, 8.4, 2.6, 11.4, -8.0, 8.2, LEAF_SHADOW, LEAF_MID, 0),
+    box(-5.0, 5.0, 11.4, maxY, -4.8, 4.8, LEAF_MID, LEAF_SUNLIT, 0, { omitBottom: true }),
+  ]
+}
+
+const createFarBerryBushStage2 = (): BakedFoliageGeometry => {
+  const out = createFarBushBase(true)
+  out.push(
+    cardinalBoxSpan(box, 0, 0, 0, 8.4, 9.5, -2.4, 2.4, 6.2, 9.4, BERRY_MAIN, BERRY_BRIGHT, 0, { omitInner: true }),
+    cardinalBoxSpan(box, 1, 0, 0, 8.4, 9.5, -2.4, 2.4, 6.2, 9.4, BERRY_MAIN, BERRY_BRIGHT, 0, { omitInner: true }),
+    box(-3.6, -1.0, 16.4, 17.8, -1.4, 1.2, BERRY_BRIGHT, BERRY_SHINE, 0, { omitBottom: true }),
+    box(1.2, 3.6, 16.4, 17.8, -1.8, 0.8, BERRY_MAIN, BERRY_BRIGHT, 0, { omitBottom: true }),
+  )
+  return bakeFoliageGeometry(out)
+}
+
+const createStageLodGeometries = (): FoliageStageLodGeometries => ({
+  near: [createBerryBushStage0(), bakeFoliageGeometry(createOrganicBushBase(false)), createBerryBushStage2()],
+  mid: [createMidBerryBushStage0(), bakeFoliageGeometry(createMidBushBase(false)), createMidBerryBushStage2()],
+  far: [createFarBerryBushStage0(), bakeFoliageGeometry(createFarBushBase(false)), createFarBerryBushStage2()],
+})
+
+export const stageLodGeometries: FoliageStageLodGeometries = /* @__PURE__ */ createStageLodGeometries()
 
 /**
  * 3-stage berry bush (0..2): woody stem base (radius <= 0.175) stays cleanly centered inside

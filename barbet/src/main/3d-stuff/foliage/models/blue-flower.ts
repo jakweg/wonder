@@ -1,7 +1,8 @@
-import { BakedFoliageGeometry, bakeFoliageGeometry, FoliageCuboid } from '../model'
+import { BakedFoliageGeometry, bakeFoliageGeometry, FoliageCuboid, FoliageStageLodGeometries } from '../model'
 import type { FoliageVariationProfile } from '../variations'
 import {
   addCardinalRing,
+  addSimpleBloom,
   addSplitStemWithLeaf,
   addSteppedStemLeaf,
   CardinalDir,
@@ -40,18 +41,25 @@ const BELL_RIM = 0xc999ff
 type FlowerTuple = readonly [cx: number, cz: number, stemH: number, scale: number, leafDir: CardinalDir, wind: number]
 
 // Variant 0 — Cornflower Blue Cluster (~0.48 blocks tall) + small cobalt bud
-const createCornflowerCluster = (): BakedFoliageGeometry => {
+const createCornflowerCluster = (simplified: boolean = false): BakedFoliageGeometry => {
+  const blooms: readonly FlowerTuple[] = [
+    [-2.4, -1.8, 9.8, 1.04, 1, 8 / 15],
+    [2.8, 2.0, 8.0, 0.96, 0, 7 / 15],
+    [-2.0, 3.2, 6.4, 0.85, 2, 6 / 15],
+  ]
+  if (simplified) {
+    const out: FoliageCuboid[] = []
+    for (const [cx, cz, stemH, s, , w] of blooms) {
+      addSimpleBloom(out, box, cx, cz, 0.52 * s, stemH, 1.9 * s, 1.65 * s, STEM_COLORS, CORN_DEEP, CORN_BRIGHT, w)
+    }
+    return bakeFoliageGeometry(out)
+  }
   const out: FoliageCuboid[] = [
     box(2.1, 2.75, 0, 5.2, -3.1, -2.45, STEM_COLORS[0], STEM_COLORS[1], [0, 5 / 15], {
       omitBottom: true,
       omitTop: true,
     }),
     box(1.65, 3.2, 5.2, 6.8, -3.55, -2.0, CORN_DEEP, CORN_BRIGHT, 5 / 15),
-  ]
-  const blooms: readonly FlowerTuple[] = [
-    [-2.4, -1.8, 9.8, 1.04, 1, 8 / 15],
-    [2.8, 2.0, 8.0, 0.96, 0, 7 / 15],
-    [-2.0, 3.2, 6.4, 0.85, 2, 6 / 15],
   ]
   for (const [cx, cz, stemH, s, leafDir, w] of blooms) {
     const cr = 0.86 * s
@@ -94,7 +102,7 @@ const createCornflowerCluster = (): BakedFoliageGeometry => {
 }
 
 // Variant 1 — Lavender / Lupine Spires (~0.58 blocks tall, stepped violet-to-lilac flower spikes)
-const createLavenderSpires = (): BakedFoliageGeometry => {
+const createLavenderSpires = (simplified: boolean = false): BakedFoliageGeometry => {
   const out: FoliageCuboid[] = []
   const spires: readonly FlowerTuple[] = [
     [-2.2, -1.8, 6.8, 1.06, 1, 9 / 15],
@@ -102,6 +110,12 @@ const createLavenderSpires = (): BakedFoliageGeometry => {
     [-1.8, 2.8, 4.8, 0.88, 2, 7 / 15],
     [1.8, -2.8, 4.4, 0.8, 3, 6 / 15],
   ]
+  if (simplified) {
+    for (const [cx, cz, stemH, s, , w] of spires) {
+      addSimpleBloom(out, box, cx, cz, 0.5 * s, stemH, 1.15 * s, 6.4 * s, STEM_COLORS, LAV_DEEP, LAV_TIP, w)
+    }
+    return bakeFoliageGeometry(out)
+  }
   for (const [cx, cz, stemH, s, leafDir, w] of spires) {
     const wBase = Math.round(w * 0.65 * 15) / 15
     const wMid = Math.round(w * 0.82 * 15) / 15
@@ -122,18 +136,27 @@ const createLavenderSpires = (): BakedFoliageGeometry => {
 }
 
 // Variant 2 — Forget-Me-Not Drift (~0.36 blocks tall, low airy cluster of sky-blue blooms with golden eyes)
-const createForgetMeNotDrift = (): BakedFoliageGeometry => {
-  const out: FoliageCuboid[] = [
-    box(-4.2, 4.0, 0, 2.2, -3.6, 3.8, STEM_COLORS[0], STEM_COLORS[2], [0, 2 / 15], { omitBottom: true }),
-    box(-5.8, -1.6, 0, 1.8, -1.4, 3.2, STEM_COLORS[0], STEM_COLORS[1], [0, 2 / 15], { omitBottom: true }),
-    box(1.8, 5.8, 0, 1.9, -3.2, 2.0, STEM_COLORS[1], STEM_COLORS[2], [0, 2 / 15], { omitBottom: true }),
-  ]
+const createForgetMeNotDrift = (simplified: boolean = false): BakedFoliageGeometry => {
   const blooms: readonly (readonly [cx: number, cz: number, stemH: number, s: number, w: number])[] = [
     [-2.4, -2.0, 6.2, 1.0, 6 / 15],
     [2.6, 1.6, 5.6, 0.94, 5 / 15],
     [0.0, 0.2, 7.0, 1.05, 6 / 15],
     [-2.8, 2.8, 4.8, 0.86, 5 / 15],
     [2.4, -2.6, 4.6, 0.84, 5 / 15],
+  ]
+  if (simplified) {
+    const out: FoliageCuboid[] = [
+      box(-5.6, 5.6, 0, 2.1, -3.6, 3.8, STEM_COLORS[0], STEM_COLORS[2], [0, 2 / 15], { omitBottom: true }),
+    ]
+    for (const [cx, cz, stemH, s, w] of blooms) {
+      addSimpleBloom(out, box, cx, cz, 0.44 * s, stemH, 1.6 * s, 1.1 * s, STEM_COLORS, SKY_DEEP, SKY_BRIGHT, w)
+    }
+    return bakeFoliageGeometry(out)
+  }
+  const out: FoliageCuboid[] = [
+    box(-4.2, 4.0, 0, 2.2, -3.6, 3.8, STEM_COLORS[0], STEM_COLORS[2], [0, 2 / 15], { omitBottom: true }),
+    box(-5.8, -1.6, 0, 1.8, -1.4, 3.2, STEM_COLORS[0], STEM_COLORS[1], [0, 2 / 15], { omitBottom: true }),
+    box(1.8, 5.8, 0, 1.9, -3.2, 2.0, STEM_COLORS[1], STEM_COLORS[2], [0, 2 / 15], { omitBottom: true }),
   ]
   for (const [cx, cz, stemH, s, w] of blooms) {
     const sr = 0.34 * s
@@ -152,7 +175,7 @@ const createForgetMeNotDrift = (): BakedFoliageGeometry => {
 }
 
 // Variant 3 — Royal Violet Bluebells (~0.50 blocks tall, 4 outward-arching stems with hanging amethyst bells)
-const createVioletBellflowers = (): BakedFoliageGeometry => {
+const createVioletBellflowers = (simplified: boolean = false): BakedFoliageGeometry => {
   const out: FoliageCuboid[] = []
   const bells: readonly FlowerTuple[] = [
     [-2.4, -1.8, 11.4, 1.04, 1, 9 / 15],
@@ -160,6 +183,12 @@ const createVioletBellflowers = (): BakedFoliageGeometry => {
     [1.6, 2.4, 8.2, 0.9, 2, 7 / 15],
     [-1.8, 2.2, 7.0, 0.82, 3, 6 / 15],
   ]
+  if (simplified) {
+    for (const [cx, cz, stemH, s, , w] of bells) {
+      addSimpleBloom(out, box, cx, cz, 0.5 * s, stemH - 1.2 * s, 1.35 * s, 2.4 * s, STEM_COLORS, BELL_MAIN, BELL_RIM, w)
+    }
+    return bakeFoliageGeometry(out)
+  }
   for (const [cx, cz, stemH, s, dir, w] of bells) {
     const sr = 0.4 * s
     const arm = 2.35 * s
@@ -207,13 +236,17 @@ const createVioletBellflowers = (): BakedFoliageGeometry => {
   return bakeFoliageGeometry(out)
 }
 
-const createStageGeometries = (): readonly BakedFoliageGeometry[] => [
-  createCornflowerCluster(),
-  createLavenderSpires(),
-  createForgetMeNotDrift(),
-  createVioletBellflowers(),
-]
+const createStageLodGeometries = (): FoliageStageLodGeometries => ({
+  near: [createCornflowerCluster(), createLavenderSpires(), createForgetMeNotDrift(), createVioletBellflowers()],
+  mid: [
+    createCornflowerCluster(true),
+    createLavenderSpires(true),
+    createForgetMeNotDrift(true),
+    createVioletBellflowers(true),
+  ],
+  far: null,
+})
 
-export const stageGeometries: readonly BakedFoliageGeometry[] = /* @__PURE__ */ createStageGeometries()
+export const stageLodGeometries: FoliageStageLodGeometries = /* @__PURE__ */ createStageLodGeometries()
 
 export const variationProfile: FoliageVariationProfile = FLOWER_VARIATION_PROFILE

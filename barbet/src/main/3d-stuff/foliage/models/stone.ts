@@ -1,4 +1,4 @@
-import { BakedFoliageGeometry, bakeFoliageGeometry } from '../model'
+import { BakedFoliageGeometry, bakeFoliageGeometry, FoliageStageLodGeometries } from '../model'
 import type { FoliageVariationProfile } from '../variations'
 import { createBoxBuilder } from './helpers'
 
@@ -98,14 +98,40 @@ const createStage3 = (): BakedFoliageGeometry =>
     box(-8.6, 2.4, 5.8, 9.4, -12.0, -10.8, ROCK_WARM_DARK, ROCK_WARM_MID, 0, { omitBottom: true, omitPosZ: true }),
   ])
 
-const createStageGeometries = (): readonly BakedFoliageGeometry[] => [
-  createStage0(),
-  createStage1(),
-  createStage2(),
-  createStage3(),
-]
+const createMidStage0 = (): BakedFoliageGeometry =>
+  bakeFoliageGeometry([
+    box(-7.6, 3.4, 0, 7.0, -5.8, 5.4, ROCK_DEEP, ROCK_CHIP, 0, { omitBottom: true }),
+    box(3.4, 9.2, 0, 4.2, -4.6, 7.4, ROCK_DARK, ROCK_LIGHT, 0, { omitBottom: true }),
+  ])
 
-export const stageGeometries: readonly BakedFoliageGeometry[] = /* @__PURE__ */ createStageGeometries()
+const createMidStage1 = (): BakedFoliageGeometry =>
+  bakeFoliageGeometry([
+    box(-11.0, 4.4, 0, 5.6, -9.8, 8.6, ROCK_DEEP, ROCK_DARK, 0, { omitBottom: true }),
+    box(-8.4, 2.2, 5.6, 9.6, -7.2, 4.2, ROCK_DARK, ROCK_CHIP, 0, { omitBottom: true }),
+    box(4.8, 11.4, 0, 5.8, -5.6, 9.6, ROCK_WARM_DARK, ROCK_CREST, 0, { omitBottom: true }),
+  ])
+
+const createMidStage2 = (): BakedFoliageGeometry =>
+  bakeFoliageGeometry([
+    box(-13.4, 5.6, 0, 6.2, -12.2, 11.8, ROCK_DEEP, ROCK_MID, 0, { omitBottom: true }),
+    box(-10.4, 3.2, 6.2, 12.4, -8.8, 5.6, ROCK_MID, ROCK_CREST, 0, { omitBottom: true }),
+    box(5.6, 13.8, 0, 8.2, -6.6, 10.6, ROCK_WARM_DARK, ROCK_CHIP, 0, { omitBottom: true }),
+  ])
+
+const createMidStage3 = (): BakedFoliageGeometry =>
+  bakeFoliageGeometry([
+    box(-14.6, 6.4, 0, 6.6, -13.6, 7.2, ROCK_DEEP, ROCK_DARK, 0, { omitBottom: true }),
+    box(-11.6, 4.4, 6.6, 14.8, -10.2, 5.2, ROCK_DARK, ROCK_CREST, 0, { omitBottom: true }),
+    box(6.4, 15.0, 0, 10.8, -7.4, 12.4, ROCK_WARM_DARK, ROCK_CREST, 0, { omitBottom: true }),
+    box(-9.8, 6.4, 0, 8.4, 7.2, 14.4, ROCK_DEEP, ROCK_LIGHT, 0, { omitBottom: true }),
+  ])
+
+const createStageLodGeometries = (): FoliageStageLodGeometries => ({
+  near: [createStage0(), createStage1(), createStage2(), createStage3()],
+  mid: [createMidStage0(), createMidStage1(), createMidStage2(), createMidStage3()],
+})
+
+export const stageLodGeometries: FoliageStageLodGeometries = /* @__PURE__ */ createStageLodGeometries()
 
 /**
  * Sprawling low-profile granite boulder formations (stages 0..3 -> 1..4 extractable stones):

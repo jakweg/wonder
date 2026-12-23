@@ -118,7 +118,7 @@ export default (({ pipeline: { visibility, terrainSnapshot }, globals, game, sch
       }
       chunksReadyToUpload.length = 0
 
-      const visibleChunkIds = visibility.getVisibleChunkIds()
+      const visibleChunkIds = visibility.getVisibleNotFarChunkIds()
       let drawChunksCount = 0
 
       for (const chunkIndex of visibleChunkIds) {

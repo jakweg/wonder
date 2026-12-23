@@ -1,17 +1,18 @@
-import { BakedFoliageGeometry, bakeFoliageGeometry, FoliageCuboid } from '../model'
+import { BakedFoliageGeometry, bakeFoliageGeometry, FoliageCuboid, FoliageStageLodGeometries } from '../model'
 import type { FoliageVariationProfile } from '../variations'
 
-const GRASS_DEEP = 0x2d8730
-const GRASS_DARK = 0x399937
-const GRASS_MID = 0x4bb03d
-const GRASS_FRESH = 0x60c244
-const GRASS_BRIGHT = 0x77d14e
-const GRASS_SUNLIT = 0x8de05c
+const GRASS_DEEP = 0x4ca338
+const GRASS_DARK = 0x59b23e
+const GRASS_MID = 0x68c046
+const GRASS_FRESH = 0x79cf51
+const GRASS_BRIGHT = 0x8be060
+const GRASS_SUNLIT = 0x9eed74
 
 type StalkTuple = readonly [gridX: number, gridZ: number, heightVoxels: number, color: number, topColor?: number]
 
 // 12x12 sub-grid unit (1 / 12 as numeric literal so esbuild tree-shakes module to 0 bytes in non-render workers)
 const VOXEL = 0.08333333333333333
+const MID_STALK_WIDTH = 0.1375 // 1.65 * VOXEL; centers clamped to [-5, 4] keep maxExtent < 0.50
 const MAX_WIND_STALK_VOXELS = 9
 
 // Strictly axis-aligned voxel grass distributed across the 12x12 tile sub-grid
@@ -30,6 +31,25 @@ const bakeGrassStalks = (stalks: readonly StalkTuple[]): BakedFoliageGeometry =>
       }
     }),
   )
+
+const bakeMidGrassStalks = (stalks: readonly StalkTuple[], step: number): BakedFoliageGeometry => {
+  const cuboids: FoliageCuboid[] = []
+  for (let i = 0; i < stalks.length; i += step) {
+    const [gridX, gridZ, heightVoxels, color, topColor] = stalks[i]!
+    const clampedX = gridX < -5 ? -5 : gridX > 4 ? 4 : gridX
+    const clampedZ = gridZ < -5 ? -5 : gridZ > 4 ? 4 : gridZ
+    const height = heightVoxels * VOXEL
+    cuboids.push({
+      color,
+      topColor: topColor ?? color,
+      size: [MID_STALK_WIDTH, height, MID_STALK_WIDTH],
+      offset: [(clampedX + 0.5) * VOXEL, height * 0.5, (clampedZ + 0.5) * VOXEL],
+      omitBottom: true,
+      windWeight: [0, Math.min(1, heightVoxels / MAX_WIND_STALK_VOXELS)],
+    })
+  }
+  return bakeFoliageGeometry(cuboids)
+}
 
 // Variant 0 — Short Sparse Sprigs (6 stalks, heights 2..3 voxels — minimal airy ground sprigs)
 const SHORT_SPARSE_STALKS: readonly StalkTuple[] = [
@@ -128,14 +148,23 @@ const TALL_LUSH_STALKS: readonly StalkTuple[] = [
   [2, 5, 5, GRASS_FRESH],
 ]
 
-const createStageGeometries = (): readonly BakedFoliageGeometry[] => [
-  bakeGrassStalks(SHORT_SPARSE_STALKS),
-  bakeGrassStalks(SHORT_PATCHY_STALKS),
-  bakeGrassStalks(CLASSIC_MEADOW_STALKS),
-  bakeGrassStalks(TALL_LUSH_STALKS),
-]
+const createStageLodGeometries = (): FoliageStageLodGeometries => ({
+  near: [
+    bakeGrassStalks(SHORT_SPARSE_STALKS),
+    bakeGrassStalks(SHORT_PATCHY_STALKS),
+    bakeGrassStalks(CLASSIC_MEADOW_STALKS),
+    bakeGrassStalks(TALL_LUSH_STALKS),
+  ],
+  mid: [
+    bakeMidGrassStalks(SHORT_SPARSE_STALKS, 2),
+    bakeMidGrassStalks(SHORT_PATCHY_STALKS, 3),
+    bakeMidGrassStalks(CLASSIC_MEADOW_STALKS, 3),
+    bakeMidGrassStalks(TALL_LUSH_STALKS, 3),
+  ],
+  far: null,
+})
 
-export const stageGeometries: readonly BakedFoliageGeometry[] = /* @__PURE__ */ createStageGeometries()
+export const stageLodGeometries: FoliageStageLodGeometries = /* @__PURE__ */ createStageLodGeometries()
 
 /**
  * Full-tile 12x12 voxel grass: exact quarter-turns and unit XZ scale keep stalks

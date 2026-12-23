@@ -1,4 +1,4 @@
-import { BakedFoliageGeometry, bakeFoliageGeometry, FoliageCuboid } from '../model'
+import { BakedFoliageGeometry, bakeFoliageGeometry, FoliageCuboid, FoliageStageLodGeometries } from '../model'
 import type { FoliageVariationProfile } from '../variations'
 import { createBoxBuilder } from './helpers'
 
@@ -66,14 +66,13 @@ const createFlatStone = (): BakedFoliageGeometry =>
     ...stone(4.4, 2.4, 1.4, 1.2, 1.2, STONE_MID, STONE_TOP),
   ])
 
-const createStageGeometries = (): readonly BakedFoliageGeometry[] => [
-  createSingleStone(),
-  createTwinStones(),
-  createPebbleTrio(),
-  createFlatStone(),
-]
+// `mid` intentionally inherits `near`: variants are already 2-5 boxes (60-150 verts), keeping Near+Mid draw calls merged.
+const createStageLodGeometries = (): FoliageStageLodGeometries => ({
+  near: [createSingleStone(), createTwinStones(), createPebbleTrio(), createFlatStone()],
+  far: null,
+})
 
-export const stageGeometries: readonly BakedFoliageGeometry[] = /* @__PURE__ */ createStageGeometries()
+export const stageLodGeometries: FoliageStageLodGeometries = /* @__PURE__ */ createStageLodGeometries()
 
 /**
  * 4 basic ground stone variants (0..3): full yaw, subtle XZ offset, and varied scale keep all

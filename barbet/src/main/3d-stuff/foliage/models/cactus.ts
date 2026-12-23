@@ -1,4 +1,4 @@
-import { BakedFoliageGeometry, bakeFoliageGeometry, FoliageCuboid } from '../model'
+import { BakedFoliageGeometry, bakeFoliageGeometry, FoliageCuboid, FoliageStageLodGeometries } from '../model'
 import type { FoliageVariationProfile } from '../variations'
 
 const UNIT = 0.05
@@ -64,7 +64,12 @@ const addBloom = (
   h: number,
   [base, top, center]: BloomColors,
   windWeight: Wind,
+  simplified: boolean = false,
 ): void => {
+  if (simplified) {
+    out.push(box(cx - r, cx + r, y0, y0 + h, cz - r, cz + r, base, center, { windWeight, omitBottom: true }))
+    return
+  }
   const cupTop = y0 + h * 0.6
   const innerR = r * 0.48
   const topWind = typeof windWeight === 'number' ? windWeight : windWeight[1]
@@ -119,9 +124,20 @@ const addStalk = (
   capH: number,
   lower: ColumnColors,
   upper: ColumnColors,
+  simplified: boolean = false,
 ): number => {
-  const capR = r * 0.72
   const capTop = topY + capH
+  if (simplified) {
+    const sr = r * 1.12
+    out.push(
+      box(cx - sr, cx + sr, 0, capTop, cz - sr, cz + sr, lower[0], upper[3], {
+        windWeight: [0, 1 / 15],
+        omitBottom: true,
+      }),
+    )
+    return capTop
+  }
+  const capR = r * 0.72
   addRibbed(out, cx, cz, 0, splitY, r, lower, { omitBottom: true, omitTop: true })
   addRibbed(out, cx, cz, splitY, topY, r, upper, { windWeight: [0, 1 / 15], omitBottom: true })
   out.push(
@@ -141,10 +157,10 @@ const addSaguaroArm = (
   elbowY: number,
   topY: number,
   armR: number,
+  simplified: boolean = false,
 ): readonly [number, number] => {
   const elbowTop = elbowY + armR * 2
   const shaftCx = side * (reach - armR)
-  const capR = armR * 0.68
   const capTop = topY + 0.7
   const [x0, x1] = side > 0 ? [trunkR, reach] : [-reach, -trunkR]
   out.push(
@@ -160,6 +176,17 @@ const addSaguaroArm = (
       side > 0 ? { omitNegX: true } : { omitPosX: true },
     ),
   )
+  if (simplified) {
+    const sr = armR * 1.12
+    out.push(
+      box(shaftCx - sr, shaftCx + sr, elbowTop, capTop, -sr, sr, SAGUARO_MAIN, SAGUARO_TIP, {
+        windWeight: [0, 1 / 15],
+        omitBottom: true,
+      }),
+    )
+    return [shaftCx, capTop]
+  }
+  const capR = armR * 0.68
   addRibbed(
     out,
     shaftCx,
@@ -182,32 +209,38 @@ const addSaguaroArm = (
 }
 
 // Variant 0 — Classic Tall Saguaro (~1.53 blocks tall) with two asymmetric arms and golden blooms
-const createTallSaguaro = (): BakedFoliageGeometry => {
+const createTallSaguaro = (simplified: boolean = false): BakedFoliageGeometry => {
   const out: FoliageCuboid[] = []
-  const topY = addStalk(out, 0, 0, 2.6, 18.0, 28.5, 0.9, SAGUARO_LOWER, SAGUARO_UPPER)
-  addSaguaroArm(out, -1, 2.6, 8.6, 9.5, 23.2, 1.9)
-  const [rightCx, rightTop] = addSaguaroArm(out, 1, 2.6, 8.8, 13.8, 26.2, 1.9)
-  addBloom(out, rightCx, rightTop, 0, 0.95, 1.25, BLOOM_GOLD, 1 / 15)
-  addBloom(out, -0.5, topY, 0.4, 0.85, 1.15, BLOOM_GOLD, 1 / 15)
+  const topY = addStalk(out, 0, 0, 2.6, 18.0, 28.5, 0.9, SAGUARO_LOWER, SAGUARO_UPPER, simplified)
+  addSaguaroArm(out, -1, 2.6, 8.6, 9.5, 23.2, 1.9, simplified)
+  const [rightCx, rightTop] = addSaguaroArm(out, 1, 2.6, 8.8, 13.8, 26.2, 1.9, simplified)
+  addBloom(out, rightCx, rightTop, 0, 0.95, 1.25, BLOOM_GOLD, 1 / 15, simplified)
+  addBloom(out, -0.5, topY, 0.4, 0.85, 1.15, BLOOM_GOLD, 1 / 15, simplified)
   return bakeFoliageGeometry(out)
 }
 
 // Variant 1 — Short Chunky Saguaro (~1.01 blocks tall) with one arm and a small sprouting left bud
-const createShortSaguaro = (): BakedFoliageGeometry => {
+const createShortSaguaro = (simplified: boolean = false): BakedFoliageGeometry => {
   const out: FoliageCuboid[] = []
-  addStalk(out, 0, 0, 2.8, 12.0, 19.2, 1.0, SAGUARO_LOWER, SAGUARO_UPPER)
-  addSaguaroArm(out, 1, 2.8, 8.1, 6.2, 16.0, 1.85)
-  out.push(
-    box(-6.1, -2.8, 8.2, 11.4, -1.45, 1.45, SAGUARO_MAIN, SAGUARO_RIB, { omitPosX: true }),
-    box(-5.8, -3.8, 11.4, 12.6, -1.05, 1.05, SAGUARO_RIB, SAGUARO_TIP, { omitBottom: true }),
-  )
+  addStalk(out, 0, 0, 2.8, 12.0, 19.2, 1.0, SAGUARO_LOWER, SAGUARO_UPPER, simplified)
+  addSaguaroArm(out, 1, 2.8, 8.1, 6.2, 16.0, 1.85, simplified)
+  out.push(box(-6.1, -2.8, 8.2, simplified ? 12.4 : 11.4, -1.45, 1.45, SAGUARO_MAIN, SAGUARO_RIB, { omitPosX: true }))
+  if (!simplified) {
+    out.push(box(-5.8, -3.8, 11.4, 12.6, -1.05, 1.05, SAGUARO_RIB, SAGUARO_TIP, { omitBottom: true }))
+  }
   return bakeFoliageGeometry(out)
 }
 
 // Variant 2 — Flowering Golden Barrel Cactus (~0.50 blocks tall) with a companion baby pup
-const createBarrelCactus = (): BakedFoliageGeometry => {
+const createBarrelCactus = (simplified: boolean = false): BakedFoliageGeometry => {
   const out: FoliageCuboid[] = []
   const addBarrel = (cx: number, cz: number, r: number, h: number, bloomR: number, bloomH: number): void => {
+    if (simplified) {
+      const sr = r * 1.12
+      out.push(box(cx - sr, cx + sr, 0, h, cz - sr, cz + sr, BARREL_DEEP, BARREL_CROWN, { omitBottom: true }))
+      addBloom(out, cx, h, cz, bloomR, bloomH, BLOOM_GOLD, [0, 1 / 15], true)
+      return
+    }
     const baseR = r * 0.8
     const crownR = r * 0.74
     const baseH = h * 0.16
@@ -233,9 +266,21 @@ const createBarrelCactus = (): BakedFoliageGeometry => {
 }
 
 // Variant 3 — Blooming Prickly Pear (~0.92 blocks tall) with crossing voxel paddles and coral-pink blossoms
-const createPricklyPear = (): BakedFoliageGeometry => {
+const createPricklyPear = (simplified: boolean = false): BakedFoliageGeometry => {
   const sway: readonly [number, number] = [0, 1 / 15]
   const topSway = 1 / 15
+  if (simplified) {
+    const out: FoliageCuboid[] = [
+      box(-3.4, 3.4, 0, 6.2, -1.5, 1.5, PEAR_DEEP, PEAR_LIGHT, { omitBottom: true }),
+      box(-6.4, 0.2, 6.2, 11.8, -1.45, 1.45, PEAR_DARK, PEAR_LIGHT, { windWeight: sway }),
+      box(0.5, 3.4, 6.2, 11.4, -3.6, 4.2, PEAR_DARK, PEAR_LIGHT, { windWeight: sway }),
+      box(-5.5, -0.5, 11.8, 16.5, -1.35, 1.35, PEAR_MAIN, PEAR_TIP, { windWeight: topSway }),
+    ]
+    addBloom(out, -3.0, 16.5, 0, 1.0, 1.85, BLOOM_PINK, topSway, true)
+    addBloom(out, 1.95, 11.4, 1.7, 0.9, 1.75, BLOOM_PINK, topSway, true)
+    addBloom(out, 1.95, 11.4, -1.4, 0.8, 1.55, BLOOM_PINK, topSway, true)
+    return bakeFoliageGeometry(out)
+  }
   const out: FoliageCuboid[] = [
     // Grounded base paddle (X-aligned)
     box(-2.2, 2.2, 0, 1.6, -1.3, 1.3, PEAR_DEEP, PEAR_DARK, { omitBottom: true, omitTop: true }),
@@ -269,25 +314,28 @@ const createPricklyPear = (): BakedFoliageGeometry => {
 }
 
 // Variant 4 — Organ-Pipe Ribbed Trio (~1.28 blocks tall) with coral-pink blooms
-const createOrganPipeTrio = (): BakedFoliageGeometry => {
+const createOrganPipeTrio = (simplified: boolean = false): BakedFoliageGeometry => {
   const out: FoliageCuboid[] = []
-  const top1 = addStalk(out, -2.0, -1.6, 1.7, 12.0, 23.2, 0.8, PEAR_LOWER, PEAR_UPPER)
-  const top2 = addStalk(out, 2.8, 0.4, 1.5, 9.0, 16.8, 0.7, PEAR_LOWER, PEAR_UPPER)
-  addStalk(out, -1.4, 3.2, 1.35, 6.5, 11.2, 0.7, PEAR_LOWER, PEAR_UPPER)
-  addBloom(out, -2.0, top1, -1.6, 0.85, 1.55, BLOOM_PINK, 1 / 15)
-  addBloom(out, 2.8, top2, 0.4, 0.85, 1.55, BLOOM_PINK, 1 / 15)
+  const top1 = addStalk(out, -2.0, -1.6, 1.7, 12.0, 23.2, 0.8, PEAR_LOWER, PEAR_UPPER, simplified)
+  const top2 = addStalk(out, 2.8, 0.4, 1.5, 9.0, 16.8, 0.7, PEAR_LOWER, PEAR_UPPER, simplified)
+  addStalk(out, -1.4, 3.2, 1.35, 6.5, 11.2, 0.7, PEAR_LOWER, PEAR_UPPER, simplified)
+  addBloom(out, -2.0, top1, -1.6, 0.85, 1.55, BLOOM_PINK, 1 / 15, simplified)
+  addBloom(out, 2.8, top2, 0.4, 0.85, 1.55, BLOOM_PINK, 1 / 15, simplified)
   return bakeFoliageGeometry(out)
 }
 
-const createCactusStageGeometries = (): readonly BakedFoliageGeometry[] => [
-  createTallSaguaro(),
-  createShortSaguaro(),
-  createBarrelCactus(),
-  createPricklyPear(),
-  createOrganPipeTrio(),
-]
+const createStageLodGeometries = (): FoliageStageLodGeometries => ({
+  near: [createTallSaguaro(), createShortSaguaro(), createBarrelCactus(), createPricklyPear(), createOrganPipeTrio()],
+  mid: [
+    createTallSaguaro(true),
+    createShortSaguaro(true),
+    createBarrelCactus(true),
+    createPricklyPear(true),
+    createOrganPipeTrio(true),
+  ],
+})
 
-export const stageGeometries: readonly BakedFoliageGeometry[] = /* @__PURE__ */ createCactusStageGeometries()
+export const stageLodGeometries: FoliageStageLodGeometries = /* @__PURE__ */ createStageLodGeometries()
 
 /**
  * 5 desert cactus variants (0..4): full yaw and subtle XZ jitter keep all 5 ground bases

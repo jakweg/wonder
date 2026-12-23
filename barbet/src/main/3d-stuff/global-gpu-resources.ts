@@ -18,7 +18,8 @@ export const makeShaderGlobals = (gl: WebGL2RenderingContext) => {
         1 + // GlobalRenderFlag bitmask
         2 + // padding for future usage
         0) *
-        Uint32Array.BYTES_PER_ELEMENT,
+        Uint32Array.BYTES_PER_ELEMENT +
+      4 * Float32Array.BYTES_PER_ELEMENT, // camera eye (std140 vec4 at byte offset 112 / float32[28..31])
   )
   const jsBufferFloat32 = new Float32Array(jsBufferForGlobals)
   const jsBufferUint32 = new Uint32Array(jsBufferForGlobals)
@@ -76,6 +77,11 @@ export const makeShaderGlobals = (gl: WebGL2RenderingContext) => {
 
       jsBufferUint32[16 + 8] = worldSizeInChunks
       jsBufferUint32[16 + 9] = renderFlags
+
+      jsBufferFloat32[28 + 0] = camera.eye[0]
+      jsBufferFloat32[28 + 1] = camera.eye[1]
+      jsBufferFloat32[28 + 2] = camera.eye[2]
+      jsBufferFloat32[28 + 3] = 0
 
       gl.bindBuffer(gl.UNIFORM_BUFFER, rawUniformBuffer)
       gl.bufferSubData(gl.UNIFORM_BUFFER, 0, jsBufferForGlobals)

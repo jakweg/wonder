@@ -1,4 +1,4 @@
-import { BakedFoliageGeometry, bakeFoliageGeometry, FoliageCuboid } from '../model'
+import { BakedFoliageGeometry, bakeFoliageGeometry, FoliageCuboid, FoliageStageLodGeometries } from '../model'
 import type { FoliageVariationProfile } from '../variations'
 import { CardinalDir, cardinalBoxSpan, createBoxBuilder, createWindRamp } from './helpers'
 
@@ -29,11 +29,23 @@ const addCardinalFrond = (
   archRise: number,
   maxHalfW: number,
   darkTone: boolean,
+  simplified: boolean = false,
 ): void => {
   const c0 = darkTone ? FERN_CROWN : FERN_DEEP
   const c1 = darkTone ? FERN_DEEP : FERN_MID
   const c2 = darkTone ? FERN_MID : FERN_BRIGHT
   const c3 = darkTone ? FERN_BRIGHT : FERN_TIP
+  if (simplified) {
+    const hw = maxHalfW * 1.15
+    const yTop = yBase + archRise * 0.95
+    out.push(
+      cardinalBoxSpan(box, dir, cx, cz, startR, startR + length * 0.92, -hw, hw, yBase, yTop, c0, c3, [
+        fernWind(yBase),
+        fernWind(yTop),
+      ]),
+    )
+    return
+  }
   const thick = 0.78
 
   const r1 = startR + length * 0.28
@@ -139,27 +151,64 @@ const addFernCrown = (out: FoliageCuboid[], cx: number, cz: number, r: number, h
 }
 
 // Variant 0 — Classic Broad Woodland Fern (~0.34 blocks tall, wide 8-frond forest-floor rosette)
-const createWoodlandFern = (): BakedFoliageGeometry => {
+const createWoodlandFern = (simplified: boolean = false): BakedFoliageGeometry => {
   const out: FoliageCuboid[] = []
   addFernCrown(out, 0, 0, 1.9, 2.2)
   const lengths = [8.2, 7.6, 8.4, 7.4]
   const rises = [4.4, 3.8, 4.7, 4.1]
   for (let dir = 0; dir < 4; dir++) {
-    addCardinalFrond(out, 0, 0, dir as CardinalDir, 1.9, 1.2, lengths[dir]!, rises[dir]!, 1.65, dir % 2 === 1)
+    addCardinalFrond(
+      out,
+      0,
+      0,
+      dir as CardinalDir,
+      1.9,
+      1.2,
+      lengths[dir]!,
+      rises[dir]!,
+      1.65,
+      dir % 2 === 1,
+      simplified,
+    )
   }
-  addDiagonalFrond(out, 0, 0, 1, 1, 1.1, 1.5, 4.4, 3.6, 1.25, false)
-  addDiagonalFrond(out, 0, 0, -1, 1, 1.1, 1.6, 4.0, 3.9, 1.2, true)
-  addDiagonalFrond(out, 0, 0, 1, -1, 1.1, 1.4, 4.2, 3.4, 1.2, false)
-  addDiagonalFrond(out, 0, 0, -1, -1, 1.1, 1.5, 4.5, 3.8, 1.25, true)
+  if (!simplified) {
+    addDiagonalFrond(out, 0, 0, 1, 1, 1.1, 1.5, 4.4, 3.6, 1.25, false)
+    addDiagonalFrond(out, 0, 0, -1, 1, 1.1, 1.6, 4.0, 3.9, 1.2, true)
+    addDiagonalFrond(out, 0, 0, 1, -1, 1.1, 1.4, 4.2, 3.4, 1.2, false)
+    addDiagonalFrond(out, 0, 0, -1, -1, 1.1, 1.5, 4.5, 3.8, 1.25, true)
+  }
   return bakeFoliageGeometry(out)
 }
 
 // Variant 1 — Fiddlehead Fern Rosette (~0.36 blocks tall, compact dark fronds + bright curled spring shoots)
-const createFiddleheadFern = (): BakedFoliageGeometry => {
+const createFiddleheadFern = (simplified: boolean = false): BakedFoliageGeometry => {
   const out: FoliageCuboid[] = []
   addFernCrown(out, 0, 0, 2.1, 2.5)
   for (let dir = 0; dir < 4; dir++) {
-    addCardinalFrond(out, 0, 0, dir as CardinalDir, 2.1, 1.1, 6.2 + (dir & 1) * 0.7, 3.3, 1.55, dir % 2 === 0)
+    addCardinalFrond(
+      out,
+      0,
+      0,
+      dir as CardinalDir,
+      2.1,
+      1.1,
+      6.2 + (dir & 1) * 0.7,
+      3.3,
+      1.55,
+      dir % 2 === 0,
+      simplified,
+    )
+  }
+  if (simplified) {
+    out.push(
+      box(-1.3, -0.4, 2.5, 7.6, -1.1, -0.2, FERN_MID, FERN_FIDDLE, [fernWind(2.5), fernWind(7.6)], {
+        omitBottom: true,
+      }),
+      box(0.5, 1.4, 2.5, 6.4, 0.1, 1.0, FERN_MID, FERN_FIDDLE, [fernWind(2.5), fernWind(6.4)], {
+        omitBottom: true,
+      }),
+    )
+    return bakeFoliageGeometry(out)
   }
   addDiagonalFrond(out, 0, 0, 1, 1, 1.2, 1.3, 3.4, 2.7, 1.1, true)
   addDiagonalFrond(out, 0, 0, -1, -1, 1.2, 1.3, 3.4, 2.8, 1.1, true)
@@ -183,18 +232,37 @@ const createFiddleheadFern = (): BakedFoliageGeometry => {
 }
 
 // Variant 2 — Twin Bracken Clump (~0.38 blocks tall, two offset woodland fern tufts)
-const createTwinBracken = (): BakedFoliageGeometry => {
+const createTwinBracken = (simplified: boolean = false): BakedFoliageGeometry => {
   const out: FoliageCuboid[] = []
   // Larger tuft (-X / -Z)
   addFernCrown(out, -2.5, -2.1, 1.7, 2.2)
   for (let dir = 0; dir < 4; dir++) {
-    addCardinalFrond(out, -2.5, -2.1, dir as CardinalDir, 1.7, 1.2, 6.0 + (dir === 1 ? 0.8 : 0), 4.6, 1.38, dir === 2)
+    addCardinalFrond(
+      out,
+      -2.5,
+      -2.1,
+      dir as CardinalDir,
+      1.7,
+      1.2,
+      6.0 + (dir === 1 ? 0.8 : 0),
+      4.6,
+      1.38,
+      dir === 2,
+      simplified,
+    )
   }
-  addDiagonalFrond(out, -2.5, -2.1, -1, -1, 1.0, 1.5, 3.4, 3.7, 1.1)
-  addDiagonalFrond(out, -2.5, -2.1, 1, -1, 1.0, 1.4, 3.1, 3.2, 1.0)
+  if (!simplified) {
+    addDiagonalFrond(out, -2.5, -2.1, -1, -1, 1.0, 1.5, 3.4, 3.7, 1.1)
+    addDiagonalFrond(out, -2.5, -2.1, 1, -1, 1.0, 1.4, 3.1, 3.2, 1.0)
+  }
 
   // Smaller companion tuft (+X / +Z)
   addFernCrown(out, 3.4, 2.9, 1.4, 1.8)
+  if (simplified) {
+    addCardinalFrond(out, 3.4, 2.9, 0, 1.4, 0.9, 5.2, 3.1, 1.6, false, true)
+    addCardinalFrond(out, 3.4, 2.9, 2, 1.4, 0.9, 4.6, 3.1, 1.6, true, true)
+    return bakeFoliageGeometry(out)
+  }
   for (let dir = 0; dir < 4; dir++) {
     addCardinalFrond(out, 3.4, 2.9, dir as CardinalDir, 1.4, 0.9, 4.6 + (dir === 0 ? 0.6 : 0), 3.1, 1.15, dir === 3)
   }
@@ -202,32 +270,33 @@ const createTwinBracken = (): BakedFoliageGeometry => {
 }
 
 // Variant 3 — Lush Tiered Shade Fern (~0.46 blocks tall, low dark outer skirt + tall arching upper crown)
-const createTieredShadeFern = (): BakedFoliageGeometry => {
+const createTieredShadeFern = (simplified: boolean = false): BakedFoliageGeometry => {
   const out: FoliageCuboid[] = []
   addFernCrown(out, 0, 0, 2.1, 3.2)
   // Wide low-spreading dark outer skirt (cardinals)
   for (let dir = 0; dir < 4; dir++) {
-    addCardinalFrond(out, 0, 0, dir as CardinalDir, 2.1, 0.9, 8.6, 3.1, 1.8, true)
+    addCardinalFrond(out, 0, 0, dir as CardinalDir, 2.1, 0.9, 8.6, 3.1, 1.8, true, simplified)
   }
   // Tall arching bright upper frond crown nested cleanly into the upper crown (zero coplanar y=3.2 overlap)
   for (let dir = 0; dir < 4; dir++) {
-    addCardinalFrond(out, 0, 0, dir as CardinalDir, 1.4, 2.95, 5.6, 5.6, 1.25, false)
+    addCardinalFrond(out, 0, 0, dir as CardinalDir, 1.4, 2.95, 5.6, 5.6, 1.25, false, simplified)
   }
-  addDiagonalFrond(out, 0, 0, 1, 1, 1.0, 2.2, 4.2, 4.6, 1.25, false)
-  addDiagonalFrond(out, 0, 0, -1, 1, 1.0, 2.4, 4.0, 4.9, 1.2, false)
-  addDiagonalFrond(out, 0, 0, 1, -1, 1.0, 2.1, 4.2, 4.4, 1.25, false)
-  addDiagonalFrond(out, 0, 0, -1, -1, 1.0, 2.3, 4.0, 4.7, 1.2, false)
+  if (!simplified) {
+    addDiagonalFrond(out, 0, 0, 1, 1, 1.0, 2.2, 4.2, 4.6, 1.25, false)
+    addDiagonalFrond(out, 0, 0, -1, 1, 1.0, 2.4, 4.0, 4.9, 1.2, false)
+    addDiagonalFrond(out, 0, 0, 1, -1, 1.0, 2.1, 4.2, 4.4, 1.25, false)
+    addDiagonalFrond(out, 0, 0, -1, -1, 1.0, 2.3, 4.0, 4.7, 1.2, false)
+  }
   return bakeFoliageGeometry(out)
 }
 
-const createStageGeometries = (): readonly BakedFoliageGeometry[] => [
-  createWoodlandFern(),
-  createFiddleheadFern(),
-  createTwinBracken(),
-  createTieredShadeFern(),
-]
+const createStageLodGeometries = (): FoliageStageLodGeometries => ({
+  near: [createWoodlandFern(), createFiddleheadFern(), createTwinBracken(), createTieredShadeFern()],
+  mid: [createWoodlandFern(true), createFiddleheadFern(true), createTwinBracken(true), createTieredShadeFern(true)],
+  far: null,
+})
 
-export const stageGeometries: readonly BakedFoliageGeometry[] = /* @__PURE__ */ createStageGeometries()
+export const stageLodGeometries: FoliageStageLodGeometries = /* @__PURE__ */ createStageLodGeometries()
 
 export const variationProfile: FoliageVariationProfile = {
   rotationMode: 'continuous',

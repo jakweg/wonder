@@ -138,6 +138,7 @@ export default class ChunkVisibilityIndex {
   private readonly nearChunkIds: number[] = []
   private readonly midChunkIds: number[] = []
   private readonly farChunkIds: number[] = []
+  private readonly visibleNotFarChunkIds: number[] = []
   private readonly frustumPlanes: Float32Array = new Float32Array(24)
   private _revision: number = 0
   private _visibleSetRevision: number = 0
@@ -179,8 +180,41 @@ export default class ChunkVisibilityIndex {
     return this.farChunkIds
   }
 
+  /** Returns visible chunks but only "near" and "mid" */
+  public getVisibleNotFarChunkIds(): readonly number[] {
+    return this.visibleNotFarChunkIds
+  }
+
   private resolveOverrideLod(): VisibleChunkLod | null {
-    return this.lodOverride === ChunkVisibility.Invisible ? null : this.lodOverride
+    switch (this.lodOverride) {
+      case ChunkVisibility.VisibleNear:
+      case ChunkVisibility.VisibleMid:
+      case ChunkVisibility.VisibleFar:
+        return this.lodOverride
+      default:
+        return null
+    }
+  }
+
+  private getTierChunkIds(lod: VisibleChunkLod): number[] {
+    if (lod === ChunkVisibility.VisibleNear) return this.nearChunkIds
+    if (lod === ChunkVisibility.VisibleMid) return this.midChunkIds
+    return this.farChunkIds
+  }
+
+  private clearTierBuckets(): void {
+    this.nearChunkIds.length = 0
+    this.midChunkIds.length = 0
+    this.farChunkIds.length = 0
+    this.visibleNotFarChunkIds.length = 0
+  }
+
+  private pushVisibleChunk(chunkIndex: number, status: VisibleChunkLod): void {
+    this.visibleChunkIds.push(chunkIndex)
+    this.getTierChunkIds(status).push(chunkIndex)
+    if (status !== ChunkVisibility.VisibleFar) {
+      this.visibleNotFarChunkIds.push(chunkIndex)
+    }
   }
 
   public setLodOverride(override: ChunkVisibility): void {
@@ -193,9 +227,9 @@ export default class ChunkVisibilityIndex {
 
     let lodChanged = false
     const visibleCount = this.visibleChunkIds.length
-    this.nearChunkIds.length = 0
-    this.midChunkIds.length = 0
-    this.farChunkIds.length = 0
+    this.clearTierBuckets()
+    const targetBucket = this.getTierChunkIds(forcedLod)
+    const includeInNotFar = forcedLod !== ChunkVisibility.VisibleFar
 
     for (let i = 0; i < visibleCount; i++) {
       const chunkIndex = this.visibleChunkIds[i]!
@@ -203,12 +237,9 @@ export default class ChunkVisibilityIndex {
         this.visibility[chunkIndex] = forcedLod
         lodChanged = true
       }
-      if (forcedLod === ChunkVisibility.VisibleNear) {
-        this.nearChunkIds.push(chunkIndex)
-      } else if (forcedLod === ChunkVisibility.VisibleMid) {
-        this.midChunkIds.push(chunkIndex)
-      } else {
-        this.farChunkIds.push(chunkIndex)
+      targetBucket.push(chunkIndex)
+      if (includeInNotFar) {
+        this.visibleNotFarChunkIds.push(chunkIndex)
       }
     }
 
@@ -226,9 +257,7 @@ export default class ChunkVisibilityIndex {
       let lodChanged = false
       let visibleSetChanged = false
       this.visibleChunkIds.length = 0
-      this.nearChunkIds.length = 0
-      this.midChunkIds.length = 0
-      this.farChunkIds.length = 0
+      this.clearTierBuckets()
 
       for (let i = 0; i < totalChunks; i++) {
         let status = this.visibility[i]! as ChunkVisibility
@@ -238,14 +267,7 @@ export default class ChunkVisibilityIndex {
           lodChanged = true
           visibleSetChanged = true
         }
-        this.visibleChunkIds.push(i)
-        if (status === ChunkVisibility.VisibleNear) {
-          this.nearChunkIds.push(i)
-        } else if (status === ChunkVisibility.VisibleMid) {
-          this.midChunkIds.push(i)
-        } else {
-          this.farChunkIds.push(i)
-        }
+        this.pushVisibleChunk(i, status)
       }
 
       if (lodChanged) this._revision++
@@ -275,9 +297,7 @@ export default class ChunkVisibilityIndex {
     const forcedLod = this.resolveOverrideLod()
 
     this.visibleChunkIds.length = 0
-    this.nearChunkIds.length = 0
-    this.midChunkIds.length = 0
-    this.farChunkIds.length = 0
+    this.clearTierBuckets()
 
     let lodChanged = false
     let visibleSetChanged = false
@@ -315,14 +335,7 @@ export default class ChunkVisibilityIndex {
             const distSq = distanceSqToAabb(eyeX, eyeY, eyeZ, bx0, 0, bz0, bx1, by1, bz1)
             nextStatus = classifyVisibleChunkLod(bypassHysteresis ? ChunkVisibility.Invisible : prevStatus, distSq)
           }
-          this.visibleChunkIds.push(chunkIndex)
-          if (nextStatus === ChunkVisibility.VisibleNear) {
-            this.nearChunkIds.push(chunkIndex)
-          } else if (nextStatus === ChunkVisibility.VisibleMid) {
-            this.midChunkIds.push(chunkIndex)
-          } else {
-            this.farChunkIds.push(chunkIndex)
-          }
+          this.pushVisibleChunk(chunkIndex, nextStatus)
         } else {
           nextStatus = ChunkVisibility.Invisible
         }

@@ -1,4 +1,5 @@
 import { QUAD_TRIANGLE_CORNERS, UNIT_CUBE_FACES, Vec3, VERTICES_PER_CUBE } from '@3d/geometry/unit-cube'
+import { LodAsset, resolveLodValue, VisibleChunkLod } from '@3d/lod'
 import {
   FOLIAGE_NORMAL_SCALE,
   FOLIAGE_NORMAL_ZERO_BYTE,
@@ -35,7 +36,7 @@ export interface BakedFoliageGeometry {
   readonly positions: Float32Array
   readonly normals: Float32Array
   readonly colors: Uint8Array
-  /** Quantized per-vertex wind weight in `0..15` (`0` = anchored, `15` = full sway). */
+  /** Quantized per-vertex wind weight in `0..15` (`0` = anchored, `15` = full sway); bits 4..7 of `colorAndWind.a` are currently unused (mask with `FOLIAGE_WIND_WEIGHT_MAX` in `elements/foliage/shaders.ts` if repurposed). */
   readonly windWeights: Uint8Array
   readonly vertexCount: number
 }
@@ -62,10 +63,36 @@ const encodeNormalComponent = (component: number): number => {
   return Math.round(clamped * FOLIAGE_NORMAL_SCALE + FOLIAGE_NORMAL_ZERO_BYTE)
 }
 
-export interface FoliageModelEntry {
+export type FoliageStageList = readonly (BakedFoliageGeometry | null)[]
+
+export interface FoliageStageLodGeometries extends LodAsset<FoliageStageList> {
+  readonly near: readonly BakedFoliageGeometry[]
+}
+
+export const EMPTY_FOLIAGE_STAGE_LOD_GEOMETRIES: FoliageStageLodGeometries = /* @__PURE__ */ (() => ({
+  near: [],
+}))()
+
+export const resolveFoliageStageGeometry = (
+  geometries: FoliageStageLodGeometries,
+  stage: number,
+  lod: VisibleChunkLod,
+  expectedStageCount: number,
+): BakedFoliageGeometry | null => {
+  const list = resolveLodValue(geometries, lod)
+  if (list === null) return null
+  if (list.length !== expectedStageCount) {
+    throw new Error(`Expected ${expectedStageCount} stage geometries for foliage LOD ${lod}, got ${list.length}`)
+  }
+  return list[stage] ?? null
+}
+
+export interface FoliageLodModelEntry {
   readonly foliageType: number
   readonly rawByte: number
-  readonly geometry: BakedFoliageGeometry
+  readonly near: BakedFoliageGeometry
+  readonly mid: BakedFoliageGeometry | null
+  readonly far: BakedFoliageGeometry | null
 }
 
 export interface BuiltFoliageMegaVbo {
@@ -74,45 +101,75 @@ export interface BuiltFoliageMegaVbo {
   readonly slotCount: number
   readonly firstVertexBySlot: Int32Array
   readonly vertexCountBySlot: Int32Array
-  /** 256-entry LUT mapping raw FoliageIndex byte -> dense modelSlot (or -1 if empty/unmapped). */
-  readonly slotByRawByte: Int16Array
+  /** 256-entry LUT mapping raw FoliageIndex byte -> dense modelSlot for Near chunks (or -1 if empty). */
+  readonly slotByRawByteNear: Int16Array
+  /** 256-entry LUT mapping raw FoliageIndex byte -> dense modelSlot for Mid chunks (or -1 if omitted). */
+  readonly slotByRawByteMid: Int16Array
+  /** 256-entry LUT mapping raw FoliageIndex byte -> dense modelSlot for Far chunks (or -1 if omitted). */
+  readonly slotByRawByteFar: Int16Array
 }
 
 /**
- * Packs all registered foliage models once into a single static interleaved mega-VBO
- * indexed by dense `modelSlot` (supporting both single-stage species and future multi-stage growth slots).
+ * Packs all registered multi-LOD foliage models once into a single static interleaved mega-VBO,
+ * deduplicating identical `BakedFoliageGeometry` references within each `(foliageType, rawByte)` entry
+ * and emitting per-LOD 256-entry lookup tables (`-1` = omitted at that tier).
  */
 export const buildFoliageMegaVbo = (
   layout: FoliageMegaVboLayout,
-  entries: readonly FoliageModelEntry[],
+  entries: readonly FoliageLodModelEntry[],
 ): BuiltFoliageMegaVbo => {
-  const slotByRawByte = new Int16Array(256)
-  slotByRawByte.fill(-1)
+  const slotByRawByteNear = new Int16Array(256)
+  const slotByRawByteMid = new Int16Array(256)
+  const slotByRawByteFar = new Int16Array(256)
+  slotByRawByteNear.fill(-1)
+  slotByRawByteMid.fill(-1)
+  slotByRawByteFar.fill(-1)
 
-  let slotCount = 0
+  const uniqueGeometries: BakedFoliageGeometry[] = []
+  const uniqueFoliageTypes: number[] = []
   let totalVertexCount = 0
+
+  const registerSlot = (geometry: BakedFoliageGeometry, foliageType: number): number => {
+    const slot = uniqueGeometries.length
+    uniqueGeometries.push(geometry)
+    uniqueFoliageTypes.push(foliageType)
+    totalVertexCount += geometry.vertexCount
+    return slot
+  }
 
   for (let i = 0; i < entries.length; ++i) {
     const entry = entries[i]!
-    const { rawByte, foliageType, geometry } = entry
+    const { rawByte, foliageType, near, mid, far } = entry
     if ((rawByte | 0) !== rawByte || rawByte < 0 || rawByte > 255) {
       throw new Error(`Invalid foliage rawByte ${rawByte}`)
     }
     if ((foliageType | 0) !== foliageType || foliageType < 0 || foliageType > 255) {
       throw new Error(`Invalid foliageType ${foliageType}`)
     }
-    if (geometry.vertexCount === 0) continue
+    if (near.vertexCount === 0) continue
     if (rawByte === 0) {
       throw new Error('Cannot register non-empty foliage geometry for reserved rawByte 0')
     }
-    if (slotByRawByte[rawByte] !== -1) {
+    if (slotByRawByteNear[rawByte] !== -1) {
       throw new Error(`Duplicate foliage model entry for rawByte ${rawByte}`)
     }
 
-    slotByRawByte[rawByte] = slotCount++
-    totalVertexCount += geometry.vertexCount
+    const nearSlot = registerSlot(near, foliageType)
+    slotByRawByteNear[rawByte] = nearSlot
+
+    let midSlot = -1
+    if (mid !== null && mid.vertexCount > 0) {
+      midSlot = mid === near ? nearSlot : registerSlot(mid, foliageType)
+      slotByRawByteMid[rawByte] = midSlot
+    }
+
+    if (far !== null && far.vertexCount > 0) {
+      const farSlot = far === near ? nearSlot : mid !== null && far === mid ? midSlot : registerSlot(far, foliageType)
+      slotByRawByteFar[rawByte] = farSlot
+    }
   }
 
+  const slotCount = uniqueGeometries.length
   const firstVertexBySlot = new Int32Array(slotCount)
   const vertexCountBySlot = new Int32Array(slotCount)
 
@@ -123,7 +180,9 @@ export const buildFoliageMegaVbo = (
       slotCount: 0,
       firstVertexBySlot,
       vertexCountBySlot,
-      slotByRawByte,
+      slotByRawByteNear,
+      slotByRawByteMid,
+      slotByRawByteFar,
     }
   }
 
@@ -135,18 +194,14 @@ export const buildFoliageMegaVbo = (
 
   let writeVertex = 0
 
-  for (let i = 0; i < entries.length; ++i) {
-    const entry = entries[i]!
-    const geometry = entry.geometry
+  for (let slot = 0; slot < slotCount; ++slot) {
+    const geometry = uniqueGeometries[slot]!
     const vertexCount = geometry.vertexCount
-    if (vertexCount === 0) continue
-
-    const slot = slotByRawByte[entry.rawByte]!
     firstVertexBySlot[slot] = writeVertex
     vertexCountBySlot[slot] = vertexCount
 
     const { positions, normals, colors, windWeights } = geometry
-    const foliageTypeByte = entry.foliageType & 0xff
+    const foliageTypeByte = uniqueFoliageTypes[slot]! & 0xff
 
     for (let v = 0; v < vertexCount; ++v) {
       const src = v * 3
@@ -177,7 +232,9 @@ export const buildFoliageMegaVbo = (
     slotCount,
     firstVertexBySlot,
     vertexCountBySlot,
-    slotByRawByte,
+    slotByRawByteNear,
+    slotByRawByteMid,
+    slotByRawByteFar,
   }
 }
 

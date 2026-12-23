@@ -1,4 +1,4 @@
-import { BakedFoliageGeometry, bakeFoliageGeometry, FoliageCuboid } from '../model'
+import { BakedFoliageGeometry, bakeFoliageGeometry, FoliageCuboid, FoliageStageLodGeometries } from '../model'
 import type { FoliageVariationProfile } from '../variations'
 import { CardinalDir, cardinalBoxSpan, createBoxBuilder, createWindRamp } from './helpers'
 
@@ -343,14 +343,80 @@ const createPineStage3 = (): BakedFoliageGeometry => {
   return bakeFoliageGeometry(out)
 }
 
-const createStageGeometries = (): readonly BakedFoliageGeometry[] => [
-  createPineStage0(),
-  createPineStage1(),
-  createPineStage2(),
-  createPineStage3(),
-]
+const createPineMidStage0 = (): BakedFoliageGeometry =>
+  bakeFoliageGeometry([
+    box(-0.32, 0.32, 0, 2.2, -0.32, 0.32, BARK_DARK, BARK_MAIN, [0, 1 / 15], { omitBottom: true, omitTop: true }),
+    box(-1.55, 1.55, 2.2, 4.2, -1.55, 1.55, NEEDLE_DEEP, NEEDLE_MID, [1 / 15, 2.5 / 15]),
+    box(-0.9, 0.9, 4.2, 6.8, -0.9, 0.9, NEEDLE_LIGHT, NEEDLE_TIP, [2.5 / 15, 4 / 15], { omitBottom: true }),
+  ])
 
-export const stageGeometries: readonly BakedFoliageGeometry[] = /* @__PURE__ */ createStageGeometries()
+const createPineMidStage1 = (): BakedFoliageGeometry => {
+  const w = createWindRamp(4.8, 19.3, 1 / 15, 5 / 15)
+  return bakeFoliageGeometry([
+    box(-0.76, 0.76, 0, 5.2, -0.76, 0.76, BARK_DARK, BARK_MAIN, [0, 1 / 15], { omitBottom: true, omitTop: true }),
+    box(-4.1, 4.1, 4.8, 8.9, -4.1, 4.1, NEEDLE_SHADOW, NEEDLE_DEEP, [w(4.8), w(8.9)]),
+    box(-3.2, 3.2, 8.9, 12.6, -3.2, 3.2, NEEDLE_DEEP, NEEDLE_MID, [w(8.9), w(12.6)], { omitBottom: true }),
+    box(-2.2, 2.2, 12.6, 16.1, -2.2, 2.2, NEEDLE_DARK, NEEDLE_LIGHT, [w(12.6), w(16.1)], { omitBottom: true }),
+    box(-0.9, 0.9, 16.1, 19.3, -0.9, 0.9, NEEDLE_SUNLIT, NEEDLE_TIP, [w(16.1), w(19.3)], { omitBottom: true }),
+  ])
+}
+
+const createPineMidStage2 = (): BakedFoliageGeometry => {
+  const w = createWindRamp(7.0, 30.2, 1 / 15, 6 / 15)
+  return bakeFoliageGeometry([
+    box(-1.25, 1.25, 0, 7.6, -1.25, 1.25, BARK_SHADOW, BARK_MAIN, 0, { omitBottom: true, omitTop: true }),
+    box(-6.6, 6.6, 7.0, 12.2, -6.6, 6.6, NEEDLE_SHADOW, NEEDLE_DEEP, [w(7.0), w(12.2)]),
+    box(-5.2, 5.2, 12.2, 16.9, -5.2, 5.2, NEEDLE_DEEP, NEEDLE_DARK, [w(12.2), w(16.9)], { omitBottom: true }),
+    box(-4.0, 4.0, 16.9, 21.3, -4.0, 4.0, NEEDLE_DARK, NEEDLE_MID, [w(16.9), w(21.3)], { omitBottom: true }),
+    box(-2.7, 2.7, 21.3, 25.4, -2.7, 2.7, NEEDLE_MID, NEEDLE_LIGHT, [w(21.3), w(25.4)], { omitBottom: true }),
+    box(-1.1, 1.1, 25.4, 30.2, -1.1, 1.1, NEEDLE_SUNLIT, NEEDLE_TIP, [w(25.4), w(30.2)], { omitBottom: true }),
+  ])
+}
+
+const createPineMidStage3 = (): BakedFoliageGeometry => {
+  const w = createWindRamp(9.2, 42.3, 1 / 15, 7 / 15)
+  return bakeFoliageGeometry([
+    box(-1.75, 1.75, 0, 10.2, -1.75, 1.75, BARK_SHADOW, BARK_MAIN, 0, { omitBottom: true, omitTop: true }),
+    box(-8.8, 8.8, 9.2, 15.5, -8.8, 8.8, NEEDLE_SHADOW, NEEDLE_DEEP, [w(9.2), w(15.5)]),
+    box(-7.4, 7.4, 15.5, 21.1, -7.4, 7.4, NEEDLE_DEEP, NEEDLE_DARK, [w(15.5), w(21.1)], { omitBottom: true }),
+    box(-6.0, 6.0, 21.1, 26.4, -6.0, 6.0, NEEDLE_DARK, NEEDLE_MID, [w(21.1), w(26.4)], { omitBottom: true }),
+    box(-4.5, 4.5, 26.4, 31.3, -4.5, 4.5, NEEDLE_MID, NEEDLE_LIGHT, [w(26.4), w(31.3)], { omitBottom: true }),
+    box(-3.0, 3.0, 31.3, 35.9, -3.0, 3.0, NEEDLE_LIGHT, NEEDLE_SUNLIT, [w(31.3), w(35.9)], { omitBottom: true }),
+    box(-1.15, 1.15, 35.9, 42.3, -1.15, 1.15, NEEDLE_SUNLIT, NEEDLE_TIP, [w(35.9), w(42.3)], { omitBottom: true }),
+  ])
+}
+
+const createPineFarStage1 = (): BakedFoliageGeometry =>
+  bakeFoliageGeometry([
+    box(-0.76, 0.76, 0, 5.2, -0.76, 0.76, BARK_DARK, BARK_MAIN, 0, { omitBottom: true, omitTop: true }),
+    box(-4.0, 4.0, 4.8, 12.2, -4.0, 4.0, NEEDLE_SHADOW, NEEDLE_MID, 0),
+    box(-2.0, 2.0, 12.2, 19.3, -2.0, 2.0, NEEDLE_MID, NEEDLE_TIP, 0, { omitBottom: true }),
+  ])
+
+const createPineFarStage2 = (): BakedFoliageGeometry =>
+  bakeFoliageGeometry([
+    box(-1.25, 1.25, 0, 7.6, -1.25, 1.25, BARK_SHADOW, BARK_MAIN, 0, { omitBottom: true, omitTop: true }),
+    box(-6.6, 6.6, 7.0, 15.8, -6.6, 6.6, NEEDLE_SHADOW, NEEDLE_DARK, 0),
+    box(-4.4, 4.4, 15.8, 23.4, -4.4, 4.4, NEEDLE_DARK, NEEDLE_LIGHT, 0, { omitBottom: true }),
+    box(-2.0, 2.0, 23.4, 30.2, -2.0, 2.0, NEEDLE_LIGHT, NEEDLE_TIP, 0, { omitBottom: true }),
+  ])
+
+const createPineFarStage3 = (): BakedFoliageGeometry =>
+  bakeFoliageGeometry([
+    box(-1.75, 1.75, 0, 10.2, -1.75, 1.75, BARK_SHADOW, BARK_MAIN, 0, { omitBottom: true, omitTop: true }),
+    box(-8.8, 8.8, 9.2, 19.4, -8.8, 8.8, NEEDLE_SHADOW, NEEDLE_DEEP, 0),
+    box(-6.2, 6.2, 19.4, 28.4, -6.2, 6.2, NEEDLE_DEEP, NEEDLE_MID, 0, { omitBottom: true }),
+    box(-3.8, 3.8, 28.4, 36.2, -3.8, 3.8, NEEDLE_MID, NEEDLE_SUNLIT, 0, { omitBottom: true }),
+    box(-1.6, 1.6, 36.2, 42.3, -1.6, 1.6, NEEDLE_SUNLIT, NEEDLE_TIP, 0, { omitBottom: true }),
+  ])
+
+const createStageLodGeometries = (): FoliageStageLodGeometries => ({
+  near: [createPineStage0(), createPineStage1(), createPineStage2(), createPineStage3()],
+  mid: [createPineMidStage0(), createPineMidStage1(), createPineMidStage2(), createPineMidStage3()],
+  far: [null, createPineFarStage1(), createPineFarStage2(), createPineFarStage3()],
+})
+
+export const stageLodGeometries: FoliageStageLodGeometries = /* @__PURE__ */ createStageLodGeometries()
 
 /**
  * Multi-stage pine tree (0..3): conservative XZ offset/scale keeps Stage 3's flared root plinth

@@ -1,4 +1,4 @@
-import { BakedFoliageGeometry, bakeFoliageGeometry, FoliageCuboid } from '../model'
+import { BakedFoliageGeometry, bakeFoliageGeometry, FoliageCuboid, FoliageStageLodGeometries } from '../model'
 import type { FoliageVariationProfile } from '../variations'
 
 const UNIT = 0.04
@@ -891,6 +891,231 @@ const createBlueOysterClusterGeometry = (): BakedFoliageGeometry =>
     }),
   ])
 
+const addSimpleMushroom = (
+  out: FoliageCuboid[],
+  cx: number,
+  cz: number,
+  stemR: number,
+  stemH: number,
+  capR: number,
+  capH: number,
+  stemBot: number,
+  stemTop: number,
+  capBot: number,
+  capTop: number,
+  wind: number,
+): void => {
+  out.push(
+    cuboid(cx - stemR, cx + stemR, 0, stemH, cz - stemR, cz + stemR, stemBot, [0, wind], {
+      topColor: stemTop,
+      omitBottom: true,
+      omitTop: true,
+    }),
+    cuboid(cx - capR, cx + capR, stemH, stemH + capH, cz - capR, cz + capR, capBot, wind, {
+      topColor: capTop,
+    }),
+  )
+}
+
+const createMidMushroomStageGeometries = (): readonly BakedFoliageGeometry[] => {
+  // v0: Red Toadstool Trio (180v)
+  const v0: FoliageCuboid[] = []
+  addSimpleMushroom(
+    v0,
+    -3.4,
+    -2.8,
+    1.4,
+    5.8,
+    4.2,
+    5.0,
+    RED_STEM_BASE,
+    RED_STEM_TOP,
+    RED_CAP_DEEP,
+    RED_CAP_HIGHLIGHT,
+    2 / 15,
+  )
+  addSimpleMushroom(v0, 4.8, 3.4, 1.1, 3.8, 3.2, 3.4, RED_STEM_BASE, RED_STEM_TOP, RED_CAP_DEEP, RED_CAP_BRIGHT, 1 / 15)
+  addSimpleMushroom(
+    v0,
+    -5.8,
+    5.0,
+    0.9,
+    2.3,
+    2.1,
+    2.3,
+    RED_STEM_BASE,
+    RED_STEM_TOP,
+    RED_CAP_DEEP,
+    RED_CAP_BRIGHT,
+    1 / 15,
+  )
+
+  // v1: King Porcini (90v)
+  const v1 = bakeFoliageGeometry([
+    cuboid(-3.4, 3.4, 0, 6.1, -3.4, 3.4, PORCINI_STEM_FOOT, [0, 1 / 15], {
+      topColor: PORCINI_STEM_TOP,
+      omitBottom: true,
+      omitTop: true,
+    }),
+    cuboid(-6.6, 6.6, 6.1, 9.6, -6.6, 6.6, PORCINI_CAP_RIM, 1 / 15, { topColor: PORCINI_CAP_WARM }),
+    cuboid(-4.2, 4.2, 9.6, 12.2, -4.2, 4.2, PORCINI_CAP_WARM, 1 / 15, {
+      topColor: PORCINI_CAP_CROWN,
+      omitBottom: true,
+    }),
+  ])
+
+  // v2: Golden Chanterelle Cluster (240v)
+  const v2: FoliageCuboid[] = []
+  addSimpleMushroom(v2, -2.9, -2.5, 1.6, 5.5, 3.9, 3.8, CHANT_BASE, CHANT_STEM, CHANT_MID, CHANT_RIM_SUNLIT, 2 / 15)
+  addSimpleMushroom(v2, 4.5, 2.8, 1.3, 3.9, 3.0, 2.6, CHANT_BASE, CHANT_STEM, CHANT_MID, CHANT_RIM_BRIGHT, 1 / 15)
+  addSimpleMushroom(v2, 4.4, -5.2, 1.1, 3.2, 2.4, 2.1, CHANT_BASE, CHANT_STEM, CHANT_MID, CHANT_RIM_SUNLIT, 1 / 15)
+  addSimpleMushroom(v2, -4.9, 4.9, 0.9, 2.1, 1.85, 1.7, CHANT_BASE, CHANT_STEM, CHANT_MID, CHANT_RIM_BRIGHT, 1 / 15)
+
+  // v3: Pearl Button (60v)
+  const v3: FoliageCuboid[] = []
+  addSimpleMushroom(
+    v3,
+    0,
+    0,
+    1.7,
+    2.8,
+    3.9,
+    3.7,
+    BUTTON_STEM_BASE,
+    BUTTON_STEM_TOP,
+    BUTTON_CAP_SHADE,
+    BUTTON_CAP_CROWN,
+    1 / 15,
+  )
+
+  // v4: Shiitake Pair (120v)
+  const v4: FoliageCuboid[] = []
+  addSimpleMushroom(
+    v4,
+    -3.1,
+    1.0,
+    1.2,
+    5.2,
+    5.2,
+    3.8,
+    SHIITAKE_STEM_FOOT,
+    SHIITAKE_STEM_TOP,
+    SHIITAKE_CAP_DARK,
+    SHIITAKE_CAP_CROWN,
+    2 / 15,
+  )
+  addSimpleMushroom(
+    v4,
+    5.1,
+    -3.0,
+    0.9,
+    3.6,
+    2.6,
+    2.7,
+    SHIITAKE_STEM_FOOT,
+    SHIITAKE_STEM_TOP,
+    SHIITAKE_CAP_DARK,
+    SHIITAKE_CAP_WARM,
+    1 / 15,
+  )
+
+  // v5: Tall Parasol (90v)
+  const v5 = bakeFoliageGeometry([
+    cuboid(-1.2, 1.2, 0, 10.3, -1.2, 1.2, PARASOL_STEM_FOOT, [0, 3 / 15], {
+      topColor: PARASOL_STEM_TOP,
+      omitBottom: true,
+      omitTop: true,
+    }),
+    cuboid(-6.0, 6.0, 10.3, 12.2, -6.0, 6.0, PARASOL_CAP_RIM, 3 / 15, { topColor: PARASOL_CAP_INNER }),
+    cuboid(-2.1, 2.1, 12.2, 13.3, -2.1, 2.1, PARASOL_UMBO_DARK, 3 / 15, {
+      topColor: PARASOL_UMBO_LIGHT,
+      omitBottom: true,
+    }),
+  ])
+
+  // v6: Honey Bouquet — 4 main mushrooms (240v)
+  const v6: FoliageCuboid[] = []
+  addSimpleMushroom(
+    v6,
+    -1.0,
+    -2.5,
+    0.85,
+    7.2,
+    2.7,
+    3.2,
+    HONEY_STEM_BASE,
+    HONEY_STEM_TOP,
+    HONEY_CAP_DEEP,
+    HONEY_CAP_SUNLIT,
+    3 / 15,
+  )
+  addSimpleMushroom(
+    v6,
+    4.5,
+    -2.2,
+    0.75,
+    5.6,
+    2.4,
+    2.7,
+    HONEY_STEM_BASE,
+    HONEY_STEM_TOP,
+    HONEY_CAP_DEEP,
+    HONEY_CAP_SUNLIT,
+    2 / 15,
+  )
+  addSimpleMushroom(
+    v6,
+    1.2,
+    3.6,
+    0.75,
+    4.8,
+    2.4,
+    2.7,
+    HONEY_STEM_BASE,
+    HONEY_STEM_TOP,
+    HONEY_CAP_DEEP,
+    HONEY_CAP_SUNLIT,
+    2 / 15,
+  )
+  addSimpleMushroom(
+    v6,
+    -4.8,
+    2.8,
+    0.7,
+    3.6,
+    2.2,
+    2.0,
+    HONEY_STEM_BASE,
+    HONEY_STEM_TOP,
+    HONEY_CAP_DEEP,
+    HONEY_CAP_SUNLIT,
+    1 / 15,
+  )
+
+  // v7: Blue Oyster Cluster — core + 4 single-box fan shelves (150v)
+  const v7 = bakeFoliageGeometry([
+    cuboid(-2.4, 2.4, 0, 8.8, -2.3, 2.3, OYSTER_BASE_LOW, [0, 2 / 15], {
+      topColor: OYSTER_BASE_TOP,
+      omitBottom: true,
+    }),
+    cuboid(2.4, 8.4, 3.6, 5.2, -0.8, 4.8, OYSTER_FAN_DEEP, 1 / 15, { topColor: OYSTER_FAN_PEARL, omitNegX: true }),
+    cuboid(-8.4, -2.4, 4.0, 5.5, -5.2, 0.4, OYSTER_FAN_DEEP, 1 / 15, { topColor: OYSTER_FAN_PEARL, omitPosX: true }),
+    cuboid(-5.2, 1.2, 4.7, 6.2, 2.3, 7.8, OYSTER_FAN_DEEP, 1 / 15, { topColor: OYSTER_FAN_PEARL, omitNegZ: true }),
+    cuboid(-4.8, 3.6, 8.8, 10.4, -3.2, 3.8, OYSTER_FAN_MAIN, 2 / 15, { topColor: OYSTER_FAN_PEARL, omitBottom: true }),
+  ])
+
+  return [
+    bakeFoliageGeometry(v0),
+    v1,
+    bakeFoliageGeometry(v2),
+    bakeFoliageGeometry(v3),
+    bakeFoliageGeometry(v4),
+    v5,
+    bakeFoliageGeometry(v6),
+    v7,
+  ]
+}
+
 const createMushroomStageGeometries = (): readonly BakedFoliageGeometry[] => [
   createRedToadstoolClusterGeometry(),
   createKingPorciniGeometry(),
@@ -902,7 +1127,13 @@ const createMushroomStageGeometries = (): readonly BakedFoliageGeometry[] => [
   createBlueOysterClusterGeometry(),
 ]
 
-export const stageGeometries: readonly BakedFoliageGeometry[] = /* @__PURE__ */ createMushroomStageGeometries()
+const createStageLodGeometries = (): FoliageStageLodGeometries => ({
+  near: createMushroomStageGeometries(),
+  mid: createMidMushroomStageGeometries(),
+  far: null,
+})
+
+export const stageLodGeometries: FoliageStageLodGeometries = /* @__PURE__ */ createStageLodGeometries()
 
 /**
  * 8-variant mushrooms: full yaw and generous XZ scatter keep all 8 variants' ground stems

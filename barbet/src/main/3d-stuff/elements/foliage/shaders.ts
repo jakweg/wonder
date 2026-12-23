@@ -1,5 +1,6 @@
 import {
   CalculateTerrainTextureCoordsDeclaration,
+  CameraEyeUniform,
   GlobalRenderFlag,
   RenderFlagsUniform,
   RenderTimeUniform,
@@ -7,6 +8,9 @@ import {
 } from '@3d/common-shader'
 import type { FoliageRotationMode, FoliageVariationProfile } from '@3d/foliage/variations'
 import {
+  FOLIAGE_INSTANCE_META_CLUTTER_FADE,
+  FOLIAGE_INSTANCE_META_DISABLE_WIND,
+  FOLIAGE_INSTANCE_META_SHIFT,
   FOLIAGE_NORMAL_SCALE,
   FOLIAGE_NORMAL_ZERO_BYTE,
   FOLIAGE_TILE_COORD_MASK,
@@ -14,10 +18,13 @@ import {
   FOLIAGE_WIND_WEIGHT_MAX,
 } from '@3d/foliage/vertex-format'
 import { AttrType, createFromSpec, Spec, TextureFormat } from '@3d/gpu-resources/ultimate-gpu-pipeline'
+import { LOD_MID_DISTANCE, LOD_NEAR_DISTANCE, LOD_NEAR_HYSTERESIS } from '@3d/lod'
 import { TextureSlot } from '@3d/texture-slot-counter'
 import { ALL_FOLIAGE_TYPES, FoliageType, getFoliageVariationProfile } from '@game/foliage'
 
 const MIN_VARIATION_SCALE = 1e-4
+const CLUTTER_FADE_START = LOD_NEAR_DISTANCE + LOD_NEAR_HYSTERESIS + 25
+const CLUTTER_FADE_END = Math.max(CLUTTER_FADE_START + 10, LOD_MID_DISTANCE - 8)
 
 const glslFloat = (value: number): string => value.toFixed(6)
 
@@ -115,92 +122,102 @@ const vertexMain = (a: Record<string, string>) => `
 uint packedTile = ${a.packedTile};
 uint tileX = packedTile & ${FOLIAGE_TILE_COORD_MASK}U;
 uint tileZ = (packedTile >> ${FOLIAGE_TILE_Z_SHIFT}U) & ${FOLIAGE_TILE_COORD_MASK}U;
+uint instanceMeta = packedTile >> ${FOLIAGE_INSTANCE_META_SHIFT}U;
 float windWeight = float(${a.colorAndWind}.a) * ${(1 / FOLIAGE_WIND_WEIGHT_MAX).toFixed(10)};
 
 ivec2 heightMapCoords = calculateTextureCoordsForPosition(tileX, tileZ);
 uint tileHeight = texelFetch(${a.heightMap}, heightMapCoords, 0).r;
+float tileY = float(tileHeight) * ${TerrainHeightMultiplierUniform};
 
 vec3 localPosition = ${a.position};
 vec3 worldNormal = (vec3(${a.normalAndType}.xyz) - ${FOLIAGE_NORMAL_ZERO_BYTE.toFixed(1)}) * ${(1 / FOLIAGE_NORMAL_SCALE).toFixed(10)};
 vec3 baseColor = vec3(${a.colorAndWind}.rgb) * ${(1 / 255).toFixed(10)};
 vec2 anchorXZ = vec2(float(tileX) + 0.5, float(tileZ) + 0.5);
+vec3 worldPosition = vec3(anchorXZ.x, tileY, anchorXZ.y);
 
-if ((${RenderFlagsUniform} & ${GlobalRenderFlag.FoliageVariations}U) != 0U) {
-  uint foliageType = min(${a.normalAndType}.w, ${getVariationTableSize() - 1}U);
-  vec4 transformProfile = foliageVariationTransform[foliageType];
-  vec4 scaleProfile = foliageVariationScale[foliageType];
+float clutterFade = (instanceMeta & ${FOLIAGE_INSTANCE_META_CLUTTER_FADE}U) != 0U
+  ? 1.0 - smoothstep(${CLUTTER_FADE_START.toFixed(1)}, ${CLUTTER_FADE_END.toFixed(1)}, length(worldPosition - ${CameraEyeUniform}))
+  : 1.0;
 
-  uint seed = foliageHashU32(
-    (tileX * 0x9E3779B1U) ^ foliageHashU32((tileZ * 0x85EBCA77U) ^ (foliageType * 0xC2B2AE3DU + 0x27D4EB2FU))
-  );
-  uint h0 = foliageHashU32(seed);
-  uint h1 = foliageHashU32(seed + 0x9E3779B9U);
-  uint h2 = foliageHashU32(seed + 0x3C6EF372U);
-  uint h3 = foliageHashU32(seed + 0xDAA66D2BU);
+if (clutterFade > 0.0) {
+  if ((${RenderFlagsUniform} & ${GlobalRenderFlag.FoliageVariations}U) != 0U) {
+    uint foliageType = min(${a.normalAndType}.w, ${getVariationTableSize() - 1}U);
+    vec4 transformProfile = foliageVariationTransform[foliageType];
+    vec4 scaleProfile = foliageVariationScale[foliageType];
 
-  float cosYaw = 1.0;
-  float sinYaw = 0.0;
-  if (transformProfile.x > 1.5) {
-    float yaw = float(h0 >> 8U) * (2.0 * PI / 16777216.0);
-    cosYaw = cos(yaw);
-    sinYaw = sin(yaw);
-  } else if (transformProfile.x > 0.5) {
-    vec2 cs = foliageQuarterTurnCosSin[h0 & 3U];
-    cosYaw = cs.x;
-    sinYaw = cs.y;
+    uint seed = foliageHashU32(
+      (tileX * 0x9E3779B1U) ^ foliageHashU32((tileZ * 0x85EBCA77U) ^ (foliageType * 0xC2B2AE3DU + 0x27D4EB2FU))
+    );
+    uint h0 = foliageHashU32(seed);
+    uint h1 = foliageHashU32(seed + 0x9E3779B9U);
+    uint h2 = foliageHashU32(seed + 0x3C6EF372U);
+    uint h3 = foliageHashU32(seed + 0xDAA66D2BU);
+
+    float cosYaw = 1.0;
+    float sinYaw = 0.0;
+    if (transformProfile.x > 1.5) {
+      float yaw = float(h0 >> 8U) * (2.0 * PI / 16777216.0);
+      cosYaw = cos(yaw);
+      sinYaw = sin(yaw);
+    } else if (transformProfile.x > 0.5) {
+      vec2 cs = foliageQuarterTurnCosSin[h0 & 3U];
+      cosYaw = cs.x;
+      sinYaw = cs.y;
+    }
+
+    float offsetX = (float(h1 & 0xFFFFU) * (2.0 / 65535.0) - 1.0) * transformProfile.y;
+    float offsetZ = (float(h1 >> 16U) * (2.0 / 65535.0) - 1.0) * transformProfile.y;
+    anchorXZ += vec2(offsetX, offsetZ);
+
+    float scaleXZ = scaleProfile.x + float(h2 & 0xFFFFU) * (1.0 / 65535.0) * scaleProfile.y;
+    float scaleY = scaleProfile.z + float(h2 >> 16U) * (1.0 / 65535.0) * scaleProfile.w;
+
+    vec3 scaledPos = vec3(localPosition.x * scaleXZ, localPosition.y * scaleY, localPosition.z * scaleXZ);
+    localPosition = vec3(
+      cosYaw * scaledPos.x + sinYaw * scaledPos.z,
+      scaledPos.y,
+      -sinYaw * scaledPos.x + cosYaw * scaledPos.z
+    );
+
+    vec3 invScaledNormal = vec3(worldNormal.x / scaleXZ, worldNormal.y / scaleY, worldNormal.z / scaleXZ);
+    worldNormal = normalize(vec3(
+      cosYaw * invScaledNormal.x + sinYaw * invScaledNormal.z,
+      invScaledNormal.y,
+      -sinYaw * invScaledNormal.x + cosYaw * invScaledNormal.z
+    ));
+
+    float brightness = 1.0 + (float(h3 & 0xFFFFU) * (2.0 / 65535.0) - 1.0) * transformProfile.z;
+    float warmth = (float(h3 >> 16U) * (2.0 / 65535.0) - 1.0) * transformProfile.w;
+    vec3 colorScale = vec3(brightness + warmth, brightness, brightness - warmth);
+    baseColor = clamp(baseColor * colorScale, 0.0, 1.0);
   }
 
-  float offsetX = (float(h1 & 0xFFFFU) * (2.0 / 65535.0) - 1.0) * transformProfile.y;
-  float offsetZ = (float(h1 >> 16U) * (2.0 / 65535.0) - 1.0) * transformProfile.y;
-  anchorXZ += vec2(offsetX, offsetZ);
+  if (clutterFade < 1.0) {
+    localPosition.y *= clutterFade;
+    worldNormal = normalize(mix(vec3(0.0, 1.0, 0.0), worldNormal, clutterFade));
+  }
 
-  float scaleXZ = scaleProfile.x + float(h2 & 0xFFFFU) * (1.0 / 65535.0) * scaleProfile.y;
-  float scaleY = scaleProfile.z + float(h2 >> 16U) * (1.0 / 65535.0) * scaleProfile.w;
+  worldPosition = vec3(anchorXZ.x + localPosition.x, tileY + localPosition.y, anchorXZ.y + localPosition.z);
 
-  vec3 scaledPos = vec3(localPosition.x * scaleXZ, localPosition.y * scaleY, localPosition.z * scaleXZ);
-  localPosition = vec3(
-    cosYaw * scaledPos.x + sinYaw * scaledPos.z,
-    scaledPos.y,
-    -sinYaw * scaledPos.x + cosYaw * scaledPos.z
-  );
+  if (windWeight > 0.0 && (instanceMeta & ${FOLIAGE_INSTANCE_META_DISABLE_WIND}U) == 0U) {
+    // Wrap at 40*PI with rational angular frequencies (1.5, 3.0, 3.5 rad/s -> 30, 60, 70 exact cycles, zero wrap-pop)
+    float windTime = mod(${RenderTimeUniform}, 40.0 * PI);
+    vec2 windDir = vec2(0.8320503, 0.5547002);
+    vec2 windPerp = vec2(-0.5547002, 0.8320503);
 
-  vec3 invScaledNormal = vec3(worldNormal.x / scaleXZ, worldNormal.y / scaleY, worldNormal.z / scaleXZ);
-  worldNormal = normalize(vec3(
-    cosYaw * invScaledNormal.x + sinYaw * invScaledNormal.z,
-    invScaledNormal.y,
-    -sinYaw * invScaledNormal.x + cosYaw * invScaledNormal.z
-  ));
+    float gustPhase = dot(anchorXZ, windDir) * 0.28 - windTime * 1.5;
+    float gustHarmonic = sin(dot(anchorXZ, vec2(-0.35, 0.45)) - windTime * 3.0);
+    float gustAlong = sin(gustPhase) * 0.65 + gustHarmonic * 0.25 + 0.15;
+    float gustCross = cos(gustPhase + 0.9) * 0.25;
+    vec2 primarySwayXZ = (windDir * gustAlong + windPerp * gustCross) * (0.13 * windWeight);
 
-  float brightness = 1.0 + (float(h3 & 0xFFFFU) * (2.0 / 65535.0) - 1.0) * transformProfile.z;
-  float warmth = (float(h3 >> 16U) * (2.0 / 65535.0) - 1.0) * transformProfile.w;
-  vec3 colorScale = vec3(brightness + warmth, brightness, brightness - warmth);
-  baseColor = clamp(baseColor * colorScale, 0.0, 1.0);
-}
+    float flutterPhase = dot(worldPosition.xz, vec2(2.3, 1.7)) + localPosition.y * 1.9 - windTime * 3.5;
+    vec2 flutterXZ = vec2(sin(flutterPhase), cos(flutterPhase + 1.1)) * (0.018 * windWeight);
 
-vec3 worldPosition = vec3(
-  anchorXZ.x + localPosition.x,
-  float(tileHeight) * ${TerrainHeightMultiplierUniform} + localPosition.y,
-  anchorXZ.y + localPosition.z
-);
-
-if (windWeight > 0.0) {
-  // Wrap at 40*PI with rational angular frequencies (1.5, 3.0, 3.5 rad/s -> 30, 60, 70 exact cycles, zero wrap-pop)
-  float windTime = mod(${RenderTimeUniform}, 40.0 * PI);
-  vec2 windDir = vec2(0.8320503, 0.5547002);
-  vec2 windPerp = vec2(-0.5547002, 0.8320503);
-
-  float gustPhase = dot(anchorXZ, windDir) * 0.28 - windTime * 1.5;
-  float gustHarmonic = sin(dot(anchorXZ, vec2(-0.35, 0.45)) - windTime * 3.0);
-  float gustAlong = sin(gustPhase) * 0.65 + gustHarmonic * 0.25 + 0.15;
-  float gustCross = cos(gustPhase + 0.9) * 0.25;
-  vec2 primarySwayXZ = (windDir * gustAlong + windPerp * gustCross) * (0.13 * windWeight);
-
-  float flutterPhase = dot(worldPosition.xz, vec2(2.3, 1.7)) + localPosition.y * 1.9 - windTime * 3.5;
-  vec2 flutterXZ = vec2(sin(flutterPhase), cos(flutterPhase + 1.1)) * (0.018 * windWeight);
-
-  vec2 swayXZ = primarySwayXZ + flutterXZ;
-  worldPosition.xz += swayXZ;
-  worldPosition.y -= dot(swayXZ, swayXZ) * 0.35;
+    vec2 swayXZ = (primarySwayXZ + flutterXZ) * clutterFade;
+    worldPosition.xz += swayXZ;
+    worldPosition.y -= dot(swayXZ, swayXZ) * 0.35;
+  }
 }
 
 ${a.worldNormal} = worldNormal;

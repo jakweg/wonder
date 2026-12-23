@@ -42,7 +42,7 @@ export class Camera {
   }
 
   public setAspectRatio(aspect: number): void {
-    mat4.perspectiveNO(this.perspectiveMatrix, CAMERA_FOV, aspect, 0.1, 5000)
+    mat4.perspectiveNO(this.perspectiveMatrix, CAMERA_FOV, aspect, 0.1, 3000)
   }
 
   public updateMatrix(): void {

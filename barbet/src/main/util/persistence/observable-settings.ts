@@ -63,3 +63,16 @@ export const observeSetting = <T extends SettingName>(
 ) => {
   return CONFIG.observe(key, callback, true)
 }
+
+export const nextLodOverride = (current: ChunkVisibility): ChunkVisibility => {
+  switch (current) {
+    case ChunkVisibility.Invisible:
+      return ChunkVisibility.VisibleNear
+    case ChunkVisibility.VisibleNear:
+      return ChunkVisibility.VisibleMid
+    case ChunkVisibility.VisibleMid:
+      return ChunkVisibility.VisibleFar
+    default:
+      return ChunkVisibility.Invisible
+  }
+}

@@ -1,4 +1,4 @@
-import { BakedFoliageGeometry, bakeFoliageGeometry, FoliageCuboid } from '../model'
+import { BakedFoliageGeometry, bakeFoliageGeometry, FoliageCuboid, FoliageStageLodGeometries } from '../model'
 import type { FoliageVariationProfile } from '../variations'
 
 const BARK_DARK = 0x59371c
@@ -207,14 +207,96 @@ const createOakTreeStage3Geometry = (): BakedFoliageGeometry => {
   ])
 }
 
-const createStageGeometries = (): readonly BakedFoliageGeometry[] => [
-  createOakTreeStage0Geometry(),
-  createOakTreeStage1Geometry(),
-  createOakTreeStage2Geometry(),
-  createOakTreeStage3Geometry(),
-]
+const createOakMidStage0 = (): BakedFoliageGeometry =>
+  bakeFoliageGeometry([
+    cuboid(-0.32, 0.32, 0, 5.2, -0.32, 0.32, BARK_ROOT, [0, 2 / 15], {
+      topColor: BARK_LIGHT,
+      omitBottom: true,
+      omitTop: true,
+    }),
+    cuboid(-1.25, 1.25, 4.4, 6.3, -1.25, 1.25, LEAF_MID, [2 / 15, 4 / 15], { topColor: LEAF_SUNLIT }),
+  ])
 
-export const stageGeometries: readonly BakedFoliageGeometry[] = /* @__PURE__ */ createStageGeometries()
+const createOakMidStage1 = (): BakedFoliageGeometry => {
+  const c = createCanopyCubeHelper(7.6, 18.0, 2 / 15, 5.5 / 15)
+  return bakeFoliageGeometry([
+    cuboid(-0.86, 0.86, 0, 8.1, -0.86, 0.86, BARK_ROOT, [0, 2 / 15], {
+      topColor: BARK_MAIN,
+      omitBottom: true,
+      omitTop: true,
+    }),
+    c(-3.6, 3.6, 7.6, 12.8, -3.6, 3.6, LEAF_DEEP, { topColor: LEAF_MID }),
+    c(-3.4, 3.5, 12.8, 16.0, -3.4, 3.4, LEAF_MID, { topColor: LEAF_LIGHT, omitBottom: true }),
+    c(-2.0, 2.2, 16.0, 18.0, -2.0, 1.9, LEAF_SUNLIT, { topColor: LEAF_HIGHLIGHT, omitBottom: true }),
+  ])
+}
+
+const createOakMidStage2 = (): BakedFoliageGeometry => {
+  const c = createCanopyCubeHelper(15.0, 27.3, 2 / 15, 6.5 / 15)
+  return bakeFoliageGeometry([
+    cuboid(-1.55, 1.55, 0, 16.0, -1.55, 1.55, BARK_ROOT, 0, {
+      topColor: BARK_MAIN,
+      omitBottom: true,
+      omitTop: true,
+    }),
+    c(-6.8, 7.2, 15.0, 22.8, -6.2, 6.4, LEAF_DEEP, { topColor: LEAF_MID }),
+    c(-8.8, -0.8, 16.2, 23.2, -3.0, 5.6, LEAF_DARK, { topColor: LEAF_MID }),
+    c(1.0, 8.8, 15.2, 22.2, -5.6, 3.2, LEAF_DARK, { topColor: LEAF_LIGHT }),
+    c(-4.6, 4.8, 22.8, 25.8, -4.4, 4.4, LEAF_LIGHT, { topColor: LEAF_SUNLIT, omitBottom: true }),
+    c(-1.8, 2.6, 25.8, 27.3, -1.8, 2.0, LEAF_SUNLIT, { topColor: LEAF_HIGHLIGHT, omitBottom: true }),
+  ])
+}
+
+const createOakMidStage3 = (): BakedFoliageGeometry => {
+  const c = createCanopyCubeHelper(18.4, 37.2, 2 / 15, 7 / 15)
+  return bakeFoliageGeometry([
+    cuboid(-2.1, 2.1, 0, 20.0, -2.1, 2.1, BARK_ROOT, 0, {
+      topColor: BARK_MAIN,
+      omitBottom: true,
+      omitTop: true,
+    }),
+    c(-6.8, 7.2, 18.4, 28.2, -6.8, 6.8, LEAF_DEEP, { topColor: LEAF_MID }),
+    c(-12.2, -1.8, 18.4, 27.2, -5.0, 6.4, LEAF_DARK, { topColor: LEAF_MID }),
+    c(2.0, 12.2, 19.2, 28.6, -7.8, 2.4, LEAF_MID, { topColor: LEAF_LIGHT }),
+    c(-3.2, 9.2, 19.6, 28.4, 0.8, 10.8, LEAF_DARK, { topColor: LEAF_MID }),
+    c(-8.2, 8.0, 28.2, 34.0, -7.6, 6.6, LEAF_LIGHT, { topColor: LEAF_SUNLIT, omitBottom: true }),
+    c(-4.2, 4.8, 34.0, 37.2, -3.6, 4.0, LEAF_SUNLIT, { topColor: LEAF_HIGHLIGHT, omitBottom: true }),
+  ])
+}
+
+const createOakFarStage1 = (): BakedFoliageGeometry =>
+  bakeFoliageGeometry([
+    cuboid(-0.9, 0.9, 0, 8.2, -0.9, 0.9, BARK_ROOT, 0, { topColor: BARK_MAIN, omitBottom: true, omitTop: true }),
+    cuboid(-3.8, 3.8, 7.6, 17.6, -3.8, 3.8, LEAF_DARK, 0, { topColor: LEAF_SUNLIT }),
+  ])
+
+const createOakFarStage2 = (): BakedFoliageGeometry =>
+  bakeFoliageGeometry([
+    cuboid(-1.6, 1.6, 0, 16.0, -1.6, 1.6, BARK_ROOT, 0, { topColor: BARK_MAIN, omitBottom: true, omitTop: true }),
+    cuboid(-8.4, 8.4, 15.0, 23.6, -7.4, 7.4, LEAF_DEEP, 0, { topColor: LEAF_LIGHT }),
+    cuboid(-4.8, 4.8, 23.6, 27.3, -4.4, 4.4, LEAF_LIGHT, 0, { topColor: LEAF_HIGHLIGHT, omitBottom: true }),
+  ])
+
+const createOakFarStage3 = (): BakedFoliageGeometry =>
+  bakeFoliageGeometry([
+    cuboid(-2.1, 2.1, 0, 20.0, -2.1, 2.1, BARK_ROOT, 0, { topColor: BARK_MAIN, omitBottom: true, omitTop: true }),
+    cuboid(-11.8, 11.8, 18.2, 29.6, -10.2, 10.2, LEAF_DEEP, 0, { topColor: LEAF_MID }),
+    cuboid(-7.8, 7.8, 29.6, 35.0, -6.8, 6.8, LEAF_LIGHT, 0, { topColor: LEAF_SUNLIT, omitBottom: true }),
+    cuboid(-3.6, 3.6, 35.0, 37.3, -3.4, 3.4, LEAF_SUNLIT, 0, { topColor: LEAF_HIGHLIGHT, omitBottom: true }),
+  ])
+
+const createStageLodGeometries = (): FoliageStageLodGeometries => ({
+  near: [
+    createOakTreeStage0Geometry(),
+    createOakTreeStage1Geometry(),
+    createOakTreeStage2Geometry(),
+    createOakTreeStage3Geometry(),
+  ],
+  mid: [createOakMidStage0(), createOakMidStage1(), createOakMidStage2(), createOakMidStage3()],
+  far: [null, createOakFarStage1(), createOakFarStage2(), createOakFarStage3()],
+})
+
+export const stageLodGeometries: FoliageStageLodGeometries = /* @__PURE__ */ createStageLodGeometries()
 
 /**
  * Multi-stage oak tree (0..3): conservative XZ offset/scale keeps Stage 3's flared root plinth

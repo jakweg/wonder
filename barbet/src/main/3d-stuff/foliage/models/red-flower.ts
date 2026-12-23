@@ -1,7 +1,8 @@
-import { BakedFoliageGeometry, bakeFoliageGeometry, FoliageCuboid } from '../model'
+import { BakedFoliageGeometry, bakeFoliageGeometry, FoliageCuboid, FoliageStageLodGeometries } from '../model'
 import type { FoliageVariationProfile } from '../variations'
 import {
   addCardinalRing,
+  addSimpleBloom,
   addSplitStemWithLeaf,
   CardinalDir,
   createBoxBuilder,
@@ -39,18 +40,25 @@ const GOLD_CENTER_TOP = 0xffdc4d
 type FlowerTuple = readonly [cx: number, cz: number, stemH: number, scale: number, leafDir: CardinalDir, wind: number]
 
 // Variant 0 — Scarlet Poppy Cluster (~0.48 blocks tall) + small crimson bud
-const createPoppyCluster = (): BakedFoliageGeometry => {
+const createPoppyCluster = (simplified: boolean = false): BakedFoliageGeometry => {
+  const poppies: readonly FlowerTuple[] = [
+    [-2.4, -2.0, 9.6, 1.05, 1, 8 / 15],
+    [2.8, 1.8, 7.8, 0.96, 0, 7 / 15],
+    [-2.0, 3.2, 6.2, 0.84, 2, 6 / 15],
+  ]
+  if (simplified) {
+    const out: FoliageCuboid[] = []
+    for (const [cx, cz, stemH, s, , w] of poppies) {
+      addSimpleBloom(out, box, cx, cz, 0.52 * s, stemH, 1.85 * s, 1.85 * s, STEM_COLORS, POPPY_DEEP, POPPY_BRIGHT, w)
+    }
+    return bakeFoliageGeometry(out)
+  }
   const out: FoliageCuboid[] = [
     box(1.9, 2.55, 0, 4.8, -3.1, -2.45, STEM_COLORS[0], STEM_COLORS[1], [0, 5 / 15], {
       omitBottom: true,
       omitTop: true,
     }),
     box(1.45, 3.0, 4.8, 6.4, -3.55, -2.0, POPPY_DEEP, POPPY_BRIGHT, 5 / 15),
-  ]
-  const poppies: readonly FlowerTuple[] = [
-    [-2.4, -2.0, 9.6, 1.05, 1, 8 / 15],
-    [2.8, 1.8, 7.8, 0.96, 0, 7 / 15],
-    [-2.0, 3.2, 6.2, 0.84, 2, 6 / 15],
   ]
   for (const [cx, cz, stemH, s, leafDir, w] of poppies) {
     const cr = 1.05 * s
@@ -93,7 +101,7 @@ const createPoppyCluster = (): BakedFoliageGeometry => {
 }
 
 // Variant 1 — Crimson & Rose Tulip Quartet (~0.50 blocks tall)
-const createTulipTrio = (): BakedFoliageGeometry => {
+const createTulipTrio = (simplified: boolean = false): BakedFoliageGeometry => {
   const out: FoliageCuboid[] = []
   const tulips: readonly (readonly [...FlowerTuple, bot: number, tip: number])[] = [
     [-1.8, -2.0, 9.0, 1.04, 1, 8 / 15, TULIP_DARK, TULIP_TIP],
@@ -101,6 +109,12 @@ const createTulipTrio = (): BakedFoliageGeometry => {
     [-2.6, 2.6, 6.2, 0.86, 2, 6 / 15, TULIP_DARK, TULIP_TIP],
     [1.6, -3.2, 5.4, 0.78, 3, 5 / 15, TULIP_ROSE_BOT, TULIP_ROSE_TOP],
   ]
+  if (simplified) {
+    for (const [cx, cz, stemH, s, , w, bot, tip] of tulips) {
+      addSimpleBloom(out, box, cx, cz, 0.52 * s, stemH, 1.3 * s, 3.2 * s, STEM_COLORS, bot, tip, w)
+    }
+    return bakeFoliageGeometry(out)
+  }
   for (const [cx, cz, stemH, s, leafDir, w, bot, tip] of tulips) {
     const baseR = 0.92 * s
     const r = 1.24 * s
@@ -129,7 +143,24 @@ const createTulipTrio = (): BakedFoliageGeometry => {
 }
 
 // Variant 2 — Organic Cottage Rose Tuft (~0.40 blocks tall)
-const createRoseTuft = (): BakedFoliageGeometry => {
+const createRoseTuft = (simplified: boolean = false): BakedFoliageGeometry => {
+  const roses: readonly (readonly [cx: number, y0: number, cz: number, r: number, wind: number])[] = [
+    [-0.2, 7.0, 0.0, 1.75, 3 / 15],
+    [-4.0, 3.8, 1.0, 1.4, 2 / 15],
+    [3.8, 4.2, -0.6, 1.45, 2 / 15],
+    [0.4, 3.4, 4.0, 1.35, 2 / 15],
+    [-0.8, 3.6, -3.8, 1.35, 2 / 15],
+  ]
+  if (simplified) {
+    const out: FoliageCuboid[] = [
+      box(-6.0, 6.0, 0, 5.2, -5.6, 5.6, STEM_COLORS[0], STEM_COLORS[3], [0, 2 / 15], { omitBottom: true }),
+    ]
+    for (const [cx, y0, cz, r, w] of roses) {
+      const yBase = Math.min(y0, 5.2)
+      out.push(box(cx - r, cx + r, yBase, y0 + 2.2, cz - r, cz + r, ROSE_DEEP, ROSE_HIGHLIGHT, w, { omitBottom: true }))
+    }
+    return bakeFoliageGeometry(out)
+  }
   const out: FoliageCuboid[] = [
     box(-4.2, 3.8, 0, 4.6, -3.8, 4.0, STEM_COLORS[0], STEM_COLORS[2], [0, 2 / 15], { omitBottom: true }),
     box(-6.2, -1.6, 0, 3.8, -1.8, 3.6, STEM_COLORS[0], STEM_COLORS[2], [0, 2 / 15], { omitBottom: true }),
@@ -137,13 +168,6 @@ const createRoseTuft = (): BakedFoliageGeometry => {
     box(-2.4, 3.2, 0, 3.4, 2.0, 5.8, STEM_COLORS[0], STEM_COLORS[2], [0, 2 / 15], { omitBottom: true }),
     box(-3.6, 2.4, 0, 3.6, -5.8, -2.0, STEM_COLORS[1], STEM_COLORS[2], [0, 2 / 15], { omitBottom: true }),
     box(-2.8, 2.6, 4.6, 7.0, -2.6, 2.8, STEM_COLORS[2], STEM_COLORS[3], [2 / 15, 3 / 15], { omitBottom: true }),
-  ]
-  const roses: readonly (readonly [cx: number, y0: number, cz: number, r: number, wind: number])[] = [
-    [-0.2, 7.0, 0.0, 1.75, 3 / 15],
-    [-4.0, 3.8, 1.0, 1.4, 2 / 15],
-    [3.8, 4.2, -0.6, 1.45, 2 / 15],
-    [0.4, 3.4, 4.0, 1.35, 2 / 15],
-    [-0.8, 3.6, -3.8, 1.35, 2 / 15],
   ]
   for (const [cx, y0, cz, r, w] of roses) {
     const ir = r * 0.56
@@ -158,7 +182,7 @@ const createRoseTuft = (): BakedFoliageGeometry => {
 }
 
 // Variant 3 — Tall Ruby Wildflower Cross-Blossoms (~0.56 blocks tall)
-const createRubyBlossoms = (): BakedFoliageGeometry => {
+const createRubyBlossoms = (simplified: boolean = false): BakedFoliageGeometry => {
   const out: FoliageCuboid[] = []
   const blooms: readonly FlowerTuple[] = [
     [-1.8, -1.6, 12.2, 1.06, 1, 10 / 15],
@@ -166,6 +190,12 @@ const createRubyBlossoms = (): BakedFoliageGeometry => {
     [-2.6, 3.0, 7.8, 0.86, 2, 7 / 15],
     [2.0, -3.0, 6.4, 0.78, 3, 6 / 15],
   ]
+  if (simplified) {
+    for (const [cx, cz, stemH, s, , w] of blooms) {
+      addSimpleBloom(out, box, cx, cz, 0.5 * s, stemH, 1.9 * s, 1.45 * s, STEM_COLORS, COSMOS_DEEP, COSMOS_BRIGHT, w)
+    }
+    return bakeFoliageGeometry(out)
+  }
   for (const [cx, cz, stemH, s, leafDir, w] of blooms) {
     const cR = 0.72 * s
     const h = 1.05 * s
@@ -190,13 +220,12 @@ const createRubyBlossoms = (): BakedFoliageGeometry => {
   return bakeFoliageGeometry(out)
 }
 
-const createStageGeometries = (): readonly BakedFoliageGeometry[] => [
-  createPoppyCluster(),
-  createTulipTrio(),
-  createRoseTuft(),
-  createRubyBlossoms(),
-]
+const createStageLodGeometries = (): FoliageStageLodGeometries => ({
+  near: [createPoppyCluster(), createTulipTrio(), createRoseTuft(), createRubyBlossoms()],
+  mid: [createPoppyCluster(true), createTulipTrio(true), createRoseTuft(true), createRubyBlossoms(true)],
+  far: null,
+})
 
-export const stageGeometries: readonly BakedFoliageGeometry[] = /* @__PURE__ */ createStageGeometries()
+export const stageLodGeometries: FoliageStageLodGeometries = /* @__PURE__ */ createStageLodGeometries()
 
 export const variationProfile: FoliageVariationProfile = FLOWER_VARIATION_PROFILE

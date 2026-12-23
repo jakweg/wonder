@@ -13,7 +13,10 @@
         "from": "./stage-mode",
         "property": "FoliageStageMode.Growth"
       },
-      "@stage-geometries": [],
+      "@stage-lod-geometries": {
+        "from": "@3d/foliage/model",
+        "property": "EMPTY_FOLIAGE_STAGE_LOD_GEOMETRIES"
+      },
       "@variation-profile": {
         "from": "@3d/foliage/variations",
         "property": "NONE_FOLIAGE_VARIATION_PROFILE"
@@ -28,9 +31,9 @@
         "from": "./stage-mode",
         "property": "FoliageStageMode.Variant"
       },
-      "@stage-geometries": {
+      "@stage-lod-geometries": {
         "from": "@3d/foliage/models/grass",
-        "property": "stageGeometries"
+        "property": "stageLodGeometries"
       },
       "@variation-profile": {
         "from": "@3d/foliage/models/grass",
@@ -46,9 +49,9 @@
         "from": "./stage-mode",
         "property": "FoliageStageMode.Growth"
       },
-      "@stage-geometries": {
+      "@stage-lod-geometries": {
         "from": "@3d/foliage/models/oak-tree",
-        "property": "stageGeometries"
+        "property": "stageLodGeometries"
       },
       "@variation-profile": {
         "from": "@3d/foliage/models/oak-tree",
@@ -64,9 +67,9 @@
         "from": "./stage-mode",
         "property": "FoliageStageMode.Variant"
       },
-      "@stage-geometries": {
+      "@stage-lod-geometries": {
         "from": "@3d/foliage/models/mushroom",
-        "property": "stageGeometries"
+        "property": "stageLodGeometries"
       },
       "@variation-profile": {
         "from": "@3d/foliage/models/mushroom",
@@ -82,9 +85,9 @@
         "from": "./stage-mode",
         "property": "FoliageStageMode.Variant"
       },
-      "@stage-geometries": {
+      "@stage-lod-geometries": {
         "from": "@3d/foliage/models/cactus",
-        "property": "stageGeometries"
+        "property": "stageLodGeometries"
       },
       "@variation-profile": {
         "from": "@3d/foliage/models/cactus",
@@ -100,9 +103,9 @@
         "from": "./stage-mode",
         "property": "FoliageStageMode.Growth"
       },
-      "@stage-geometries": {
+      "@stage-lod-geometries": {
         "from": "@3d/foliage/models/snowman",
-        "property": "stageGeometries"
+        "property": "stageLodGeometries"
       },
       "@variation-profile": {
         "from": "@3d/foliage/models/snowman",
@@ -118,9 +121,9 @@
         "from": "./stage-mode",
         "property": "FoliageStageMode.Growth"
       },
-      "@stage-geometries": {
+      "@stage-lod-geometries": {
         "from": "@3d/foliage/models/wheat",
-        "property": "stageGeometries"
+        "property": "stageLodGeometries"
       },
       "@variation-profile": {
         "from": "@3d/foliage/models/wheat",
@@ -136,9 +139,9 @@
         "from": "./stage-mode",
         "property": "FoliageStageMode.Growth"
       },
-      "@stage-geometries": {
+      "@stage-lod-geometries": {
         "from": "@3d/foliage/models/berry-bush",
-        "property": "stageGeometries"
+        "property": "stageLodGeometries"
       },
       "@variation-profile": {
         "from": "@3d/foliage/models/berry-bush",
@@ -154,9 +157,9 @@
         "from": "./stage-mode",
         "property": "FoliageStageMode.Growth"
       },
-      "@stage-geometries": {
+      "@stage-lod-geometries": {
         "from": "@3d/foliage/models/pine-tree",
-        "property": "stageGeometries"
+        "property": "stageLodGeometries"
       },
       "@variation-profile": {
         "from": "@3d/foliage/models/pine-tree",
@@ -172,9 +175,9 @@
         "from": "./stage-mode",
         "property": "FoliageStageMode.Growth"
       },
-      "@stage-geometries": {
+      "@stage-lod-geometries": {
         "from": "@3d/foliage/models/birch-tree",
-        "property": "stageGeometries"
+        "property": "stageLodGeometries"
       },
       "@variation-profile": {
         "from": "@3d/foliage/models/birch-tree",
@@ -190,9 +193,9 @@
         "from": "./stage-mode",
         "property": "FoliageStageMode.Variant"
       },
-      "@stage-geometries": {
+      "@stage-lod-geometries": {
         "from": "@3d/foliage/models/red-flower",
-        "property": "stageGeometries"
+        "property": "stageLodGeometries"
       },
       "@variation-profile": {
         "from": "@3d/foliage/models/red-flower",
@@ -208,9 +211,9 @@
         "from": "./stage-mode",
         "property": "FoliageStageMode.Variant"
       },
-      "@stage-geometries": {
+      "@stage-lod-geometries": {
         "from": "@3d/foliage/models/yellow-flower",
-        "property": "stageGeometries"
+        "property": "stageLodGeometries"
       },
       "@variation-profile": {
         "from": "@3d/foliage/models/yellow-flower",
@@ -226,9 +229,9 @@
         "from": "./stage-mode",
         "property": "FoliageStageMode.Variant"
       },
-      "@stage-geometries": {
+      "@stage-lod-geometries": {
         "from": "@3d/foliage/models/small-stones",
-        "property": "stageGeometries"
+        "property": "stageLodGeometries"
       },
       "@variation-profile": {
         "from": "@3d/foliage/models/small-stones",
@@ -244,9 +247,9 @@
         "from": "./stage-mode",
         "property": "FoliageStageMode.Yield"
       },
-      "@stage-geometries": {
+      "@stage-lod-geometries": {
         "from": "@3d/foliage/models/stone",
-        "property": "stageGeometries"
+        "property": "stageLodGeometries"
       },
       "@variation-profile": {
         "from": "@3d/foliage/models/stone",
@@ -262,9 +265,9 @@
         "from": "./stage-mode",
         "property": "FoliageStageMode.Variant"
       },
-      "@stage-geometries": {
+      "@stage-lod-geometries": {
         "from": "@3d/foliage/models/fern",
-        "property": "stageGeometries"
+        "property": "stageLodGeometries"
       },
       "@variation-profile": {
         "from": "@3d/foliage/models/fern",
@@ -280,9 +283,9 @@
         "from": "./stage-mode",
         "property": "FoliageStageMode.Variant"
       },
-      "@stage-geometries": {
+      "@stage-lod-geometries": {
         "from": "@3d/foliage/models/pumpkin",
-        "property": "stageGeometries"
+        "property": "stageLodGeometries"
       },
       "@variation-profile": {
         "from": "@3d/foliage/models/pumpkin",
@@ -298,9 +301,9 @@
         "from": "./stage-mode",
         "property": "FoliageStageMode.Variant"
       },
-      "@stage-geometries": {
+      "@stage-lod-geometries": {
         "from": "@3d/foliage/models/blue-flower",
-        "property": "stageGeometries"
+        "property": "stageLodGeometries"
       },
       "@variation-profile": {
         "from": "@3d/foliage/models/blue-flower",
@@ -316,9 +319,9 @@
         "from": "./stage-mode",
         "property": "FoliageStageMode.Variant"
       },
-      "@stage-geometries": {
+      "@stage-lod-geometries": {
         "from": "@3d/foliage/models/cattail",
-        "property": "stageGeometries"
+        "property": "stageLodGeometries"
       },
       "@variation-profile": {
         "from": "@3d/foliage/models/cattail",
@@ -336,8 +339,8 @@
     "getFoliageStageMode": {
       "field": "stage-mode"
     },
-    "getFoliageStageGeometries": {
-      "field": "stage-geometries"
+    "getFoliageStageLodGeometries": {
+      "field": "stage-lod-geometries"
     },
     "getFoliageVariationProfile": {
       "field": "variation-profile"

@@ -1,4 +1,4 @@
-import { BakedFoliageGeometry, bakeFoliageGeometry, FoliageCuboid } from '../model'
+import { BakedFoliageGeometry, bakeFoliageGeometry, FoliageCuboid, FoliageStageLodGeometries } from '../model'
 import type { FoliageVariationProfile } from '../variations'
 import { addCardinalRing, CardinalDir, cardinalBoxSpan, createBoxBuilder } from './helpers'
 
@@ -29,16 +29,25 @@ const addRibbedPumpkin = (
   palette: PumpkinPalette,
   stemTiltDir: CardinalDir,
   baseScale = 0.82,
+  simplified: boolean = false,
 ): void => {
   const [deep, main, bright, crest] = palette
+  const stemR = Math.max(0.65, r * 0.16)
+  const stemH = Math.max(1.3, h * 0.22)
+  if (simplified) {
+    const sr = r * 1.08
+    out.push(
+      box(cx - sr, cx + sr, 0, h, cz - sr, cz + sr, deep, crest, 0, { omitBottom: true }),
+      box(cx - stemR, cx + stemR, h, h + stemH, cz - stemR, cz + stemR, STEM_DARK, STEM_TOP, 0, { omitBottom: true }),
+    )
+    return
+  }
   const baseH = h * 0.18
   const bodyTop = h * 0.86
   const baseR = r * baseScale
   const topR = r * 0.72
   const ribOut = r * 1.14
   const ribHalfW = r * 0.54
-  const stemR = Math.max(0.65, r * 0.16)
-  const stemH = Math.max(1.3, h * 0.22)
 
   // Grounded slightly narrower base + main body + rounded upper crown
   out.push(
@@ -87,9 +96,14 @@ const addGroundVineLeaf = (
 }
 
 // Variant 0 — Classic Vine Pumpkin (~0.38 blocks tall, plump ribbed pumpkin + trailing leafy vine)
-const createClassicPumpkin = (): BakedFoliageGeometry => {
+const createClassicPumpkin = (simplified: boolean = false): BakedFoliageGeometry => {
   const out: FoliageCuboid[] = []
-  addRibbedPumpkin(out, -1.0, -0.6, 4.9, 7.6, ORANGE_PALETTE, 0)
+  addRibbedPumpkin(out, -1.0, -0.6, 4.9, 7.6, ORANGE_PALETTE, 0, 0.82, simplified)
+  if (simplified) {
+    addGroundVineLeaf(out, 5.4, 4.8, 1.6, 1.35, 1.15)
+    addGroundVineLeaf(out, -5.2, 4.6, 1.55, 1.3, 1.1)
+    return bakeFoliageGeometry(out)
+  }
   out.push(
     box(3.6, 7.2, 0, 0.75, -1.0, 0.1, VINE_DARK, VINE_MID, 0, { omitBottom: true }),
     box(6.1, 7.2, 0, 0.75, 0.1, 4.4, VINE_DARK, VINE_MID, 0, { omitBottom: true, omitNegZ: true }),
@@ -102,46 +116,56 @@ const createClassicPumpkin = (): BakedFoliageGeometry => {
 }
 
 // Variant 1 — Harvest Pair (~0.35 blocks tall, classic orange + smaller golden-amber companion)
-const createHarvestPair = (): BakedFoliageGeometry => {
+const createHarvestPair = (simplified: boolean = false): BakedFoliageGeometry => {
   const out: FoliageCuboid[] = []
-  addRibbedPumpkin(out, -3.4, -1.6, 4.4, 7.0, ORANGE_PALETTE, 2)
-  addRibbedPumpkin(out, 4.4, 2.4, 3.2, 5.2, AMBER_PALETTE, 1)
-  out.push(box(0.5, 1.8, 0, 0.7, 0.2, 3.2, VINE_DARK, VINE_MID, 0, { omitBottom: true }))
-  addGroundVineLeaf(out, 2.6, -4.6, 1.8, 1.5, 1.15)
-  addGroundVineLeaf(out, -4.8, 5.4, 1.7, 1.4, 1.1)
+  addRibbedPumpkin(out, -3.4, -1.6, 4.4, 7.0, ORANGE_PALETTE, 2, 0.82, simplified)
+  addRibbedPumpkin(out, 4.4, 2.4, 3.2, 5.2, AMBER_PALETTE, 1, 0.82, simplified)
+  if (!simplified) {
+    out.push(box(0.5, 1.8, 0, 0.7, 0.2, 3.2, VINE_DARK, VINE_MID, 0, { omitBottom: true }))
+    addGroundVineLeaf(out, 2.6, -4.6, 1.8, 1.5, 1.15)
+    addGroundVineLeaf(out, -4.8, 5.4, 1.7, 1.4, 1.1)
+  }
   return bakeFoliageGeometry(out)
 }
 
 // Variant 2 — Tall Grand Pumpkin (~0.52 blocks tall, rich orange tall prize pumpkin with leafy collar)
-const createTallGrandPumpkin = (): BakedFoliageGeometry => {
+const createTallGrandPumpkin = (simplified: boolean = false): BakedFoliageGeometry => {
   const out: FoliageCuboid[] = []
-  addRibbedPumpkin(out, 0, 0, 6.2, 10.2, ORANGE_PALETTE, 1, 0.8)
+  addRibbedPumpkin(out, 0, 0, 6.2, 10.2, ORANGE_PALETTE, 1, 0.8, simplified)
   addGroundVineLeaf(out, 5.6, 4.6, 1.65, 1.4, 1.2)
-  addGroundVineLeaf(out, -5.5, -4.6, 1.6, 1.4, 1.15)
-  addGroundVineLeaf(out, -5.2, 5.0, 1.45, 1.35, 1.1)
+  if (!simplified) {
+    addGroundVineLeaf(out, -5.5, -4.6, 1.6, 1.4, 1.15)
+    addGroundVineLeaf(out, -5.2, 5.0, 1.45, 1.35, 1.1)
+  }
   return bakeFoliageGeometry(out)
 }
 
 // Variant 3 — Giant Prize Pumpkin (~0.55 blocks tall, ~0.71 blocks wide massive ribbed harvest giant)
-const createGiantPrizePumpkin = (): BakedFoliageGeometry => {
+const createGiantPrizePumpkin = (simplified: boolean = false): BakedFoliageGeometry => {
   const out: FoliageCuboid[] = []
-  addRibbedPumpkin(out, 0, 0, 7.8, 10.8, DEEP_ORANGE_PALETTE, 0, 0.76)
-  // Lush broad vine leaves tucked around the hefty base corners
+  addRibbedPumpkin(out, 0, 0, 7.8, 10.8, DEEP_ORANGE_PALETTE, 0, 0.76, simplified)
   addGroundVineLeaf(out, 5.6, 5.0, 1.75, 1.45, 1.3)
-  addGroundVineLeaf(out, -5.6, -5.0, 1.7, 1.45, 1.25)
-  addGroundVineLeaf(out, 5.4, -5.0, 1.55, 1.35, 1.2)
-  addGroundVineLeaf(out, -5.4, 5.2, 1.6, 1.4, 1.2)
+  if (!simplified) {
+    // Lush broad vine leaves tucked around the hefty base corners
+    addGroundVineLeaf(out, -5.6, -5.0, 1.7, 1.45, 1.25)
+    addGroundVineLeaf(out, 5.4, -5.0, 1.55, 1.35, 1.2)
+    addGroundVineLeaf(out, -5.4, 5.2, 1.6, 1.4, 1.2)
+  }
   return bakeFoliageGeometry(out)
 }
 
-const createStageGeometries = (): readonly BakedFoliageGeometry[] => [
-  createClassicPumpkin(),
-  createHarvestPair(),
-  createTallGrandPumpkin(),
-  createGiantPrizePumpkin(),
-]
+const createStageLodGeometries = (): FoliageStageLodGeometries => ({
+  near: [createClassicPumpkin(), createHarvestPair(), createTallGrandPumpkin(), createGiantPrizePumpkin()],
+  mid: [
+    createClassicPumpkin(true),
+    createHarvestPair(true),
+    createTallGrandPumpkin(true),
+    createGiantPrizePumpkin(true),
+  ],
+  far: null,
+})
 
-export const stageGeometries: readonly BakedFoliageGeometry[] = /* @__PURE__ */ createStageGeometries()
+export const stageLodGeometries: FoliageStageLodGeometries = /* @__PURE__ */ createStageLodGeometries()
 
 export const variationProfile: FoliageVariationProfile = {
   rotationMode: 'continuous',

@@ -1,4 +1,4 @@
-import { BakedFoliageGeometry, bakeFoliageGeometry, FoliageCuboid } from '../model'
+import { BakedFoliageGeometry, bakeFoliageGeometry, FoliageCuboid, FoliageStageLodGeometries } from '../model'
 import type { FoliageVariationProfile } from '../variations'
 
 const UNIT = 0.04
@@ -149,9 +149,35 @@ const createSnowmanGeometry = (): BakedFoliageGeometry => {
   return bakeFoliageGeometry(out)
 }
 
-const createSnowmanStageGeometries = (): readonly BakedFoliageGeometry[] => [createSnowmanGeometry()]
+const createMidSnowmanGeometry = (): BakedFoliageGeometry =>
+  bakeFoliageGeometry([
+    // 3 plain snowballs (radii expanded by half-bulge)
+    box(-7.1, 7.1, 0, 11.2, -7.1, 7.1, SNOW_SHADOW, SNOW_BRIGHT, { omitBottom: true }),
+    box(-5.45, 5.45, 11.2, 19.8, -5.45, 5.45, SNOW_COOL, SNOW_BRIGHT, { omitBottom: true }),
+    box(-4.05, 4.05, 21.5, 28.4, -4.05, 4.05, SNOW_COOL, SNOW_PURE, { omitBottom: true, omitTop: true }),
 
-export const stageGeometries: readonly BakedFoliageGeometry[] = /* @__PURE__ */ createSnowmanStageGeometries()
+    // Simple stick arms
+    box(5.45, 9.3, 16.0, 17.2, -0.5, 0.5, TWIG_DARK, TWIG_LIGHT, { omitNegX: true }),
+    box(-9.3, -5.45, 15.5, 16.7, -0.5, 0.5, TWIG_DARK, TWIG_LIGHT, { omitPosX: true }),
+
+    // Crimson scarf collar + fluttering tail
+    box(-4.8, 4.8, 19.8, 21.5, -4.8, 4.8, SCARF_DEEP, SCARF_MAIN),
+    box(1.6, 3.4, 14.0, 21.2, 4.8, 6.3, SCARF_DEEP, SCARF_BRIGHT, { windWeight: [2 / 15, 0], omitNegZ: true }),
+
+    // Carrot nose
+    box(-0.65, 0.65, 24.2, 25.4, 4.05, 7.8, CARROT_BASE, CARROT_TIP, { omitNegZ: true }),
+
+    // 2-box top hat (brim + crown)
+    box(-5.2, 5.2, 28.4, 29.3, -5.2, 5.2, HAT_DARK, HAT_MAIN),
+    box(-3.4, 3.4, 29.3, 34.4, -3.4, 3.4, HAT_MAIN, HAT_LIGHT, { omitBottom: true }),
+  ])
+
+const createStageLodGeometries = (): FoliageStageLodGeometries => ({
+  near: [createSnowmanGeometry()],
+  mid: [createMidSnowmanGeometry()],
+})
+
+export const stageLodGeometries: FoliageStageLodGeometries = /* @__PURE__ */ createStageLodGeometries()
 
 /**
  * Winter snowman: full yaw and gentle scale/offset keep the entire snowman (including stick arms,

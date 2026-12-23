@@ -1,4 +1,4 @@
-import { BakedFoliageGeometry, bakeFoliageGeometry, FoliageCuboid } from '../model'
+import { BakedFoliageGeometry, bakeFoliageGeometry, FoliageCuboid, FoliageStageLodGeometries } from '../model'
 import type { FoliageVariationProfile } from '../variations'
 import { BoxOpts, CardinalDir, cardinalBoxSpan, createBoxBuilder, createWindRamp } from './helpers'
 
@@ -211,14 +211,78 @@ const createBirchStage3 = (): BakedFoliageGeometry => {
   return bakeFoliageGeometry(out)
 }
 
-const createStageGeometries = (): readonly BakedFoliageGeometry[] => [
-  createBirchStage0(),
-  createBirchStage1(),
-  createBirchStage2(),
-  createBirchStage3(),
-]
+const createBirchMidStage0 = (): BakedFoliageGeometry =>
+  bakeFoliageGeometry([
+    box(-0.32, 0.32, 0, 5.4, -0.32, 0.32, BIRCH_SHADE, BIRCH_BRIGHT, [0, 2 / 15], { omitBottom: true, omitTop: true }),
+    box(-1.25, 1.25, 4.7, 6.8, -1.25, 1.25, LEAF_MID, LEAF_SUNLIT, [2 / 15, 4 / 15]),
+  ])
 
-export const stageGeometries: readonly BakedFoliageGeometry[] = /* @__PURE__ */ createStageGeometries()
+const createBirchMidStage1 = (): BakedFoliageGeometry => {
+  const c = createCanopyHelper(9.6, 19.8, 2 / 15, 6 / 15)
+  return bakeFoliageGeometry([
+    box(-0.72, 0.72, 0, 10.2, -0.72, 0.72, BIRCH_SHADE, BIRCH_BRIGHT, [0, 2 / 15], {
+      omitBottom: true,
+      omitTop: true,
+    }),
+    c(-3.2, 3.2, 9.6, 15.0, -3.2, 3.2, LEAF_DEEP, LEAF_MID),
+    c(-2.8, 2.8, 15.0, 18.2, -2.8, 2.8, LEAF_MID, LEAF_SUNLIT, { omitBottom: true }),
+    c(-1.5, 1.6, 18.2, 19.8, -1.4, 1.5, LEAF_SUNLIT, LEAF_HIGHLIGHT, { omitBottom: true }),
+  ])
+}
+
+const createBirchMidStage2 = (): BakedFoliageGeometry => {
+  const c = createCanopyHelper(17.0, 30.2, 2 / 15, 7 / 15)
+  return bakeFoliageGeometry([
+    box(-1.2, 1.2, 0, 18.0, -1.2, 1.2, BIRCH_SHADE, BIRCH_BRIGHT, 0, { omitBottom: true, omitTop: true }),
+    c(-5.6, 5.8, 17.0, 24.4, -5.0, 5.2, LEAF_DEEP, LEAF_MID),
+    c(-7.0, -0.6, 18.2, 25.0, -2.4, 4.8, LEAF_DARK, LEAF_LIGHT),
+    c(1.0, 7.2, 17.2, 24.0, -4.6, 2.2, LEAF_DARK, LEAF_LIGHT),
+    c(-3.8, 3.8, 24.4, 28.4, -3.6, 3.6, LEAF_LIGHT, LEAF_SUNLIT, { omitBottom: true }),
+    c(-1.6, 1.9, 28.4, 30.2, -1.6, 1.7, LEAF_SUNLIT, LEAF_HIGHLIGHT, { omitBottom: true }),
+  ])
+}
+
+const createBirchMidStage3 = (): BakedFoliageGeometry => {
+  const c = createCanopyHelper(20.8, 40.6, 2 / 15, 8 / 15)
+  return bakeFoliageGeometry([
+    box(-1.6, 1.6, 0, 22.4, -1.6, 1.6, BIRCH_SHADE, BIRCH_BRIGHT, 0, { omitBottom: true, omitTop: true }),
+    c(-5.8, 6.0, 20.8, 30.8, -5.8, 5.8, LEAF_DEEP, LEAF_MID),
+    c(-10.2, -1.4, 22.0, 30.8, -3.0, 6.4, LEAF_DARK, LEAF_LIGHT),
+    c(1.6, 10.2, 21.0, 29.4, -6.2, 2.2, LEAF_DARK, LEAF_LIGHT),
+    c(-2.6, 7.2, 22.6, 31.4, 0.8, 9.2, LEAF_MID, LEAF_LIGHT),
+    c(-6.6, 6.8, 30.8, 37.2, -6.0, 5.6, LEAF_LIGHT, LEAF_SUNLIT, { omitBottom: true }),
+    c(-3.4, 3.6, 37.2, 40.6, -3.2, 3.2, LEAF_SUNLIT, LEAF_HIGHLIGHT, { omitBottom: true }),
+  ])
+}
+
+const createBirchFarStage1 = (): BakedFoliageGeometry =>
+  bakeFoliageGeometry([
+    box(-0.72, 0.72, 0, 10.2, -0.72, 0.72, BIRCH_SHADE, BIRCH_BRIGHT, 0, { omitBottom: true, omitTop: true }),
+    box(-3.4, 3.4, 9.6, 19.8, -3.4, 3.4, LEAF_DARK, LEAF_SUNLIT, 0),
+  ])
+
+const createBirchFarStage2 = (): BakedFoliageGeometry =>
+  bakeFoliageGeometry([
+    box(-1.2, 1.2, 0, 18.0, -1.2, 1.2, BIRCH_SHADE, BIRCH_BRIGHT, 0, { omitBottom: true, omitTop: true }),
+    box(-6.8, 6.8, 17.0, 26.2, -5.6, 5.6, LEAF_DEEP, LEAF_LIGHT, 0),
+    box(-3.8, 3.8, 26.2, 30.2, -3.6, 3.6, LEAF_LIGHT, LEAF_HIGHLIGHT, 0, { omitBottom: true }),
+  ])
+
+const createBirchFarStage3 = (): BakedFoliageGeometry =>
+  bakeFoliageGeometry([
+    box(-1.6, 1.6, 0, 22.4, -1.6, 1.6, BIRCH_SHADE, BIRCH_BRIGHT, 0, { omitBottom: true, omitTop: true }),
+    box(-9.6, 9.6, 20.8, 32.2, -8.4, 8.4, LEAF_DEEP, LEAF_MID, 0),
+    box(-6.4, 6.4, 32.2, 37.8, -5.8, 5.8, LEAF_LIGHT, LEAF_SUNLIT, 0, { omitBottom: true }),
+    box(-3.0, 3.0, 37.8, 40.6, -3.0, 3.0, LEAF_SUNLIT, LEAF_HIGHLIGHT, 0, { omitBottom: true }),
+  ])
+
+const createStageLodGeometries = (): FoliageStageLodGeometries => ({
+  near: [createBirchStage0(), createBirchStage1(), createBirchStage2(), createBirchStage3()],
+  mid: [createBirchMidStage0(), createBirchMidStage1(), createBirchMidStage2(), createBirchMidStage3()],
+  far: [null, createBirchFarStage1(), createBirchFarStage2(), createBirchFarStage3()],
+})
+
+export const stageLodGeometries: FoliageStageLodGeometries = /* @__PURE__ */ createStageLodGeometries()
 
 /**
  * Multi-stage birch tree (0..3): slender dark-collared base stays strictly inside [-0.5, +0.5]^2

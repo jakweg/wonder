@@ -22,6 +22,7 @@ export const RotationZMatrix = (angleVariableName: string) =>
 export const TerrainHeightMultiplierUniform = 'u_terrainHeight'
 export const WorldSizeInChunksUniform = 'u_worldLevel'
 export const RenderFlagsUniform = 'u_renderFlags'
+export const CameraEyeUniform = 'u_cameraEye.xyz'
 
 export const enum GlobalRenderFlag {
   FoliageVariations = 1 << 0,
@@ -37,6 +38,7 @@ layout(std140) uniform Globals {
 	vec4 u_light;
   highp uint ${WorldSizeInChunksUniform};
   highp uint ${RenderFlagsUniform};
+  vec4 u_cameraEye;
 };\n`
 export const RenderTimeUniform = 'u_gameTimes.x'
 export const GameTimeUniform = 'u_gameTimes.y'

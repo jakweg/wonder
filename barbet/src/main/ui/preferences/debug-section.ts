@@ -1,5 +1,5 @@
 import { ChunkVisibility } from '@3d/lod'
-import CONFIG from '@utils/persistence/observable-settings'
+import CONFIG, { nextLodOverride } from '@utils/persistence/observable-settings'
 import { Element, Transform } from 'src/main/ui/framework'
 import { Header } from '.'
 import { observeField } from '../signals'
@@ -36,20 +36,7 @@ const LodOverrideSetting = () => {
     }
   })
   Button(title, () => {
-    switch (CONFIG.get(key)) {
-      case ChunkVisibility.Invisible:
-        CONFIG.set(key, ChunkVisibility.VisibleNear)
-        break
-      case ChunkVisibility.VisibleNear:
-        CONFIG.set(key, ChunkVisibility.VisibleMid)
-        break
-      case ChunkVisibility.VisibleMid:
-        CONFIG.set(key, ChunkVisibility.VisibleFar)
-        break
-      default:
-        CONFIG.set(key, ChunkVisibility.Invisible)
-        break
-    }
+    CONFIG.set(key, nextLodOverride(CONFIG.get(key)))
   })
 }
 

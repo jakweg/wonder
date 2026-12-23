@@ -367,6 +367,9 @@ function resolveMsaaColor(gl: WebGL2RenderingContext, state: RenderingState, wid
   gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height, gl.COLOR_BUFFER_BIT, gl.NEAREST)
 }
 
+// TODO: If DrawPhase.Finalize spikes with MSAA enabled, consider passing a `forPicking` flag
+// into draw() to skip Far / non-clickable elements (e.g., Far foliage, ground items, attachments)
+// during the 1x1 scissored picking pass while keeping terrain and units clickable at all distances.
 function renderScissoredEntityIdPixel(
   gl: WebGL2RenderingContext,
   state: RenderingState,

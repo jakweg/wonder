@@ -186,6 +186,30 @@ export const addSplitStemWithLeaf = (
   addSteppedStemLeaf(out, box, cx, cz, sr, leafY + leafYOffset, leafReach, leafDir, leafWind, colors)
 }
 
+/** Emits a simplified 2-box bloom (grounded stem + flower head = 60 vertices) for Mid LOD flowers. */
+export const addSimpleBloom = (
+  out: FoliageCuboid[],
+  box: BoxBuilder,
+  cx: number,
+  cz: number,
+  stemR: number,
+  stemH: number,
+  headR: number,
+  headH: number,
+  stemColors: StemLeafColors,
+  headBot: number,
+  headTop: number,
+  wind: number,
+): void => {
+  out.push(
+    box(cx - stemR, cx + stemR, 0, stemH, cz - stemR, cz + stemR, stemColors[0], stemColors[2], [0, wind], {
+      omitBottom: true,
+      omitTop: true,
+    }),
+    box(cx - headR, cx + headR, stemH, stemH + headH, cz - headR, cz + headR, headBot, headTop, wind),
+  )
+}
+
 /** Shared variation profile for 4-variant wildflower tufts (stems stay strictly inside [-0.5, +0.5]^2). */
 export const FLOWER_VARIATION_PROFILE: FoliageVariationProfile = {
   rotationMode: 'continuous',

@@ -1,4 +1,4 @@
-import { BakedFoliageGeometry, bakeFoliageGeometry, FoliageCuboid } from '../model'
+import { BakedFoliageGeometry, bakeFoliageGeometry, FoliageCuboid, FoliageStageLodGeometries } from '../model'
 import type { FoliageVariationProfile } from '../variations'
 import { CardinalDir, cardinalBoxSpan, createBoxBuilder, oppositeDir } from './helpers'
 
@@ -223,42 +223,107 @@ const createWheatStage1 = (): BakedFoliageGeometry => {
   return bakeFoliageGeometry(out)
 }
 
-const createStageGeometries = (): readonly BakedFoliageGeometry[] => [
-  createWheatStage0(),
-  createWheatStage1(),
-  createHeadingWheatStage({
-    hw: 0.6,
-    leafY: 5.2,
-    baseLeafH: 4.4,
-    baseLeafReach: 1.2,
-    midLeafH: 1.9,
-    midLeafReach: 1.75,
-    earBaseY: 9.4,
-    earH: 7.0,
-    earW: 0.88,
-    nodScale: 0.45,
-    stemColors: [HEAD_BASE, HEAD_STEM, HEAD_LEAF],
-    earColors: [HEAD_EAR_BOT, HEAD_EAR_MAIN, HEAD_EAR_TOP, HEAD_EAR_TOP],
-    wind: [3 / 15, 6 / 15, 8 / 15, 10 / 15],
-  }),
-  createHeadingWheatStage({
-    hw: 0.62,
-    leafY: 5.4,
-    baseLeafH: 4.8,
-    baseLeafReach: 1.3,
-    midLeafH: 2.0,
-    midLeafReach: 1.85,
-    earBaseY: 9.6,
-    earH: 9.6,
-    earW: 1.04,
-    nodScale: 1.0,
-    stemColors: [RIPE_BASE, RIPE_STEM, RIPE_LEAF],
-    earColors: [RIPE_EAR_DEEP, RIPE_EAR_MAIN, RIPE_EAR_BRIGHT, RIPE_EAR_TIP],
-    wind: [3 / 15, 6 / 15, 10 / 15, 13 / 15],
-  }),
+const MID_TUFTS: readonly (readonly [cx: number, cz: number, hScale: number])[] = [
+  [-5.6, -5.4, 0.96],
+  [5.4, -4.8, 1.04],
+  [-5.0, 5.6, 1.02],
+  [5.6, 5.2, 0.94],
 ]
 
-export const stageGeometries: readonly BakedFoliageGeometry[] = /* @__PURE__ */ createStageGeometries()
+const createWheatMidSimple = (
+  hw: number,
+  h: number,
+  botColor: number,
+  topColor: number,
+  windTop: number,
+): BakedFoliageGeometry =>
+  bakeFoliageGeometry(
+    MID_TUFTS.map(([cx, cz, s]) =>
+      box(cx - hw, cx + hw, 0, h * s, cz - hw, cz + hw, botColor, topColor, [0, windTop], { omitBottom: true }),
+    ),
+  )
+
+const createWheatMidHeading = (
+  stemW: number,
+  stemH: number,
+  earW: number,
+  earH: number,
+  stemBot: number,
+  stemTop: number,
+  earBot: number,
+  earTop: number,
+  windMid: number,
+  windTop: number,
+): BakedFoliageGeometry => {
+  const out: FoliageCuboid[] = []
+  for (const [cx, cz, s] of MID_TUFTS) {
+    const sy = stemH * s
+    out.push(
+      box(cx - stemW, cx + stemW, 0, sy, cz - stemW, cz + stemW, stemBot, stemTop, [0, windMid], {
+        omitBottom: true,
+        omitTop: true,
+      }),
+      box(cx - earW, cx + earW, sy, sy + earH * s, cz - earW, cz + earW, earBot, earTop, [windMid, windTop], {
+        omitBottom: true,
+      }),
+    )
+  }
+  return bakeFoliageGeometry(out)
+}
+
+const createWheatFarPatch = (height: number, botColor: number, topColor: number): BakedFoliageGeometry =>
+  bakeFoliageGeometry([box(-11.2, 11.2, 0, height, -11.2, 11.2, botColor, topColor, 0, { omitBottom: true })])
+
+const createStageLodGeometries = (): FoliageStageLodGeometries => ({
+  near: [
+    createWheatStage0(),
+    createWheatStage1(),
+    createHeadingWheatStage({
+      hw: 0.6,
+      leafY: 5.2,
+      baseLeafH: 4.4,
+      baseLeafReach: 1.2,
+      midLeafH: 1.9,
+      midLeafReach: 1.75,
+      earBaseY: 9.4,
+      earH: 7.0,
+      earW: 0.88,
+      nodScale: 0.45,
+      stemColors: [HEAD_BASE, HEAD_STEM, HEAD_LEAF],
+      earColors: [HEAD_EAR_BOT, HEAD_EAR_MAIN, HEAD_EAR_TOP, HEAD_EAR_TOP],
+      wind: [3 / 15, 6 / 15, 8 / 15, 10 / 15],
+    }),
+    createHeadingWheatStage({
+      hw: 0.62,
+      leafY: 5.4,
+      baseLeafH: 4.8,
+      baseLeafReach: 1.3,
+      midLeafH: 2.0,
+      midLeafReach: 1.85,
+      earBaseY: 9.6,
+      earH: 9.6,
+      earW: 1.04,
+      nodScale: 1.0,
+      stemColors: [RIPE_BASE, RIPE_STEM, RIPE_LEAF],
+      earColors: [RIPE_EAR_DEEP, RIPE_EAR_MAIN, RIPE_EAR_BRIGHT, RIPE_EAR_TIP],
+      wind: [3 / 15, 6 / 15, 10 / 15, 13 / 15],
+    }),
+  ],
+  mid: [
+    createWheatMidSimple(1.8, 5.8, SPROUT_DARK, SPROUT_BRIGHT, 3 / 15),
+    createWheatMidSimple(2.0, 11.4, YOUNG_BASE, YOUNG_BRIGHT, 7 / 15),
+    createWheatMidHeading(1.5, 9.4, 2.3, 8.2, HEAD_BASE, HEAD_LEAF, HEAD_EAR_BOT, HEAD_EAR_TOP, 5 / 15, 10 / 15),
+    createWheatMidHeading(1.6, 9.6, 2.5, 11.2, RIPE_BASE, RIPE_LEAF, RIPE_EAR_DEEP, RIPE_EAR_TIP, 5 / 15, 13 / 15),
+  ],
+  far: [
+    createWheatFarPatch(5.8, SPROUT_DARK, SPROUT_BRIGHT),
+    createWheatFarPatch(11.4, YOUNG_BASE, YOUNG_BRIGHT),
+    createWheatFarPatch(18.5, HEAD_BASE, HEAD_EAR_MAIN),
+    createWheatFarPatch(22.2, RIPE_BASE, RIPE_EAR_BRIGHT),
+  ],
+})
+
+export const stageLodGeometries: FoliageStageLodGeometries = /* @__PURE__ */ createStageLodGeometries()
 
 /**
  * Full-tile 4-stage wheat crop: discrete quarter-turns and unit XZ scale keep stalks

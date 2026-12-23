@@ -1,4 +1,4 @@
-import { BakedFoliageGeometry, bakeFoliageGeometry, FoliageCuboid } from '../model'
+import { BakedFoliageGeometry, bakeFoliageGeometry, FoliageCuboid, FoliageStageLodGeometries } from '../model'
 import type { FoliageVariationProfile } from '../variations'
 import { CardinalDir, cardinalBoxSpan, createBoxBuilder, createWindRamp } from './helpers'
 
@@ -29,6 +29,7 @@ const addCattailStalk = (
   stemH: number,
   headH: number,
   headR = 0.92,
+  simplified: boolean = false,
 ): void => {
   const sr = 0.42
   const tipH = 2.0
@@ -45,21 +46,39 @@ const addCattailStalk = (
     }),
     // Velvety dark-brown cylindrical cattail head
     box(cx - headR, cx + headR, stemH, yHeadTop, cz - headR, cz + headR, HEAD_DARK, HEAD_TOP, [wHeadBot, wHeadTop]),
-    // Tapered pale spike tip above the head
-    box(cx - 0.26, cx + 0.26, yHeadTop, yHeadTop + tipH, cz - 0.26, cz + 0.26, HEAD_MAIN, SPIKE_TIP, [wHeadTop, wTip], {
-      omitBottom: true,
-    }),
   )
+  if (!simplified) {
+    // Tapered pale spike tip above the head
+    out.push(
+      box(
+        cx - 0.26,
+        cx + 0.26,
+        yHeadTop,
+        yHeadTop + tipH,
+        cz - 0.26,
+        cz + 0.26,
+        HEAD_MAIN,
+        SPIKE_TIP,
+        [wHeadTop, wTip],
+        {
+          omitBottom: true,
+        },
+      ),
+    )
+  }
 }
 
-const addPlumeStalk = (out: FoliageCuboid[], cx: number, cz: number, stemH: number, plumeH: number): void => {
+const addPlumeStalk = (
+  out: FoliageCuboid[],
+  cx: number,
+  cz: number,
+  stemH: number,
+  plumeH: number,
+  simplified: boolean = false,
+): void => {
   const sr = 0.38
-  const y1 = stemH + plumeH * 0.38
-  const y2 = stemH + plumeH * 0.74
   const yTop = stemH + plumeH
   const wBot = reedWind(stemH)
-  const w1 = reedWind(y1)
-  const w2 = reedWind(y2)
   const wTop = reedWind(yTop)
 
   out.push(
@@ -67,6 +86,16 @@ const addPlumeStalk = (out: FoliageCuboid[], cx: number, cz: number, stemH: numb
       omitBottom: true,
       omitTop: true,
     }),
+  )
+  if (simplified) {
+    out.push(box(cx - 0.85, cx + 0.85, stemH, yTop, cz - 0.85, cz + 0.85, PLUME_DARK, PLUME_TIP, [wBot, wTop]))
+    return
+  }
+  const y1 = stemH + plumeH * 0.38
+  const y2 = stemH + plumeH * 0.74
+  const w1 = reedWind(y1)
+  const w2 = reedWind(y2)
+  out.push(
     box(cx - 0.92, cx + 0.92, stemH, y1, cz - 0.92, cz + 0.92, PLUME_DARK, PLUME_MAIN, [wBot, w1]),
     box(cx - 0.72, cx + 0.72, y1, y2, cz - 0.72, cz + 0.72, PLUME_MAIN, PLUME_TIP, [w1, w2], { omitBottom: true }),
     box(cx - 0.42, cx + 0.42, y2, yTop, cz - 0.42, cz + 0.42, PLUME_MAIN, PLUME_TIP, [w2, wTop], { omitBottom: true }),
@@ -81,14 +110,23 @@ const addSedgeBlade = (
   dir: CardinalDir,
   height: number,
   lean: number,
+  simplified: boolean = false,
 ): void => {
   const halfT = 0.38
+  const wTop = reedWind(height)
+  if (simplified) {
+    out.push(
+      box(cx - halfT, cx + halfT, 0, height, cz - halfT, cz + halfT, REED_ROOT, REED_TIP, [0, wTop], {
+        omitBottom: true,
+      }),
+    )
+    return
+  }
   const y1 = height * 0.44
   const y2 = height * 0.78
   const step1 = lean * 0.46
   const w1 = reedWind(y1)
   const w2 = reedWind(y2)
-  const wTop = reedWind(height)
 
   out.push(
     box(cx - halfT, cx + halfT, 0, y1, cz - halfT, cz + halfT, REED_ROOT, REED_DARK, [0, w1], {
@@ -128,74 +166,88 @@ const addSedgeBlade = (
 }
 
 // Variant 0 — Classic Cattail Trio (~0.92 blocks tall, 3 staggered reeds + 5 arching sedge blades)
-const createClassicCattails = (): BakedFoliageGeometry => {
+const createClassicCattails = (simplified: boolean = false): BakedFoliageGeometry => {
   const out: FoliageCuboid[] = []
-  addCattailStalk(out, -1.8, -1.4, 15.6, 5.2)
-  addCattailStalk(out, 2.4, 1.4, 12.8, 4.6)
-  addCattailStalk(out, -1.2, 2.8, 10.6, 4.2, 0.84)
+  addCattailStalk(out, -1.8, -1.4, 15.6, 5.2, 0.92, simplified)
+  addCattailStalk(out, 2.4, 1.4, 12.8, 4.6, 0.92, simplified)
+  addCattailStalk(out, -1.2, 2.8, 10.6, 4.2, 0.84, simplified)
 
-  addSedgeBlade(out, 0.6, -2.6, 3, 13.4, 2.2)
-  addSedgeBlade(out, -3.6, 0.6, 1, 11.8, 2.4)
-  addSedgeBlade(out, 3.8, -0.8, 0, 12.4, 2.2)
-  addSedgeBlade(out, 1.0, 3.8, 2, 10.2, 2.1)
-  addSedgeBlade(out, -3.0, -3.2, 1, 9.4, 1.9)
+  addSedgeBlade(out, 0.6, -2.6, 3, 13.4, 2.2, simplified)
+  addSedgeBlade(out, -3.6, 0.6, 1, 11.8, 2.4, simplified)
+  addSedgeBlade(out, 3.8, -0.8, 0, 12.4, 2.2, simplified)
+  if (!simplified) {
+    addSedgeBlade(out, 1.0, 3.8, 2, 10.2, 2.1)
+    addSedgeBlade(out, -3.0, -3.2, 1, 9.4, 1.9)
+  }
   return bakeFoliageGeometry(out)
 }
 
 // Variant 1 — Lush Reed Stand (~1.02 blocks tall, dense 5-stalk shoreline clump)
-const createLushReedStand = (): BakedFoliageGeometry => {
+const createLushReedStand = (simplified: boolean = false): BakedFoliageGeometry => {
   const out: FoliageCuboid[] = []
-  addCattailStalk(out, -1.4, -1.6, 17.8, 5.6, 0.96)
-  addCattailStalk(out, 2.2, -1.0, 15.4, 5.0)
-  addCattailStalk(out, -2.6, 2.0, 13.8, 4.8)
-  addCattailStalk(out, 2.6, 2.6, 12.0, 4.4, 0.86)
-  addCattailStalk(out, 0.2, 0.8, 16.4, 5.2)
+  addCattailStalk(out, -1.4, -1.6, 17.8, 5.6, 0.96, simplified)
+  addCattailStalk(out, 2.2, -1.0, 15.4, 5.0, 0.92, simplified)
+  addCattailStalk(out, -2.6, 2.0, 13.8, 4.8, 0.92, simplified)
+  addCattailStalk(out, 2.6, 2.6, 12.0, 4.4, 0.86, simplified)
+  if (!simplified) {
+    addCattailStalk(out, 0.2, 0.8, 16.4, 5.2)
+  }
 
-  addSedgeBlade(out, -4.4, -0.4, 1, 14.0, 2.5)
-  addSedgeBlade(out, 4.4, 0.6, 0, 13.2, 2.4)
-  addSedgeBlade(out, -0.4, 4.4, 2, 12.6, 2.3)
-  addSedgeBlade(out, 0.4, -4.2, 3, 13.8, 2.4)
-  addSedgeBlade(out, -3.6, -3.4, 3, 10.8, 2.0)
-  addSedgeBlade(out, 3.6, 3.8, 2, 10.4, 2.0)
+  addSedgeBlade(out, -4.4, -0.4, 1, 14.0, 2.5, simplified)
+  addSedgeBlade(out, 4.4, 0.6, 0, 13.2, 2.4, simplified)
+  addSedgeBlade(out, -0.4, 4.4, 2, 12.6, 2.3, simplified)
+  addSedgeBlade(out, 0.4, -4.2, 3, 13.8, 2.4, simplified)
+  if (!simplified) {
+    addSedgeBlade(out, -3.6, -3.4, 3, 10.8, 2.0)
+    addSedgeBlade(out, 3.6, 3.8, 2, 10.4, 2.0)
+  }
   return bakeFoliageGeometry(out)
 }
 
 // Variant 2 — Slim Shoreline Reeds (~0.84 blocks tall, airy twin cattails + tall slender rush blades)
-const createSlimShoreReeds = (): BakedFoliageGeometry => {
+const createSlimShoreReeds = (simplified: boolean = false): BakedFoliageGeometry => {
   const out: FoliageCuboid[] = []
-  addCattailStalk(out, -1.6, 0.8, 14.2, 4.8, 0.86)
-  addCattailStalk(out, 2.4, -1.2, 11.4, 4.2, 0.82)
+  addCattailStalk(out, -1.6, 0.8, 14.2, 4.8, 0.86, simplified)
+  addCattailStalk(out, 2.4, -1.2, 11.4, 4.2, 0.82, simplified)
 
-  addSedgeBlade(out, 0.2, 2.4, 2, 14.8, 2.6)
-  addSedgeBlade(out, -3.2, -1.8, 1, 13.6, 2.5)
-  addSedgeBlade(out, 3.4, 1.8, 0, 12.2, 2.3)
-  addSedgeBlade(out, -0.4, -3.2, 3, 11.6, 2.2)
+  addSedgeBlade(out, 0.2, 2.4, 2, 14.8, 2.6, simplified)
+  addSedgeBlade(out, -3.2, -1.8, 1, 13.6, 2.5, simplified)
+  if (!simplified) {
+    addSedgeBlade(out, 3.4, 1.8, 0, 12.2, 2.3)
+    addSedgeBlade(out, -0.4, -3.2, 3, 11.6, 2.2)
+  }
   return bakeFoliageGeometry(out)
 }
 
 // Variant 3 — Plumed Marsh Sedge (~0.96 blocks tall, cattails + feathery golden-tan marsh reed plumes)
-const createPlumedMarshSedge = (): BakedFoliageGeometry => {
+const createPlumedMarshSedge = (simplified: boolean = false): BakedFoliageGeometry => {
   const out: FoliageCuboid[] = []
-  addCattailStalk(out, -2.2, -1.2, 15.2, 5.0)
-  addCattailStalk(out, 2.0, 2.2, 12.2, 4.4, 0.86)
-  addPlumeStalk(out, 2.2, -2.0, 14.4, 6.2)
-  addPlumeStalk(out, -1.8, 2.6, 12.4, 5.4)
+  addCattailStalk(out, -2.2, -1.2, 15.2, 5.0, 0.92, simplified)
+  addCattailStalk(out, 2.0, 2.2, 12.2, 4.4, 0.86, simplified)
+  addPlumeStalk(out, 2.2, -2.0, 14.4, 6.2, simplified)
+  addPlumeStalk(out, -1.8, 2.6, 12.4, 5.4, simplified)
 
-  addSedgeBlade(out, -4.0, 0.8, 1, 12.8, 2.3)
-  addSedgeBlade(out, 4.0, 0.2, 0, 13.4, 2.4)
-  addSedgeBlade(out, 0.2, -3.8, 3, 11.8, 2.1)
-  addSedgeBlade(out, 0.4, 4.0, 2, 11.2, 2.1)
+  addSedgeBlade(out, -4.0, 0.8, 1, 12.8, 2.3, simplified)
+  addSedgeBlade(out, 4.0, 0.2, 0, 13.4, 2.4, simplified)
+  if (!simplified) {
+    addSedgeBlade(out, 0.2, -3.8, 3, 11.8, 2.1)
+    addSedgeBlade(out, 0.4, 4.0, 2, 11.2, 2.1)
+  }
   return bakeFoliageGeometry(out)
 }
 
-const createStageGeometries = (): readonly BakedFoliageGeometry[] => [
-  createClassicCattails(),
-  createLushReedStand(),
-  createSlimShoreReeds(),
-  createPlumedMarshSedge(),
-]
+const createStageLodGeometries = (): FoliageStageLodGeometries => ({
+  near: [createClassicCattails(), createLushReedStand(), createSlimShoreReeds(), createPlumedMarshSedge()],
+  mid: [
+    createClassicCattails(true),
+    createLushReedStand(true),
+    createSlimShoreReeds(true),
+    createPlumedMarshSedge(true),
+  ],
+  far: null,
+})
 
-export const stageGeometries: readonly BakedFoliageGeometry[] = /* @__PURE__ */ createStageGeometries()
+export const stageLodGeometries: FoliageStageLodGeometries = /* @__PURE__ */ createStageLodGeometries()
 
 export const variationProfile: FoliageVariationProfile = {
   rotationMode: 'continuous',

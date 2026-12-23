@@ -10,6 +10,8 @@ export const FOLIAGE_TILE_COORD_MASK = 0x3fff
 export const FOLIAGE_TILE_Z_SHIFT = 14
 export const FOLIAGE_INSTANCE_META_SHIFT = 28
 export const FOLIAGE_INSTANCE_META_MASK = 0x0f
+export const FOLIAGE_INSTANCE_META_CLUTTER_FADE = 0x01 // radially fade Near/Mid instances omitted at Far
+export const FOLIAGE_INSTANCE_META_DISABLE_WIND = 0x02 // skip vertex wind sway on Far instances
 
 export const FOLIAGE_WIND_WEIGHT_MAX = 15
 export const FOLIAGE_NORMAL_ZERO_BYTE = 127
