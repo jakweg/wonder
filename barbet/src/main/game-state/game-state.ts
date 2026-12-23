@@ -11,14 +11,14 @@ import { decodeArray, encodeArray } from '@utils/persistence/serializers'
 import { createNewBuffer } from '@utils/shared-memory'
 import { UpdateDebugDataCollector } from '@utils/worker/debug-stats/update'
 import { UpdatePhase } from '@utils/worker/debug-stats/update-phase'
-import { DelayedComputer, deserializeDelayedComputer } from './delayed-computer'
+import { DelayedComputer, deserializeDelayedComputer, Engine } from './delayed-computer'
 import { FoliageIndex } from './foliage-index'
+import { PASS, SERIALIZE } from './game-state-piece'
 import { GroundItemsIndex } from './ground-items-index'
 import { execute, ScheduledAction } from './scheduled-actions'
 import { SurfaceResourcesIndex } from './surface-resources/surface-resources-index'
 import { TileMetaDataIndex } from './tile-meta-data-index'
 import { World } from './world/world'
-import { PASS, SERIALIZE } from './game-state-piece'
 
 export interface GameState {
   readonly metaData: Int32Array
@@ -100,7 +100,7 @@ export class GameStateImplementation implements GameState {
     )
   }
 
-  public static deserialize(object: any, mutex: GameMutex): GameStateImplementation {
+  public static deserialize(object: any, mutex: GameMutex, delayedComputerEngine: Engine): GameStateImplementation {
     const world = World.deserialize(object['world'])
     const tileMetaDataIndex = TileMetaDataIndex.deserialize(object['tileMetaDataIndex'], world.rawHeightData)
     return new GameStateImplementation(
@@ -110,7 +110,7 @@ export class GameStateImplementation implements GameState {
       FoliageIndex.deserialize(object['foliage']),
       createEntityStore(false, { serializedState: object['entities'] }),
       tileMetaDataIndex,
-      deserializeDelayedComputer(object['delayedComputer']),
+      deserializeDelayedComputer(object['delayedComputer'], delayedComputerEngine),
       SurfaceResourcesIndex.deserialize(object['surfaceResources']),
       SeededRandom.fromSeed(object['random']),
       mutex,

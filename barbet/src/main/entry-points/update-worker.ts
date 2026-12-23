@@ -1,4 +1,5 @@
 import { GameStateImplementation } from '@game'
+import { createMultithreadedEngine } from '@game/delayed-computer/multi-threaded-computer'
 import { createNewStateUpdater } from '@game/state-updater'
 import { StateUpdaterImplementation } from '@game/state-updater/implementation'
 import { loadGameFromArgs } from '@game/world/world-loader'
@@ -25,12 +26,20 @@ const functions = bind({
     cleanupStatsObservers?.()
     cleanupStatsObservers = null
     stateUpdater?.terminate()
+    gameState?.delayedComputer.terminate()
     lastQueries.length = 0
     queryCoordinator = gameState = stateUpdater = null
     if (args.terminateEverything) close()
   },
   async createGame({ gameArgs, sharedStats }) {
-    cleanupStatsObservers?.()
+    if (gameState !== null) {
+      cleanupStatsObservers?.()
+      cleanupStatsObservers = null
+      stateUpdater?.terminate()
+      gameState.delayedComputer.terminate()
+      lastQueries.length = 0
+      queryCoordinator = gameState = stateUpdater = null
+    }
     const stats = new UpdateDebugDataCollector(sharedStats)
     const unsubscribeShowInfo = CONFIG.observe('debug/show-info', show => stats.timeMeter.setEnabled(show))
     const unsubscribeShowGraphs = CONFIG.observe('debug/show-graphs', show => stats.frames.setEnabled(show))
@@ -39,7 +48,13 @@ const functions = bind({
       unsubscribeShowGraphs()
     }
 
-    gameState = (await loadGameFromArgs(gameArgs, stats, mutex!)) as GameStateImplementation
+    const delayedComputerEngine = await createMultithreadedEngine()
+    try {
+      gameState = (await loadGameFromArgs(gameArgs, stats, mutex!, delayedComputerEngine)) as GameStateImplementation
+    } catch (e) {
+      delayedComputerEngine.terminate()
+      throw e
+    }
 
     queryCoordinator = createQueryExecutorCoordinator(gameState)
 

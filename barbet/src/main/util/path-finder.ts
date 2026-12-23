@@ -12,7 +12,7 @@ export type WalkableTester = (x: number, z: number) => boolean
  */
 export type StepWalkableTester = (fromX: number, fromZ: number, direction: Direction) => boolean
 
-const MAX_EXPANDED_NODES = 2048
+export const MAX_EXPANDED_NODES = 2048
 const CARDINAL_STEP_COST = 10
 const DIAGONAL_STEP_COST = 14
 

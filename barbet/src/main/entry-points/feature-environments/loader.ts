@@ -93,6 +93,7 @@ const preloadWorkers = () => {
   addWorkerPrefetch('update')
   addWorkerPrefetch('render')
   addWorkerPrefetch('render-helper')
+  addWorkerPrefetch('update-helper')
 }
 
 export const createNewEnvironment = async (): Promise<EnvironmentConnection> => {

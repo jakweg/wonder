@@ -1,5 +1,6 @@
 import { createRenderingSession } from '@3d/new-render-context'
 import { GameStateImplementation } from '@game'
+import { createSingleThreadedEngine } from '@game/delayed-computer'
 import { createNewStateUpdater, createStateUpdaterControllerFromReceived, StateUpdater } from '@game/state-updater'
 import { loadGameFromArgs } from '@game/world/world-loader'
 import { performGameSave, SaveGameArguments, SaveGameResult } from '@game/world/world-saver'
@@ -55,7 +56,7 @@ export const bind = (args: ConnectArguments): EnvironmentConnection => {
 
       const mutex = createNewGameMutex()
 
-      game = (await loadGameFromArgs(gameArgs, stats, mutex)) as GameStateImplementation
+      game = (await loadGameFromArgs(gameArgs, stats, mutex, createSingleThreadedEngine())) as GameStateImplementation
 
       const queryCoordinator = createQueryExecutorCoordinator(game)
       let gameQueries: QuerySnapshotRequest[] = []
@@ -115,6 +116,7 @@ export const bind = (args: ConnectArguments): EnvironmentConnection => {
       cleanupStatsObservers = null
       session?.terminate()
       updater?.stop()
+      game?.delayedComputer.terminate()
       queryListener = gameListeners = game = updater = null
     },
     async saveGame(saveArgs: SaveGameArguments): Promise<SaveGameResult<any>> {
