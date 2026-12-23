@@ -3,16 +3,11 @@
   "output-file": "index",
   "export-all-values": "ALL_FOLIAGE_TYPES",
   "bit-size": 5,
-  "bit-mapping": {
-    "FOLIAGE_IS_TREE_MASK": {
-      "field": "is-tree",
-      "bit": 4
-    }
-  },
   "values": {
     "None": {
       "#comment": "No foliage",
       "display-name": "None",
+      "is-tree": false,
       "max-growth-stage": 0,
       "@stage-mode": {
         "from": "./stage-mode",
@@ -27,6 +22,7 @@
     "Grass": {
       "#comment": "Wild grass variants (short sparse, short patchy, classic, tall lush)",
       "display-name": "Grass",
+      "is-tree": false,
       "max-growth-stage": 3,
       "@stage-mode": {
         "from": "./stage-mode",
@@ -62,6 +58,7 @@
     "Mushroom": {
       "#comment": "Wild mushroom variants",
       "display-name": "Mushroom",
+      "is-tree": false,
       "max-growth-stage": 7,
       "@stage-mode": {
         "from": "./stage-mode",
@@ -79,6 +76,7 @@
     "Cactus": {
       "#comment": "Desert cactus variants",
       "display-name": "Cactus",
+      "is-tree": false,
       "max-growth-stage": 4,
       "@stage-mode": {
         "from": "./stage-mode",
@@ -96,6 +94,7 @@
     "Snowman": {
       "#comment": "Winter snowman",
       "display-name": "Snowman",
+      "is-tree": false,
       "max-growth-stage": 0,
       "@stage-mode": {
         "from": "./stage-mode",
@@ -113,6 +112,7 @@
     "Wheat": {
       "#comment": "Growable wheat crop (stages 0..3)",
       "display-name": "Wheat",
+      "is-tree": false,
       "max-growth-stage": 3,
       "@stage-mode": {
         "from": "./stage-mode",
@@ -130,6 +130,7 @@
     "BerryBush": {
       "#comment": "Fruiting berry bush providing food (stages 0..2)",
       "display-name": "Berry Bush",
+      "is-tree": false,
       "max-growth-stage": 2,
       "@stage-mode": {
         "from": "./stage-mode",
@@ -183,6 +184,7 @@
     "RedFlower": {
       "#comment": "Red wildflower variants",
       "display-name": "Red Flower",
+      "is-tree": false,
       "max-growth-stage": 3,
       "@stage-mode": {
         "from": "./stage-mode",
@@ -200,6 +202,7 @@
     "YellowFlower": {
       "#comment": "Yellow wildflower variants",
       "display-name": "Yellow Flower",
+      "is-tree": false,
       "max-growth-stage": 3,
       "@stage-mode": {
         "from": "./stage-mode",
@@ -217,6 +220,7 @@
     "SmallStones": {
       "#comment": "Small ground stones and pebbles",
       "display-name": "Small Stones",
+      "is-tree": false,
       "max-growth-stage": 3,
       "@stage-mode": {
         "from": "./stage-mode",
@@ -234,6 +238,7 @@
     "Stone": {
       "#comment": "Large crushable granite boulder (growthStage 0..3 = 1..4 extractable stones)",
       "display-name": "Stone",
+      "is-tree": false,
       "max-growth-stage": 3,
       "@stage-mode": {
         "from": "./stage-mode",
@@ -251,6 +256,7 @@
     "Fern": {
       "#comment": "Woodland shade fern variants",
       "display-name": "Fern",
+      "is-tree": false,
       "max-growth-stage": 3,
       "@stage-mode": {
         "from": "./stage-mode",
@@ -268,6 +274,7 @@
     "Pumpkin": {
       "#comment": "Decorative harvest pumpkin variants",
       "display-name": "Pumpkin",
+      "is-tree": false,
       "max-growth-stage": 3,
       "@stage-mode": {
         "from": "./stage-mode",
@@ -285,6 +292,7 @@
     "BlueFlower": {
       "#comment": "Blue and purple wildflower variants",
       "display-name": "Blue Flower",
+      "is-tree": false,
       "max-growth-stage": 3,
       "@stage-mode": {
         "from": "./stage-mode",
@@ -302,6 +310,7 @@
     "Cattail": {
       "#comment": "Waterside cattail and marsh reed variants",
       "display-name": "Cattail",
+      "is-tree": false,
       "max-growth-stage": 3,
       "@stage-mode": {
         "from": "./stage-mode",
