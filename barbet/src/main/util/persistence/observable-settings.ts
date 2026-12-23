@@ -1,3 +1,4 @@
+import { ChunkVisibility } from '@3d/lod'
 import { Environment } from '@entry/feature-environments/loader'
 import { STANDARD_GAME_TICK_RATE } from '@game/state-updater'
 import State from '../state'
@@ -26,6 +27,7 @@ const settingsToDefaults = {
   'debug/show-info': false,
   'debug/show-graphs': false,
   'debug/disable-culling': false,
+  'debug/lod-override': ChunkVisibility.Invisible as ChunkVisibility,
   'debug/ground-item-variations': true,
   'debug/foliage-variations': true,
   'multiplayer/latency': 100,

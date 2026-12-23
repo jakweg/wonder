@@ -132,6 +132,7 @@ const isAabbInFrustum = (
 
 export default class ChunkVisibilityIndex {
   private cullingDisabled: boolean = false
+  private lodOverride: ChunkVisibility = ChunkVisibility.Invisible
   private bypassHysteresisOnNextUpdate: boolean = false
   private readonly visibleChunkIds: number[] = []
   private readonly nearChunkIds: number[] = []
@@ -178,6 +179,42 @@ export default class ChunkVisibilityIndex {
     return this.farChunkIds
   }
 
+  private resolveOverrideLod(): VisibleChunkLod | null {
+    return this.lodOverride === ChunkVisibility.Invisible ? null : this.lodOverride
+  }
+
+  public setLodOverride(override: ChunkVisibility): void {
+    if (this.lodOverride === override) return
+    this.lodOverride = override
+    this.bypassHysteresisOnNextUpdate = true
+
+    const forcedLod = this.resolveOverrideLod()
+    if (forcedLod === null) return
+
+    let lodChanged = false
+    const visibleCount = this.visibleChunkIds.length
+    this.nearChunkIds.length = 0
+    this.midChunkIds.length = 0
+    this.farChunkIds.length = 0
+
+    for (let i = 0; i < visibleCount; i++) {
+      const chunkIndex = this.visibleChunkIds[i]!
+      if (this.visibility[chunkIndex] !== forcedLod) {
+        this.visibility[chunkIndex] = forcedLod
+        lodChanged = true
+      }
+      if (forcedLod === ChunkVisibility.VisibleNear) {
+        this.nearChunkIds.push(chunkIndex)
+      } else if (forcedLod === ChunkVisibility.VisibleMid) {
+        this.midChunkIds.push(chunkIndex)
+      } else {
+        this.farChunkIds.push(chunkIndex)
+      }
+    }
+
+    if (lodChanged) this._revision++
+  }
+
   public setCullingDisabled(disabled: boolean): void {
     if (this.cullingDisabled === disabled) return
     this.cullingDisabled = disabled
@@ -185,6 +222,7 @@ export default class ChunkVisibilityIndex {
 
     if (disabled) {
       const totalChunks = this.size * this.size
+      const fallbackLod = this.resolveOverrideLod() ?? ChunkVisibility.VisibleNear
       let lodChanged = false
       let visibleSetChanged = false
       this.visibleChunkIds.length = 0
@@ -195,7 +233,7 @@ export default class ChunkVisibilityIndex {
       for (let i = 0; i < totalChunks; i++) {
         let status = this.visibility[i]! as ChunkVisibility
         if (status === ChunkVisibility.Invisible) {
-          status = ChunkVisibility.VisibleNear
+          status = fallbackLod
           this.visibility[i] = status
           lodChanged = true
           visibleSetChanged = true
@@ -234,6 +272,7 @@ export default class ChunkVisibilityIndex {
 
     const bypassHysteresis = this.bypassHysteresisOnNextUpdate
     this.bypassHysteresisOnNextUpdate = false
+    const forcedLod = this.resolveOverrideLod()
 
     this.visibleChunkIds.length = 0
     this.nearChunkIds.length = 0
@@ -270,8 +309,12 @@ export default class ChunkVisibilityIndex {
         let nextStatus: ChunkVisibility
 
         if (isVisible) {
-          const distSq = distanceSqToAabb(eyeX, eyeY, eyeZ, bx0, 0, bz0, bx1, by1, bz1)
-          nextStatus = classifyVisibleChunkLod(bypassHysteresis ? ChunkVisibility.Invisible : prevStatus, distSq)
+          if (forcedLod !== null) {
+            nextStatus = forcedLod
+          } else {
+            const distSq = distanceSqToAabb(eyeX, eyeY, eyeZ, bx0, 0, bz0, bx1, by1, bz1)
+            nextStatus = classifyVisibleChunkLod(bypassHysteresis ? ChunkVisibility.Invisible : prevStatus, distSq)
+          }
           this.visibleChunkIds.push(chunkIndex)
           if (nextStatus === ChunkVisibility.VisibleNear) {
             this.nearChunkIds.push(chunkIndex)

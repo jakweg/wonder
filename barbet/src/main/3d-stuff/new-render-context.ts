@@ -64,6 +64,10 @@ export const createRenderingSession = async (args: RenderingSessionStartArgs) =>
     visibility.setCullingDisabled(disabled)
     forceWorldSync = true
   })
+  const cancelLodOverrideObserve = CONFIG.observe('debug/lod-override', override => {
+    visibility.setLodOverride(override)
+    forceWorldSync = true
+  })
   let renderFlags = 0
   const cancelFoliageVariationsObserve = CONFIG.observe('debug/foliage-variations', enabled => {
     renderFlags = enabled
@@ -211,6 +215,7 @@ export const createRenderingSession = async (args: RenderingSessionStartArgs) =>
       cancelShowInfoObserve()
       cancelShowGraphsObserve()
       cancelDisableCullingObserve()
+      cancelLodOverrideObserve()
       cancelFoliageVariationsObserve()
       cancelShowTileBordersObserve()
       cancelAmbientOcclusionObserve()
