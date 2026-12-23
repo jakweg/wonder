@@ -1,5 +1,5 @@
 import { GameState, MetadataField } from '@game'
-import { GENERIC_CHUNK_SIZE, WorldSizeLevel } from '@game/world/size'
+import { GENERIC_CHUNK_SIZE, TILES_PER_CHUNK, WorldSizeLevel } from '@game/world/size'
 
 export interface TerrainHeightReader {
   getHighestBlockHeight_orElse(x: number, z: number, fallback: number): number
@@ -10,6 +10,7 @@ export interface WorldTerrainSnapshot extends TerrainHeightReader {
   readonly blocksPerAxis: number
   readonly heightData: Uint8Array
   readonly blockData: Uint8Array
+  readonly chunkMaxHeight: Uint8Array
   readonly lastWorldChangeId: number
   syncFromGameWithMutexHeld(game: GameState): boolean
 }
@@ -17,8 +18,10 @@ export interface WorldTerrainSnapshot extends TerrainHeightReader {
 export const createWorldTerrainSnapshot = (sizeLevel: WorldSizeLevel): WorldTerrainSnapshot => {
   const blocksPerAxis = sizeLevel * GENERIC_CHUNK_SIZE
   const totalBlocks = blocksPerAxis * blocksPerAxis
+  const totalChunks = sizeLevel * sizeLevel
   const heightData = new Uint8Array(totalBlocks)
   const blockData = new Uint8Array(totalBlocks)
+  const chunkMaxHeight = new Uint8Array(totalChunks)
   let lastWorldChangeId = -1
 
   return {
@@ -26,6 +29,7 @@ export const createWorldTerrainSnapshot = (sizeLevel: WorldSizeLevel): WorldTerr
     blocksPerAxis,
     heightData,
     blockData,
+    chunkMaxHeight,
     get lastWorldChangeId(): number {
       return lastWorldChangeId
     },
@@ -37,6 +41,17 @@ export const createWorldTerrainSnapshot = (sizeLevel: WorldSizeLevel): WorldTerr
       lastWorldChangeId = worldChangeId
       heightData.set(game.world.rawHeightData)
       blockData.set(game.world.rawBlockData)
+
+      for (let chunkIndex = 0; chunkIndex < totalChunks; ++chunkIndex) {
+        let maxH = 0
+        const chunkStart = chunkIndex * TILES_PER_CHUNK
+        const chunkEnd = chunkStart + TILES_PER_CHUNK
+        for (let i = chunkStart; i < chunkEnd; ++i) {
+          const h = heightData[i]!
+          if (h > maxH) maxH = h
+        }
+        chunkMaxHeight[chunkIndex] = maxH
+      }
       return true
     },
     getHighestBlockHeight_orElse(x: number, z: number, fallback: number): number {

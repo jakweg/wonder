@@ -420,18 +420,32 @@ export const newContextWrapper = async ({ element: canvas, frontendVariables }: 
 
   let lastWidth = -1
   let lastHeight = -1
+  let lastAspectWidth = -1
+  let lastAspectHeight = -1
   let lastMsaaWidth = 1
   let lastMsaaHeight = 1
   let lastMsaaSamples = pickSupportedSampleCount(state.supportedMsaaSamples, AntialiasMode.Msaa4x)
   let activeFrameMode: AntialiasMode = AntialiasMode.Off
   let activeFrameUsesMsaa = false
 
+  const syncCameraAspectRatio = () => {
+    const width = Atomics.load(frontendVariables, FrontendVariable.CanvasDrawingWidth)
+    const height = Atomics.load(frontendVariables, FrontendVariable.CanvasDrawingHeight)
+    if (height > 0 && (width !== lastAspectWidth || height !== lastAspectHeight)) {
+      lastAspectWidth = width
+      lastAspectHeight = height
+      camera.setAspectRatio(width / height)
+    }
+  }
+
   return {
     rawContext: gl,
     getRendererName() {
       return obtainRendererNameFromContext(gl) ?? '<unknown renderer>'
     },
+    syncCameraAspectRatio,
     prepareForDraw() {
+      syncCameraAspectRatio()
       const width = Atomics.load(frontendVariables, FrontendVariable.CanvasDrawingWidth)
       const height = Atomics.load(frontendVariables, FrontendVariable.CanvasDrawingHeight)
 
@@ -442,9 +456,6 @@ export const newContextWrapper = async ({ element: canvas, frontendVariables }: 
       const targetHeight = (height * TEXTURE_PIXEL_MULTIPLIER) | 0
 
       if (lastWidth !== width || lastHeight !== height) {
-        if (height > 0) {
-          camera.setAspectRatio(width / height)
-        }
         lastWidth = width
         lastHeight = height
 

@@ -150,8 +150,11 @@ export const createRenderingSession = async (args: RenderingSessionStartArgs) =>
       }
 
       context.updateCamera(elapsedSeconds, terrainSnapshot, terrainHeight)
+      context.syncCameraAspectRatio()
       camera.updateMatrix()
-      stats.setVisibleChunksCount(visibility.update(camera.combinedMatrix))
+      stats.setVisibleChunksCount(
+        visibility.update(camera.combinedMatrix, terrainSnapshot.chunkMaxHeight, terrainHeight),
+      )
 
       stats.timeMeter.nowStart(DrawPhase.WorldSync)
       if (shouldSyncWorld) {
