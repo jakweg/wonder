@@ -122,6 +122,26 @@
         "from": "@3d/items/models/stone",
         "property": "stonePileLayout"
       }
+    },
+    "Clay": {
+      "#comment": "Cluster of freshly rolled wet earthenware clay balls carried in both hands",
+      "@carry-style": {
+        "from": "./carry-style",
+        "property": "ItemCarryStyle.TwoHands"
+      },
+      "display-name": "Clay",
+      "@ground-geometry": {
+        "from": "@3d/items/models/clay",
+        "property": "clayGroundGeometry"
+      },
+      "@held-geometry": {
+        "from": "@3d/items/models/clay",
+        "property": "clayHeldGeometry"
+      },
+      "@ground-pile-layout": {
+        "from": "@3d/items/models/clay",
+        "property": "clayPileLayout"
+      }
     }
   },
   "getters": {

@@ -75,8 +75,10 @@ activeTexture
 add
 addEventListener
 and
+asin
 assert
 atan
+atan2
 attachShader
 bindBuffer
 bindBufferBase
