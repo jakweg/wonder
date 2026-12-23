@@ -40,6 +40,7 @@ const hasReachableAdjacentStandTile = (game: GameState, targetX: number, targetZ
 const canDropItemAtTile = (game: GameState, x: number, z: number, itemType: ItemType): boolean => {
   if (!canPlaceGroundItemOnTile(game.world, game.groundItems, x, z, itemType)) return false
   if (!game.tileMetaDataIndex.canWalkOnTile(x, z)) return false
+  if (game.tileReservations.isTileReserved(x, z)) return false
   return hasReachableAdjacentStandTile(game, x, z)
 }
 

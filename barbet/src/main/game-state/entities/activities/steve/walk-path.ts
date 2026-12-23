@@ -15,6 +15,9 @@ export interface WalkPathState {
   requestId: number
   directions: Direction[]
   nextStepIndex: number
+  readonly targetX: number
+  readonly targetZ: number
+  readonly keepTargetReserved: boolean
 }
 
 export const push = (
@@ -23,6 +26,7 @@ export const push = (
   targetX: number,
   targetZ: number,
   onlyCardinalAdjacent: boolean,
+  keepTargetReserved: boolean = false,
 ): void => {
   const { x, z } = game.entities.getPosition(self)!
   const requestId = game.delayedComputer.request({
@@ -41,7 +45,7 @@ export const push = (
   game.entities.pushActivityFrame<WalkPathState>(
     self,
     ActivityId.Steve_WalkPath,
-    { requestId, directions: [], nextStepIndex: 0 },
+    { requestId, directions: [], nextStepIndex: 0, targetX, targetZ, keepTargetReserved },
     (game.currentTick + 1) >>> 0,
   )
 }
@@ -77,6 +81,10 @@ export const perform = (game: GameStateImplementation, self: EntityId, state: Wa
   if (!canSteveStepFrom(game, x, z, direction)) {
     finishActivity(game, self, ActivityId.Steve_WalkPath, false)
     return
+  }
+
+  if (state.keepTargetReserved) {
+    game.tileReservations.createOrExtendReservation(state.targetX, state.targetZ)
   }
 
   state.nextStepIndex += 1

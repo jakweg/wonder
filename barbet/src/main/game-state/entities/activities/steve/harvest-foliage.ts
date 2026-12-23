@@ -65,7 +65,7 @@ export const tryPush = (
   if (canSteveReachTile(game, x, z, targetX, targetZ)) {
     startReachingDown(game, self, state)
   } else {
-    SteveWalkPath.push(game, self, targetX, targetZ, true)
+    SteveWalkPath.push(game, self, targetX, targetZ, true, true)
   }
   return true
 }

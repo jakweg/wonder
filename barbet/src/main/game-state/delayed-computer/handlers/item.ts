@@ -1,15 +1,21 @@
 import { GameState } from '@game'
+import { ItemType } from '@game/items'
 import { GENERIC_CHUNK_SIZE } from '@game/world/size'
 import { ItemRequest, RequestType } from '../request'
 import { ItemResult } from '../result'
 
+const MAX_SEARCH_DISTANCE = 32
+
+const isMatchingUnreservedItem = (game: GameState, x: number, z: number, filterType: ItemType): boolean => {
+  return game.groundItems.getItem(x, z) === filterType && !game.tileReservations.isTileReserved(x, z)
+}
+
 export default (req: ItemRequest, game: GameState): ItemResult => {
-  const maxSizeToSearch = game.world.sizeLevel * GENERIC_CHUNK_SIZE
+  const maxSizeToSearch = Math.min(game.world.sizeLevel * GENERIC_CHUNK_SIZE, MAX_SEARCH_DISTANCE + 1)
   for (let tilesDistance = 1; tilesDistance < maxSizeToSearch; tilesDistance++) {
     let x = req.searchCenterX - tilesDistance
     for (let z = req.searchCenterZ - tilesDistance, tz = req.searchCenterZ + tilesDistance; z <= tz; z++) {
-      const item = game.groundItems.getItem(x, z)
-      if (item === req.filterType)
+      if (isMatchingUnreservedItem(game, x, z, req.filterType))
         return {
           type: RequestType.FindItem,
           found: true,
@@ -19,8 +25,7 @@ export default (req: ItemRequest, game: GameState): ItemResult => {
     }
     x = req.searchCenterX + tilesDistance
     for (let z = req.searchCenterZ - tilesDistance, tz = req.searchCenterZ + tilesDistance; z <= tz; z++) {
-      const item = game.groundItems.getItem(x, z)
-      if (item === req.filterType)
+      if (isMatchingUnreservedItem(game, x, z, req.filterType))
         return {
           type: RequestType.FindItem,
           found: true,
@@ -31,8 +36,7 @@ export default (req: ItemRequest, game: GameState): ItemResult => {
 
     for (let x = req.searchCenterX - tilesDistance + 1, tx = req.searchCenterX + tilesDistance; x < tx; x++) {
       let z = req.searchCenterZ - tilesDistance
-      let item = game.groundItems.getItem(x, z)
-      if (item === req.filterType)
+      if (isMatchingUnreservedItem(game, x, z, req.filterType))
         return {
           type: RequestType.FindItem,
           found: true,
@@ -41,8 +45,7 @@ export default (req: ItemRequest, game: GameState): ItemResult => {
         }
 
       z = req.searchCenterZ + tilesDistance
-      item = game.groundItems.getItem(x, z)
-      if (item === req.filterType)
+      if (isMatchingUnreservedItem(game, x, z, req.filterType))
         return {
           type: RequestType.FindItem,
           found: true,

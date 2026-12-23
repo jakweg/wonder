@@ -50,6 +50,7 @@ export function createMultiSwingExtractActivity(config: MultiSwingExtractConfig)
   }
 
   const startSwing = (game: GameStateImplementation, self: EntityId, state: MultiSwingExtractState): void => {
+    game.tileReservations.createOrExtendReservation(state.targetX, state.targetZ)
     state.phase = MultiSwingExtractPhase.Swinging
     beginFacingTargetAnimation(game, self, state.targetX, state.targetZ, swingAnimationId)
   }
@@ -69,7 +70,7 @@ export function createMultiSwingExtractActivity(config: MultiSwingExtractConfig)
     if (canSteveReachTile(game, x, z, targetX, targetZ)) {
       startSwing(game, self, state)
     } else {
-      SteveWalkPath.push(game, self, targetX, targetZ, true)
+      SteveWalkPath.push(game, self, targetX, targetZ, true, true)
     }
     return true
   }
