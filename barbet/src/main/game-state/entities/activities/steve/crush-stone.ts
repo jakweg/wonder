@@ -42,6 +42,7 @@ const canCrushStoneNow = (game: GameStateImplementation, self: EntityId, targetX
 }
 
 const startCrushStrike = (game: GameStateImplementation, self: EntityId, state: CrushStoneState): void => {
+  game.tileReservations.createOrExtendReservation(state.targetX, state.targetZ)
   state.phase = CrushStonePhase.Crushing
   beginFacingTargetAnimation(game, self, state.targetX, state.targetZ, SteveAnimationId.CrushStone)
 }
@@ -61,7 +62,7 @@ export const tryPush = (game: GameStateImplementation, self: EntityId, targetX: 
   if (canSteveReachTile(game, x, z, targetX, targetZ)) {
     startCrushStrike(game, self, state)
   } else {
-    SteveWalkPath.push(game, self, targetX, targetZ, true)
+    SteveWalkPath.push(game, self, targetX, targetZ, true, true)
   }
   return true
 }

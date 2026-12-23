@@ -18,6 +18,7 @@ import { GroundItemsIndex } from './ground-items-index'
 import { execute, ScheduledAction } from './scheduled-actions'
 import { SurfaceResourcesIndex } from './surface-resources/surface-resources-index'
 import { TileMetaDataIndex } from './tile-meta-data-index'
+import { TileReservations } from './tile-reservations'
 import { World } from './world/world'
 
 export interface GameState {
@@ -28,6 +29,7 @@ export interface GameState {
   readonly entities: GeneralEntityStoreReadonly
   readonly tileMetaDataIndex: TileMetaDataIndex
   readonly surfaceResources: SurfaceResourcesIndex
+  readonly tileReservations: TileReservations
 
   readonly currentTick: number
 }
@@ -39,14 +41,16 @@ export const enum MetadataField {
 }
 
 export const createGameStateForRenderer = (object: any): GameState => {
+  const metaData = new Int32Array(object.metadata)
   return {
-    metaData: new Int32Array(object.metadata),
+    metaData,
     world: World.fromReceived(object.world),
     groundItems: GroundItemsIndex.fromReceived(object.groundItems),
     foliage: FoliageIndex.fromReceived(object.foliage),
     entities: createEntityStore(true, { rendererReceived: object.entities }),
     tileMetaDataIndex: TileMetaDataIndex.fromReceived(object.tileMetaDataIndex),
     surfaceResources: SurfaceResourcesIndex.fromReceived(object.surfaceResources),
+    tileReservations: TileReservations.fromReceived(object.tileReservations, metaData),
 
     get currentTick(): number {
       return this.metaData[MetadataField.CurrentTick]!
@@ -67,6 +71,7 @@ export class GameStateImplementation implements GameState {
     public readonly tileMetaDataIndex: TileMetaDataIndex,
     public readonly delayedComputer: DelayedComputer,
     public readonly surfaceResources: SurfaceResourcesIndex,
+    public readonly tileReservations: TileReservations,
     public readonly seededRandom: SeededRandom,
     private readonly mutex: GameMutex,
   ) {}
@@ -86,8 +91,9 @@ export class GameStateImplementation implements GameState {
     seededRandom: SeededRandom,
     mutex: GameMutex,
   ): GameStateImplementation {
+    const metaData = new Int32Array(createNewBuffer(MetadataField.SIZE * Int32Array.BYTES_PER_ELEMENT))
     return new GameStateImplementation(
-      new Int32Array(createNewBuffer(MetadataField.SIZE * Int32Array.BYTES_PER_ELEMENT)),
+      metaData,
       world,
       groundItems,
       foliage,
@@ -95,16 +101,18 @@ export class GameStateImplementation implements GameState {
       tileMetaDataIndex,
       delayedComputer,
       surfaceResources,
+      TileReservations.createNew(metaData),
       seededRandom,
       mutex,
     )
   }
 
   public static deserialize(object: any, mutex: GameMutex, delayedComputerEngine: Engine): GameStateImplementation {
+    const metaData = decodeArray(object['metadata'], true, Int32Array)
     const world = World.deserialize(object['world'])
     const tileMetaDataIndex = TileMetaDataIndex.deserialize(object['tileMetaDataIndex'], world.rawHeightData)
     return new GameStateImplementation(
-      decodeArray(object['metadata'], true, Int32Array),
+      metaData,
       world,
       GroundItemsIndex.deserialize(object['groundItems']),
       FoliageIndex.deserialize(object['foliage']),
@@ -112,6 +120,7 @@ export class GameStateImplementation implements GameState {
       tileMetaDataIndex,
       deserializeDelayedComputer(object['delayedComputer'], delayedComputerEngine),
       SurfaceResourcesIndex.deserialize(object['surfaceResources']),
+      TileReservations.deserialize(object['tileReservations'], metaData),
       SeededRandom.fromSeed(object['random']),
       mutex,
     )
@@ -126,6 +135,7 @@ export class GameStateImplementation implements GameState {
       entities: this.entities[PASS](),
       surfaceResources: this.surfaceResources.pass(),
       tileMetaDataIndex: this.tileMetaDataIndex.pass(),
+      tileReservations: this.tileReservations[PASS](),
     }
   }
 
@@ -139,6 +149,7 @@ export class GameStateImplementation implements GameState {
       'entities': this.entities[SERIALIZE](),
       'surfaceResources': this.surfaceResources.serialize(),
       'tileMetaDataIndex': this.tileMetaDataIndex.serialize(),
+      'tileReservations': this.tileReservations[SERIALIZE](),
       'delayedComputer': this.delayedComputer.serialize(),
       'random': this.seededRandom.getCurrentSeed(),
     }

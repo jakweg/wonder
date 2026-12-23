@@ -42,10 +42,11 @@ export const tryPush = (game: GameStateImplementation, self: EntityId, targetX: 
   }
   game.entities.pushActivityFrame<PickupItemState>(self, ActivityId.Steve_PickupItem, state, SLEEP_INDEFINITELY)
 
+  game.tileReservations.createOrExtendReservation(targetX, targetZ)
   if (canSteveReachTile(game, x, z, targetX, targetZ)) {
     startReachingDown(game, self, state)
   } else {
-    SteveWalkPath.push(game, self, targetX, targetZ, true)
+    SteveWalkPath.push(game, self, targetX, targetZ, true, true)
   }
   return true
 }

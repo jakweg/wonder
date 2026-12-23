@@ -74,6 +74,7 @@ export default (req: FoliageRequest, game: GameState): FoliageResult => {
       if (fdx * fdx + fdz * fdz > maxRadiusSq) continue
       if (game.foliage.getFoliageType(fx, fz) !== foliageType) continue
       if (!game.foliage.isFoliageMature(fx, fz)) continue
+      if (game.tileReservations.isTileReserved(fx, fz)) continue
       if (!canSteveReachTile(game, x, z, fx, fz)) continue
 
       return {

@@ -92,6 +92,7 @@ export const createFoliageExtractorJob = (config: FoliageExtractorJobConfig) => 
         rdx * rdx + rdz * rdz <= GATHERER_SEARCH_RADIUS * GATHERER_SEARCH_RADIUS &&
         game.foliage.getFoliageType(state.activeTargetX, state.activeTargetZ) === foliageType
       ) {
+        game.tileReservations.createOrExtendReservation(state.activeTargetX, state.activeTargetZ)
         state.phase = FoliageExtractorPhase.Extracting
         if (tryStartExtract(game, self, state.activeTargetX, state.activeTargetZ)) return
       }
@@ -145,6 +146,11 @@ export const createFoliageExtractorJob = (config: FoliageExtractorJobConfig) => 
         return
       }
 
+      if (!game.tileReservations.createIfNotReserved(result.foundAtX, result.foundAtZ)) {
+        decideNextStep(game, self, state)
+        return
+      }
+
       if (keepTargetUntilDepleted) {
         state.activeTargetX = result.foundAtX
         state.activeTargetZ = result.foundAtZ
@@ -167,6 +173,11 @@ export const createFoliageExtractorJob = (config: FoliageExtractorJobConfig) => 
       state.requestId = 0
       if (result === null || !result.found) {
         enterIdleCooldown(game, self, state)
+        return
+      }
+
+      if (!game.tileReservations.createIfNotReserved(result.foundAtX, result.foundAtZ)) {
+        decideNextStep(game, self, state)
         return
       }
 
