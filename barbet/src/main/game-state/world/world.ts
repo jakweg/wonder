@@ -1,8 +1,8 @@
+import GameStatePiece, { PASS, SERIALIZE } from '@game/game-state-piece'
 import { decodeArray, encodeArray } from '@utils/persistence/serializers'
 import { createNewBuffer } from '@utils/shared-memory'
 import { BlockId } from './block'
 import { GENERIC_CHUNK_SIZE, WorldSizeLevel } from './size'
-import GameStatePiece, { PASS, SERIALIZE } from '@game/game-state-piece'
 
 export class World implements GameStatePiece {
   private constructor(
@@ -46,53 +46,6 @@ export class World implements GameStatePiece {
 
     const world = new World(sizeLevel, blockData, heightData, chunkModificationIds, false)
     return world
-  }
-
-  public static copyFragment(
-    from: World,
-    to: World,
-    fromX: number,
-    fromZ: number,
-    toX: number,
-    toZ: number,
-    sizeX: number,
-    sizeZ: number,
-  ): void {
-    if (from === to) throw new Error('Cannot copy to self')
-
-    if (to.isNonUpdatable) throw new Error('Destination is readonly')
-
-    const toSize = to.sizeLevel * GENERIC_CHUNK_SIZE
-    const fromSize = from.sizeLevel * GENERIC_CHUNK_SIZE
-
-    if (
-      fromX !== (fromX | 0) ||
-      fromX < 0 ||
-      fromX >= fromSize ||
-      fromZ !== (fromZ | 0) ||
-      fromZ < 0 ||
-      fromZ >= fromSize ||
-      toX !== (toX | 0) ||
-      toX < 0 ||
-      toX + sizeX > toSize ||
-      toZ !== (toZ | 0) ||
-      toZ < 0 ||
-      toZ + sizeZ > toSize ||
-      sizeX !== (sizeX | 0) ||
-      sizeX < 0 ||
-      sizeZ !== (sizeZ | 0) ||
-      sizeZ < 0
-    )
-      throw new Error('Invalid arguments')
-
-    for (let x = 0; x < sizeX; x++)
-      for (let z = 0; z < sizeZ; z++) {
-        to.setBlock_safe(toX + x, toZ + z, from.getBlock_safe(fromX + x, fromZ + z))
-        to.setHeight_safe(toX + x, toZ + z, from.getHighestBlockHeight_safe(fromX + x, fromZ + z))
-      }
-
-    const chunkModificationIds = to.chunkModificationIds
-    for (let i = 0, l = chunkModificationIds.length; i < l; i++) chunkModificationIds[i]!++
   }
 
   public [PASS](): unknown {
