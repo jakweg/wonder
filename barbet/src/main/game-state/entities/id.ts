@@ -40,7 +40,7 @@ export const calculateDeadGenerationId = (generationId: number): number => {
 }
 
 export const entityId_extractKind = (id: EntityId): EntityKind => {
-  return (((id as any as number) >> 24) & 0xff) as EntityKind
+  return ((id as any as number) >>> 24) as EntityKind
 }
 
 export const entityId_extractGeneration = (id: EntityId): number => {

@@ -71,22 +71,30 @@ export interface StoreInitializer extends GameStatePiece {
   }
 }
 
-const validateKinds = (supportedKinds: EntityKind[]) => {
+const buildSupportedKindsMask = (supportedKinds: readonly EntityKind[]): number => {
+  if (EntityKind.SIZE > 31) throw new Error(`EntityKind.SIZE (${EntityKind.SIZE}) exceeds 31-bit bitmask capacity`)
   if (supportedKinds.length === 0) throw new Error()
-  if (new Set(supportedKinds)['size'] !== supportedKinds.length) throw new Error()
-  if (supportedKinds['includes'](EntityKind.Invalid) || supportedKinds['includes'](EntityKind.SIZE)) throw new Error()
+
+  let mask = 0
+  for (const kind of supportedKinds) {
+    const bit = 1 << kind
+    if ((mask & bit) !== 0) throw new Error()
+    mask |= bit
+  }
+
+  return mask
 }
 
 const createDataBufferImplementation = (
   array: InstanceType<TypedArrayConstructor>,
-  offsets: readonly number[],
+  offsets: Uint32Array,
   fieldsPerEntity: number,
-  isKindSupported: (kind: EntityKind) => boolean,
+  supportedKindsMask: number,
 ): DataBufferImplementationSpec => {
   return {
     getValueForEntity_orElse(entityId, field, fallbackValue) {
       const kind = entityId_extractKind(entityId)
-      if (!isKindSupported(kind)) return fallbackValue
+      if (kind >= 31 || (supportedKindsMask & (1 << kind)) === 0) return fallbackValue
       const index = entityId_extractIndex(entityId)
 
       const absoluteIndex = offsets[kind]! + index * fieldsPerEntity + field
@@ -94,7 +102,9 @@ const createDataBufferImplementation = (
     },
     getValueForEntity_orThrow(entityId, field) {
       const kind = entityId_extractKind(entityId)
-      if (!isKindSupported(kind)) throw new Error(`Kind ${kind} not supported in this data store`)
+      if (kind >= 31 || (supportedKindsMask & (1 << kind)) === 0) {
+        throw new Error(`Kind ${kind} not supported in this data store`)
+      }
       const index = entityId_extractIndex(entityId)
 
       const absoluteIndex = offsets[kind]! + index * fieldsPerEntity + field
@@ -102,7 +112,9 @@ const createDataBufferImplementation = (
     },
     setValueForEntity_orThrow(entityId, field, newValue) {
       const kind = entityId_extractKind(entityId)
-      if (!isKindSupported(kind)) throw new Error(`Kind ${kind} not supported in this data store`)
+      if (kind >= 31 || (supportedKindsMask & (1 << kind)) === 0) {
+        throw new Error(`Kind ${kind} not supported in this data store`)
+      }
       const index = entityId_extractIndex(entityId)
 
       const absoluteIndex = offsets[kind]! + index * fieldsPerEntity + field
@@ -144,14 +156,20 @@ export const createEntitiesStorageFactory = (
       }
     },
     prepareStorage(options) {
-      validateKinds(options.supportedKinds)
+      const supportedKindsMask = buildSupportedKindsMask(options.supportedKinds)
 
-      const isKindSupported = (kind: EntityKind) => {
-        return options.supportedKinds['includes'](kind)
-      }
-      const isEntitySupported = (entityId: EntityId) => {
-        const kind = entityId_extractKind(entityId)
-        return isKindSupported(kind)
+      let isKindSupported: (kind: EntityKind) => boolean
+      let isEntitySupported: (entityId: EntityId) => boolean
+      if (options.supportedKinds.length === 1) {
+        const onlyKind = options.supportedKinds[0]!
+        isKindSupported = (kind: EntityKind) => kind === onlyKind
+        isEntitySupported = (entityId: EntityId) => entityId_extractKind(entityId) === onlyKind
+      } else {
+        isKindSupported = (kind: EntityKind) => kind >>> 0 < 31 && (supportedKindsMask & (1 << kind)) !== 0
+        isEntitySupported = (entityId: EntityId) => {
+          const kind = entityId_extractKind(entityId)
+          return kind < 31 && (supportedKindsMask & (1 << kind)) !== 0
+        }
       }
 
       const storage: Record<string, unknown> = {}
@@ -159,7 +177,7 @@ export const createEntitiesStorageFactory = (
       const mapEntries = Object.entries(options.dataMaps ?? {})
 
       if (bufferEntries.length > 0) {
-        const offsets = calculateOffsetsForEntityKinds(options.supportedKinds)
+        const offsets = calculateOffsetsForEntityKinds(supportedKindsMask)
 
         for (const [key, value_] of bufferEntries) {
           const value = value_ as DataBufferSpec
@@ -176,12 +194,12 @@ export const createEntitiesStorageFactory = (
           // Invoking constructor of the array
           const array = new value.internalType(internalBuffer as unknown as ArrayBuffer)
 
-          const mappedOffsets: number[] = []
+          const mappedOffsets = new Uint32Array(EntityKind.SIZE)
           for (let i = 0; i < EntityKind.SIZE; ++i) {
-            mappedOffsets.push((offsets as any)[i] * value.fieldsPerEntity)
+            mappedOffsets[i] = (offsets as any)[i] * value.fieldsPerEntity
           }
 
-          storage[key] = createDataBufferImplementation(array, mappedOffsets, value.fieldsPerEntity, isKindSupported)
+          storage[key] = createDataBufferImplementation(array, mappedOffsets, value.fieldsPerEntity, supportedKindsMask)
         }
       }
 
@@ -243,16 +261,14 @@ export const createEntitiesStorageFactory = (
 /**
  * Returns how much space to reserve for entities of such kind
  */
-const calculateOffsetsForEntityKinds = (
-  allowedKinds: readonly EntityKind[],
-): Readonly<{ [key in EntityKind]: number }> => {
+const calculateOffsetsForEntityKinds = (supportedKindsMask: number): Readonly<{ [key in EntityKind]: number }> => {
   const offsetsArray: number[] = []
 
   let offsetSoFar = 0
   for (let i = 0; i <= EntityKind.SIZE; ++i) {
     offsetsArray.push(offsetSoFar)
 
-    if (allowedKinds['includes'](i)) {
+    if ((supportedKindsMask & (1 << i)) !== 0) {
       const max = getMaxEntitiesByKind(i)
       offsetSoFar += max
     }
