@@ -20,19 +20,22 @@ export interface EntityActivityEntry {
  * ActivityStore maintains each active entity's call stack of `{ activityId, state }` frames and next `wakeTick`.
  */
 const Creator = (init: StoreInitializer) => {
-  const {
-    isEntitySupported,
-    storage: { activities },
-  } = init.prepareStorage({
-    supportedKinds: getEntityKindsByStore(Creator),
-    dataMaps: {
-      activities: {} as { value: EntityActivityEntry },
-    },
-  })
+  let read, write, lifecycle
 
-  return {
-    read: {},
-    write: {
+  read = {}
+
+  UPDATE_ONLY: {
+    const {
+      isEntitySupported,
+      storage: { activities },
+    } = init.prepareStorage({
+      supportedKinds: getEntityKindsByStore(Creator),
+      dataMaps: {
+        activities: {} as { value: EntityActivityEntry },
+      },
+    })
+
+    write = {
       getTopActivityFrame(entityId: EntityId): ActivityFrame | undefined {
         return activities.get(entityId)?.frames['at'](-1)
       },
@@ -91,13 +94,16 @@ const Creator = (init: StoreInitializer) => {
 
         return count
       },
-    },
-    lifecycle: {
+    }
+
+    lifecycle = {
       onEntityAboutToRemove(entityId: EntityId): void {
         activities.delete(entityId)
       },
-    },
-  } satisfies StoreDescription<object, object>
+    }
+  }
+
+  return { read, write, lifecycle } satisfies StoreDescription<object, object>
 }
 
 export default Creator

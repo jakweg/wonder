@@ -18,16 +18,21 @@ await Promise.all(
   ),
 )
 
-const entryPoints = [
+const updateEntryPoints = [
+  "update-worker",
+  "feature-environments/single-threaded",
+] as const
+
+const nonUpdateEntryPoints = [
   "main",
   "network-worker",
-  "update-worker",
   "render-worker",
   "render-helper-worker",
   "update-helper-worker",
-  "feature-environments/single-threaded",
   "feature-environments/multi-threaded",
 ] as const
+
+const entryPoints = [...updateEntryPoints, ...nonUpdateEntryPoints] as const
 
 const cssFiles = (await fs.readdir("./src/main", { recursive: true }))
   .filter((name) => name.endsWith(".css"))
@@ -40,20 +45,29 @@ const defines = {
   CODE_STATS_LINES_COUNT: JSON.stringify(linesCount),
 } as const
 
-const ctx = await esbuild.context({
-  define: defines,
-  allowOverwrite: true,
-  entryPoints: [
-    ...entryPoints.map((name) => `src/main/entry-points/${name}.ts`),
-  ],
-  bundle: true,
-  treeShaking: isProduction,
-  sourcemap: isProduction ? false : "inline",
-  outdir: outputFolder,
-  target: "es2022",
-  splitting: false,
-  format: "esm",
-})
+const createBuildContext = (
+  entries: readonly string[],
+  dropLabels: string[],
+) =>
+  esbuild.context({
+    define: defines,
+    dropLabels,
+    allowOverwrite: true,
+    entryPoints: entries.map((name) => `src/main/entry-points/${name}.ts`),
+    outbase: "src/main/entry-points",
+    bundle: true,
+    treeShaking: isProduction,
+    sourcemap: isProduction ? false : "inline",
+    outdir: outputFolder,
+    target: "es2022",
+    splitting: false,
+    format: "esm",
+  })
+
+const contexts = await Promise.all([
+  createBuildContext(updateEntryPoints, []),
+  createBuildContext(nonUpdateEntryPoints, ["UPDATE_ONLY"]),
+])
 
 await esbuild.build({
   bundle: true,
@@ -69,10 +83,11 @@ await esbuild.build({
   minify: isProduction,
 })
 if (!isProduction) {
-  await ctx.watch({})
+  await Promise.all(contexts.map((ctx) => ctx.watch({})))
 }
 
-const { errors } = await ctx.rebuild()
+const rebuildResults = await Promise.all(contexts.map((ctx) => ctx.rebuild()))
+const errors = rebuildResults.flatMap((result) => result.errors)
 if (errors.length > 0) {
   console.error(errors)
 } else {

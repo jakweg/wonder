@@ -28,12 +28,17 @@ const mergeStores = <T extends StoreDescription<any, any>[], RO extends boolean>
   lifecycle: Required<StoreLifecycle>
 } => {
   const combined = {} as any
-  const onEntityAllocatedListeners: ((entityId: EntityId) => void)[] = []
-  const onEntityAboutToRemoveListeners: ((entityId: EntityId) => void)[] = []
+  let lifecycle!: Required<StoreLifecycle>
 
   for (const store of stores) {
     Object['assign'](combined, store.read)
-    if (!readonly) {
+  }
+
+  UPDATE_ONLY: if (!readonly) {
+    const onEntityAllocatedListeners: ((entityId: EntityId) => void)[] = []
+    const onEntityAboutToRemoveListeners: ((entityId: EntityId) => void)[] = []
+
+    for (const store of stores) {
       Object['assign'](combined, store.write)
       if (store.lifecycle?.onEntityAllocated) {
         onEntityAllocatedListeners.push(store.lifecycle.onEntityAllocated)
@@ -42,19 +47,19 @@ const mergeStores = <T extends StoreDescription<any, any>[], RO extends boolean>
         onEntityAboutToRemoveListeners.push(store.lifecycle.onEntityAboutToRemove)
       }
     }
-  }
 
-  const lifecycle: Required<StoreLifecycle> = {
-    onEntityAllocated(entityId: EntityId) {
-      for (const listener of onEntityAllocatedListeners) {
-        listener(entityId)
-      }
-    },
-    onEntityAboutToRemove(entityId: EntityId) {
-      for (const listener of onEntityAboutToRemoveListeners) {
-        listener(entityId)
-      }
-    },
+    lifecycle = {
+      onEntityAllocated(entityId: EntityId) {
+        for (const listener of onEntityAllocatedListeners) {
+          listener(entityId)
+        }
+      },
+      onEntityAboutToRemove(entityId: EntityId) {
+        for (const listener of onEntityAboutToRemoveListeners) {
+          listener(entityId)
+        }
+      },
+    }
   }
 
   return { combined, lifecycle }
@@ -67,11 +72,14 @@ export const createEntityStore = <RO extends boolean>(
   const init = createEntitiesStorageFactory(initArgs)
 
   const generationStore = GenerationStoreCreator(init)
-  const entitiesMarkedForRemoval = new Set<EntityId>()
+  let lifecycleWrite
 
-  const lifecycleStore = {
-    read: {},
-    write: {
+  const lifecycleRead = {}
+
+  UPDATE_ONLY: {
+    const entitiesMarkedForRemoval = new Set<EntityId>()
+
+    lifecycleWrite = {
       /* Spawns new entity, caller must always check if returned ID is not INVALID_ENTITY_ID */
       spawnNewEntitySync(kind: EntityKind): EntityId {
         const entityId = generationStore.internal.allocEntityId(kind)
@@ -106,7 +114,12 @@ export const createEntityStore = <RO extends boolean>(
           }
         }
       },
-    },
+    }
+  }
+
+  const lifecycleStore = {
+    read: lifecycleRead,
+    write: lifecycleWrite,
   } satisfies StoreDescription<object, object>
 
   const restOfTheStores = listAllStores()

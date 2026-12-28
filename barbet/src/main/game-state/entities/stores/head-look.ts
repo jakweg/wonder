@@ -56,6 +56,7 @@ const interpolateHeadPose = (previousPacked: number, targetPacked: number, elaps
  * reusable by Steve and animals while omitted by headless entities such as boats.
  */
 const Creator = (init: StoreInitializer) => {
+  let read, write, lifecycle
   const {
     isEntitySupported,
     storage: { headPoses, headLookTicks },
@@ -67,30 +68,31 @@ const Creator = (init: StoreInitializer) => {
     },
   })
 
-  const transitionHeadPose = (entityId: EntityId, nextTargetPose: number, normalizedTick: number): void => {
-    const previousPose = headPoses.getValueForEntity_orThrow(entityId, HeadPoseFields.PreviousPose)
-    const targetPose = headPoses.getValueForEntity_orThrow(entityId, HeadPoseFields.TargetPose)
-    const previousHeadTick = headLookTicks.getValueForEntity_orThrow(entityId, TickFields.HeadLookStartTick)
-    const currentHeadPose = interpolateHeadPose(previousPose, targetPose, (normalizedTick - previousHeadTick) >>> 0)
-
-    headPoses.setValueForEntity_orThrow(entityId, HeadPoseFields.PreviousPose, currentHeadPose)
-    headPoses.setValueForEntity_orThrow(entityId, HeadPoseFields.TargetPose, nextTargetPose)
-    headLookTicks.setValueForEntity_orThrow(entityId, TickFields.HeadLookStartTick, normalizedTick)
+  read = {
+    getPreviousHeadPosePacked(entityId: EntityId): number {
+      return headPoses.getValueForEntity_orElse(entityId, HeadPoseFields.PreviousPose, CENTER_HEAD_POSE)
+    },
+    getTargetHeadPosePacked(entityId: EntityId): number {
+      return headPoses.getValueForEntity_orElse(entityId, HeadPoseFields.TargetPose, CENTER_HEAD_POSE)
+    },
+    getHeadLookStartTick(entityId: EntityId): number {
+      return headLookTicks.getValueForEntity_orElse(entityId, TickFields.HeadLookStartTick, 0)
+    },
   }
 
-  return {
-    read: {
-      getPreviousHeadPosePacked(entityId: EntityId): number {
-        return headPoses.getValueForEntity_orElse(entityId, HeadPoseFields.PreviousPose, CENTER_HEAD_POSE)
-      },
-      getTargetHeadPosePacked(entityId: EntityId): number {
-        return headPoses.getValueForEntity_orElse(entityId, HeadPoseFields.TargetPose, CENTER_HEAD_POSE)
-      },
-      getHeadLookStartTick(entityId: EntityId): number {
-        return headLookTicks.getValueForEntity_orElse(entityId, TickFields.HeadLookStartTick, 0)
-      },
-    },
-    write: {
+  UPDATE_ONLY: {
+    const transitionHeadPose = (entityId: EntityId, nextTargetPose: number, normalizedTick: number): void => {
+      const previousPose = headPoses.getValueForEntity_orThrow(entityId, HeadPoseFields.PreviousPose)
+      const targetPose = headPoses.getValueForEntity_orThrow(entityId, HeadPoseFields.TargetPose)
+      const previousHeadTick = headLookTicks.getValueForEntity_orThrow(entityId, TickFields.HeadLookStartTick)
+      const currentHeadPose = interpolateHeadPose(previousPose, targetPose, (normalizedTick - previousHeadTick) >>> 0)
+
+      headPoses.setValueForEntity_orThrow(entityId, HeadPoseFields.PreviousPose, currentHeadPose)
+      headPoses.setValueForEntity_orThrow(entityId, HeadPoseFields.TargetPose, nextTargetPose)
+      headLookTicks.setValueForEntity_orThrow(entityId, TickFields.HeadLookStartTick, normalizedTick)
+    }
+
+    write = {
       setHeadLook(entityId: EntityId, targetYaw: number, targetPitch: number, startTick: number): void {
         if (!isEntitySupported(entityId)) return
 
@@ -103,17 +105,20 @@ const Creator = (init: StoreInitializer) => {
           transitionHeadPose(entityId, CENTER_HEAD_POSE, startTick >>> 0)
         }
       },
-    },
-    lifecycle: {
-      onEntityAllocated(entityId: EntityId): void {
-        if (!isEntitySupported(entityId)) return
+    }
+  }
 
-        headPoses.setValueForEntity_orThrow(entityId, HeadPoseFields.PreviousPose, CENTER_HEAD_POSE)
-        headPoses.setValueForEntity_orThrow(entityId, HeadPoseFields.TargetPose, CENTER_HEAD_POSE)
-        headLookTicks.setValueForEntity_orThrow(entityId, TickFields.HeadLookStartTick, 0)
-      },
+  UPDATE_ONLY: lifecycle = {
+    onEntityAllocated(entityId: EntityId): void {
+      if (!isEntitySupported(entityId)) return
+
+      headPoses.setValueForEntity_orThrow(entityId, HeadPoseFields.PreviousPose, CENTER_HEAD_POSE)
+      headPoses.setValueForEntity_orThrow(entityId, HeadPoseFields.TargetPose, CENTER_HEAD_POSE)
+      headLookTicks.setValueForEntity_orThrow(entityId, TickFields.HeadLookStartTick, 0)
     },
-  } satisfies StoreDescription<object, object>
+  }
+
+  return { read, write, lifecycle } satisfies StoreDescription<object, object>
 }
 
 export default Creator

@@ -23,6 +23,7 @@ const enum TickFields {
  * SlimeAnimationStore stores an 8-bit SlimeAnimationId and a 32-bit animation start tick per slime entity
  */
 const Creator = (init: StoreInitializer) => {
+  let read, write, lifecycle
   const {
     isEntitySupported,
     storage: { animationIds, animationStartTicks },
@@ -34,36 +35,38 @@ const Creator = (init: StoreInitializer) => {
     },
   })
 
-  return {
-    read: {
-      getSlimeAnimationId(entityId: EntityId): SlimeAnimationId {
-        return animationIds.getValueForEntity_orElse(
-          entityId,
-          IdFields.AnimationId,
-          SlimeAnimationId.Idle,
-        ) as SlimeAnimationId
-      },
-      getSlimeAnimationStartTick(entityId: EntityId): number {
-        return animationStartTicks.getValueForEntity_orElse(entityId, TickFields.StartTick, 0)
-      },
+  read = {
+    getSlimeAnimationId(entityId: EntityId): SlimeAnimationId {
+      return animationIds.getValueForEntity_orElse(
+        entityId,
+        IdFields.AnimationId,
+        SlimeAnimationId.Idle,
+      ) as SlimeAnimationId
     },
-    write: {
-      setSlimeAnimation(entityId: EntityId, animationId: SlimeAnimationId, startTick: number): void {
-        if (!isEntitySupported(entityId)) return
+    getSlimeAnimationStartTick(entityId: EntityId): number {
+      return animationStartTicks.getValueForEntity_orElse(entityId, TickFields.StartTick, 0)
+    },
+  }
 
-        animationIds.setValueForEntity_orThrow(entityId, IdFields.AnimationId, animationId)
-        animationStartTicks.setValueForEntity_orThrow(entityId, TickFields.StartTick, startTick >>> 0)
-      },
-    },
-    lifecycle: {
-      onEntityAllocated(entityId: EntityId): void {
-        if (!isEntitySupported(entityId)) return
+  UPDATE_ONLY: write = {
+    setSlimeAnimation(entityId: EntityId, animationId: SlimeAnimationId, startTick: number): void {
+      if (!isEntitySupported(entityId)) return
 
-        animationIds.setValueForEntity_orThrow(entityId, IdFields.AnimationId, SlimeAnimationId.Idle)
-        animationStartTicks.setValueForEntity_orThrow(entityId, TickFields.StartTick, 0)
-      },
+      animationIds.setValueForEntity_orThrow(entityId, IdFields.AnimationId, animationId)
+      animationStartTicks.setValueForEntity_orThrow(entityId, TickFields.StartTick, startTick >>> 0)
     },
-  } satisfies StoreDescription<object, object>
+  }
+
+  UPDATE_ONLY: lifecycle = {
+    onEntityAllocated(entityId: EntityId): void {
+      if (!isEntitySupported(entityId)) return
+
+      animationIds.setValueForEntity_orThrow(entityId, IdFields.AnimationId, SlimeAnimationId.Idle)
+      animationStartTicks.setValueForEntity_orThrow(entityId, TickFields.StartTick, 0)
+    },
+  }
+
+  return { read, write, lifecycle } satisfies StoreDescription<object, object>
 }
 
 export default Creator

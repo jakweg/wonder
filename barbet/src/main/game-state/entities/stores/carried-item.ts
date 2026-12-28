@@ -13,6 +13,7 @@ const enum Fields {
  * in a SharedArrayBuffer (1 byte per entity, ItemType.None when empty-handed).
  */
 const Creator = (init: StoreInitializer) => {
+  let read, write, lifecycle
   const {
     isEntitySupported,
     storage: { carriedItems },
@@ -27,34 +28,34 @@ const Creator = (init: StoreInitializer) => {
     return carriedItems.getValueForEntity_orElse(entityId, Fields.ItemType, ItemType.None) as ItemType
   }
 
-  const resetCarriedItem = (entityId: EntityId): void => {
-    if (!isEntitySupported(entityId)) return
-    carriedItems.setValueForEntity_orThrow(entityId, Fields.ItemType, ItemType.None)
+  read = {
+    getCarriedItem,
+    isCarryingItem(entityId: EntityId): boolean {
+      return getCarriedItem(entityId) !== ItemType.None
+    },
   }
 
-  return {
-    read: {
-      getCarriedItem,
-      isCarryingItem(entityId: EntityId): boolean {
-        return getCarriedItem(entityId) !== ItemType.None
-      },
-    },
-    write: {
-      setCarriedItem(entityId: EntityId, type: ItemType): void {
-        if (!isEntitySupported(entityId)) return
-        if ((type | 0) !== type || type < 0 || type >= ItemType.SIZE) {
-          throw new Error(`Invalid carried item type ${type}`)
-        }
+  UPDATE_ONLY: write = {
+    setCarriedItem(entityId: EntityId, type: ItemType): void {
+      if (!isEntitySupported(entityId)) return
+      if ((type | 0) !== type || type < 0 || type >= ItemType.SIZE) {
+        throw new Error(`Invalid carried item type ${type}`)
+      }
 
-        carriedItems.setValueForEntity_orThrow(entityId, Fields.ItemType, type)
-      },
-      clearCarriedItem: resetCarriedItem,
+      carriedItems.setValueForEntity_orThrow(entityId, Fields.ItemType, type)
     },
-    lifecycle: {
-      onEntityAllocated: resetCarriedItem,
-      onEntityAboutToRemove: resetCarriedItem,
+    clearCarriedItem(entityId: EntityId): void {
+      if (!isEntitySupported(entityId)) return
+      carriedItems.setValueForEntity_orThrow(entityId, Fields.ItemType, ItemType.None)
     },
-  } satisfies StoreDescription<object, object>
+  }
+
+  UPDATE_ONLY: lifecycle = {
+    onEntityAllocated: write.clearCarriedItem,
+    onEntityAboutToRemove: write.clearCarriedItem,
+  }
+
+  return { read, write, lifecycle } satisfies StoreDescription<object, object>
 }
 
 export default Creator

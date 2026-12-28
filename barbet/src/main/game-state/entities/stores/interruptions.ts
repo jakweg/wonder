@@ -39,28 +39,31 @@ interface PendingInterruptionRecord {
  * along with a transient delta set of newly interrupted entity IDs for O(1) wakeup checks.
  */
 const Creator = (init: StoreInitializer) => {
-  const {
-    isEntitySupported,
-    storage: { interruptions },
-  } = init.prepareStorage({
-    supportedKinds: getEntityKindsByStore(Creator),
-    dataMaps: {
-      interruptions: {} as { value: PendingInterruptionRecord },
-    },
-  })
+  let read, write, lifecycle
 
-  const newlyInterrupted = new Set<EntityId>()
-  if (interruptions instanceof Map) {
-    for (const [entityId, record] of interruptions.entries()) {
-      if (!record.deferred) {
-        newlyInterrupted.add(entityId)
+  read = {}
+
+  UPDATE_ONLY: {
+    const {
+      isEntitySupported,
+      storage: { interruptions },
+    } = init.prepareStorage({
+      supportedKinds: getEntityKindsByStore(Creator),
+      dataMaps: {
+        interruptions: {} as { value: PendingInterruptionRecord },
+      },
+    })
+
+    const newlyInterrupted = new Set<EntityId>()
+    if (interruptions instanceof Map) {
+      for (const [entityId, record] of interruptions.entries()) {
+        if (!record.deferred) {
+          newlyInterrupted.add(entityId)
+        }
       }
     }
-  }
 
-  return {
-    read: {},
-    write: {
+    write = {
       sendInterruption(entityId: EntityId, interruption: Interruption): void {
         if (!isEntitySupported(entityId)) return
 
@@ -105,14 +108,17 @@ const Creator = (init: StoreInitializer) => {
         }
         return undefined
       },
-    },
-    lifecycle: {
+    }
+
+    lifecycle = {
       onEntityAboutToRemove(entityId: EntityId): void {
         interruptions.delete(entityId)
         newlyInterrupted.delete(entityId)
       },
-    },
-  } satisfies StoreDescription<object, object>
+    }
+  }
+
+  return { read, write, lifecycle } satisfies StoreDescription<object, object>
 }
 
 export default Creator

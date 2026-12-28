@@ -17,6 +17,7 @@ const enum Fields {
 }
 
 const Creator = (init: StoreInitializer) => {
+  let read, internal
   const {
     isKindSupported,
     storage: { generations },
@@ -27,45 +28,45 @@ const Creator = (init: StoreInitializer) => {
     },
   })
 
-  // Lowest potentially free slot index per kind (all indices < minFreeIndexByKind[kind] are guaranteed alive)
-  const minFreeIndexByKind = new Uint32Array(EntityKind.SIZE)
+  read = {
+    isEntityAlive(entityId: EntityId): boolean {
+      const generation = entityId_extractGeneration(entityId)
+      if (!isEntityAliveByGenerationId(generation)) {
+        return false
+      }
+      const kind = entityId_extractKind(entityId)
+      if (!isKindSupported(kind) || entityId_extractIndex(entityId) >= getMaxEntitiesByKind(kind)) {
+        return false
+      }
+      const readGeneration = generations.getValueForEntity_orThrow(entityId, Fields.AliveBitAndGenerationId)
 
-  return {
-    read: {
-      isEntityAlive(entityId: EntityId): boolean {
-        const generation = entityId_extractGeneration(entityId)
-        if (!isEntityAliveByGenerationId(generation)) {
-          return false
-        }
-        const kind = entityId_extractKind(entityId)
-        if (!isKindSupported(kind) || entityId_extractIndex(entityId) >= getMaxEntitiesByKind(kind)) {
-          return false
-        }
-        const readGeneration = generations.getValueForEntity_orThrow(entityId, Fields.AliveBitAndGenerationId)
-
-        return readGeneration === generation
-      },
-      fillAliveIdsOfKind(kind: EntityKind, out: Uint32Array): number {
-        if (!isKindSupported(kind)) return 0
-
-        const maxEntities = getMaxEntitiesByKind(kind)
-        const limit = Math.min(out.length, maxEntities)
-        let count = 0
-
-        for (let i = 0; i < maxEntities; ++i) {
-          const probeId = createAliveEntityIdFromRaw(kind, 0, i)
-          const generationId = generations.getValueForEntity_orThrow(probeId, Fields.AliveBitAndGenerationId)
-          if (!isEntityAliveByGenerationId(generationId)) continue
-
-          if (count >= limit) break
-          out[count++] = createAliveEntityIdFromRaw(kind, generationId, i) as unknown as number
-        }
-
-        return count
-      },
+      return readGeneration === generation
     },
-    write: {},
-    internal: {
+    fillAliveIdsOfKind(kind: EntityKind, out: Uint32Array): number {
+      if (!isKindSupported(kind)) return 0
+
+      const maxEntities = getMaxEntitiesByKind(kind)
+      const limit = Math.min(out.length, maxEntities)
+      let count = 0
+
+      for (let i = 0; i < maxEntities; ++i) {
+        const probeId = createAliveEntityIdFromRaw(kind, 0, i)
+        const generationId = generations.getValueForEntity_orThrow(probeId, Fields.AliveBitAndGenerationId)
+        if (!isEntityAliveByGenerationId(generationId)) continue
+
+        if (count >= limit) break
+        out[count++] = createAliveEntityIdFromRaw(kind, generationId, i) as unknown as number
+      }
+
+      return count
+    },
+  }
+
+  UPDATE_ONLY: {
+    // Lowest potentially free slot index per kind (all indices < minFreeIndexByKind[kind] are guaranteed alive)
+    const minFreeIndexByKind = new Uint32Array(EntityKind.SIZE)
+
+    internal = {
       /* Allocates a new entity ID in the first available slot; caller must always check if returned ID is not INVALID_ENTITY_ID */
       allocEntityId(kind: EntityKind): EntityId {
         if (!isKindSupported(kind)) return INVALID_ENTITY_ID
@@ -117,8 +118,10 @@ const Creator = (init: StoreInitializer) => {
           minFreeIndexByKind[kind] = index
         }
       },
-    },
+    }
   }
+
+  return { read, write: {}, internal }
 }
 
 export default Creator

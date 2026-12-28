@@ -23,7 +23,7 @@ Run `node`, `npx --yes prettier`, `npx --yes -p typescript tsc`, and `npx --yes 
 ## 1. Property Mangling Guardrails (`mangleProps: /./`)
 
 In production (`DEV=false`), `encytem/src/build/index.ts` runs:
-- **Pass 1:** `esbuild` bundles all **8 entrypoints** (`main`, `network-worker`, `update-worker`, `render-worker`, `render-helper-worker`, `update-helper-worker`, `feature-environments/{single,multi}-threaded`) with `--target=es2022`, `--splitting=false`, `--format=esm`, `treeShaking: true`, and ambient global defines (`DEBUG`, `JS_ROOT`, `COMMIT_HASH`, `CODE_STATS_LINES_COUNT`) declared in `barbet/src/main/globals.d.ts`. (`feature-environments/loader.ts` is a shared helper module, not a separate entrypoint.)
+- **Pass 1:** `esbuild` bundles all **8 entrypoints** in two `outbase: "src/main/entry-points"` contexts (`update-worker` + `feature-environments/single-threaded` with `dropLabels: []`; the other 6 non-update entrypoints with `dropLabels: ["UPDATE_ONLY"]`) with `--target=es2022`, `--splitting=false`, `--format=esm`, `treeShaking: true`, and ambient global defines (`DEBUG`, `JS_ROOT`, `COMMIT_HASH`, `CODE_STATS_LINES_COUNT`) declared in `barbet/src/main/globals.d.ts`. (`feature-environments/loader.ts` is a shared helper module, not a separate entrypoint.)
 - **Pass 2:** Transforms/minifies all 7 pass-1 `.js` outputs in one call (without `bundle: true`) with `minify: true`, `treeShaking: true`, `mangleProps: /./`, and a **shared `mangleCache`** seeded with `{ [prop]: false }` from `barbet/src/build/exclude-from-mangling.txt`. It also rewrites `_css_*` class/variable tokens across `.js` and `.css` outputs (see `barbet-ui`).
 
 Key invariants:

@@ -47,6 +47,7 @@ export const isSkeletalAnimationLooping = (kind: EntityKind, animationId: number
  * for smooth GPU cross-fading across any skeletal entity kind (Steve, animals, boats, etc.).
  */
 const Creator = (init: StoreInitializer) => {
+  let read, write, lifecycle
   const {
     isEntitySupported,
     storage: { animationStates, animationTicks },
@@ -58,77 +59,79 @@ const Creator = (init: StoreInitializer) => {
     },
   })
 
-  return {
-    read: {
-      getSkeletalAnimationId(entityId: EntityId): number {
-        return animationStates.getValueForEntity_orElse(entityId, AnimationFields.AnimationId, DEFAULT_ANIMATION_ID)
-      },
-      getPreviousSkeletalAnimationId(entityId: EntityId): number {
-        return animationStates.getValueForEntity_orElse(
-          entityId,
-          AnimationFields.PreviousAnimationId,
-          DEFAULT_ANIMATION_ID,
-        )
-      },
-      getPreviousSkeletalAnimationFrame(entityId: EntityId): number {
-        return animationStates.getValueForEntity_orElse(
-          entityId,
-          AnimationFields.PreviousAnimationFrame,
-          SKELETAL_NO_PREVIOUS_FRAME,
-        )
-      },
-      getSkeletalAnimationStartTick(entityId: EntityId): number {
-        return animationTicks.getValueForEntity_orElse(entityId, TickFields.AnimationStartTick, 0)
-      },
+  read = {
+    getSkeletalAnimationId(entityId: EntityId): number {
+      return animationStates.getValueForEntity_orElse(entityId, AnimationFields.AnimationId, DEFAULT_ANIMATION_ID)
     },
-    write: {
-      setSkeletalAnimation(entityId: EntityId, animationId: number, startTick: number): void {
-        if (!isEntitySupported(entityId)) return
-
-        const kind = entityId_extractKind(entityId)
-        const normalizedTick = startTick >>> 0
-        const outgoingId = animationStates.getValueForEntity_orThrow(entityId, AnimationFields.AnimationId)
-        const outgoingStartTick = animationTicks.getValueForEntity_orThrow(entityId, TickFields.AnimationStartTick)
-        const elapsedTicks = (normalizedTick - outgoingStartTick) >>> 0
-        const duration = Math.max(1, getSkeletalAnimationDuration(kind, outgoingId))
-        const outgoingLoops = isSkeletalAnimationLooping(kind, outgoingId)
-
-        if (outgoingId === animationId && (outgoingLoops || elapsedTicks >= duration)) {
-          animationStates.setValueForEntity_orThrow(
-            entityId,
-            AnimationFields.PreviousAnimationFrame,
-            SKELETAL_NO_PREVIOUS_FRAME,
-          )
-        } else {
-          const progress = outgoingLoops ? (elapsedTicks % duration) / duration : Math.min(1, elapsedTicks / duration)
-
-          animationStates.setValueForEntity_orThrow(entityId, AnimationFields.PreviousAnimationId, outgoingId)
-          animationStates.setValueForEntity_orThrow(
-            entityId,
-            AnimationFields.PreviousAnimationFrame,
-            Math.round(progress * POSE_MAX_FRAME_INDEX),
-          )
-        }
-
-        animationStates.setValueForEntity_orThrow(entityId, AnimationFields.AnimationId, animationId)
-        animationTicks.setValueForEntity_orThrow(entityId, TickFields.AnimationStartTick, normalizedTick)
-      },
+    getPreviousSkeletalAnimationId(entityId: EntityId): number {
+      return animationStates.getValueForEntity_orElse(
+        entityId,
+        AnimationFields.PreviousAnimationId,
+        DEFAULT_ANIMATION_ID,
+      )
     },
-    lifecycle: {
-      onEntityAllocated(entityId: EntityId): void {
-        if (!isEntitySupported(entityId)) return
+    getPreviousSkeletalAnimationFrame(entityId: EntityId): number {
+      return animationStates.getValueForEntity_orElse(
+        entityId,
+        AnimationFields.PreviousAnimationFrame,
+        SKELETAL_NO_PREVIOUS_FRAME,
+      )
+    },
+    getSkeletalAnimationStartTick(entityId: EntityId): number {
+      return animationTicks.getValueForEntity_orElse(entityId, TickFields.AnimationStartTick, 0)
+    },
+  }
 
-        animationStates.setValueForEntity_orThrow(entityId, AnimationFields.AnimationId, DEFAULT_ANIMATION_ID)
-        animationStates.setValueForEntity_orThrow(entityId, AnimationFields.PreviousAnimationId, DEFAULT_ANIMATION_ID)
+  UPDATE_ONLY: write = {
+    setSkeletalAnimation(entityId: EntityId, animationId: number, startTick: number): void {
+      if (!isEntitySupported(entityId)) return
+
+      const kind = entityId_extractKind(entityId)
+      const normalizedTick = startTick >>> 0
+      const outgoingId = animationStates.getValueForEntity_orThrow(entityId, AnimationFields.AnimationId)
+      const outgoingStartTick = animationTicks.getValueForEntity_orThrow(entityId, TickFields.AnimationStartTick)
+      const elapsedTicks = (normalizedTick - outgoingStartTick) >>> 0
+      const duration = Math.max(1, getSkeletalAnimationDuration(kind, outgoingId))
+      const outgoingLoops = isSkeletalAnimationLooping(kind, outgoingId)
+
+      if (outgoingId === animationId && (outgoingLoops || elapsedTicks >= duration)) {
         animationStates.setValueForEntity_orThrow(
           entityId,
           AnimationFields.PreviousAnimationFrame,
           SKELETAL_NO_PREVIOUS_FRAME,
         )
-        animationTicks.setValueForEntity_orThrow(entityId, TickFields.AnimationStartTick, 0)
-      },
+      } else {
+        const progress = outgoingLoops ? (elapsedTicks % duration) / duration : Math.min(1, elapsedTicks / duration)
+
+        animationStates.setValueForEntity_orThrow(entityId, AnimationFields.PreviousAnimationId, outgoingId)
+        animationStates.setValueForEntity_orThrow(
+          entityId,
+          AnimationFields.PreviousAnimationFrame,
+          Math.round(progress * POSE_MAX_FRAME_INDEX),
+        )
+      }
+
+      animationStates.setValueForEntity_orThrow(entityId, AnimationFields.AnimationId, animationId)
+      animationTicks.setValueForEntity_orThrow(entityId, TickFields.AnimationStartTick, normalizedTick)
     },
-  } satisfies StoreDescription<object, object>
+  }
+
+  UPDATE_ONLY: lifecycle = {
+    onEntityAllocated(entityId: EntityId): void {
+      if (!isEntitySupported(entityId)) return
+
+      animationStates.setValueForEntity_orThrow(entityId, AnimationFields.AnimationId, DEFAULT_ANIMATION_ID)
+      animationStates.setValueForEntity_orThrow(entityId, AnimationFields.PreviousAnimationId, DEFAULT_ANIMATION_ID)
+      animationStates.setValueForEntity_orThrow(
+        entityId,
+        AnimationFields.PreviousAnimationFrame,
+        SKELETAL_NO_PREVIOUS_FRAME,
+      )
+      animationTicks.setValueForEntity_orThrow(entityId, TickFields.AnimationStartTick, 0)
+    },
+  }
+
+  return { read, write, lifecycle } satisfies StoreDescription<object, object>
 }
 
 export default Creator

@@ -61,6 +61,7 @@ const enum Fields {
  * SlimeMetadataStore allows slime entities to store 4-bit size and 4-bit color ID in a single byte
  */
 const Creator = (init: StoreInitializer) => {
+  let read, write, lifecycle
   const {
     isEntitySupported,
     storage: { slimeMetadata },
@@ -71,49 +72,51 @@ const Creator = (init: StoreInitializer) => {
     },
   })
 
-  return {
-    read: {
-      getSlimeSize(entityId: EntityId): number | null {
-        if (!isEntitySupported(entityId)) return null
+  read = {
+    getSlimeSize(entityId: EntityId): number | null {
+      if (!isEntitySupported(entityId)) return null
 
-        const packed = slimeMetadata.getValueForEntity_orThrow(entityId, Fields.SizeAndColor)
-        return (packed >> 4) & 0b1111
-      },
-      getSlimeColor(entityId: EntityId): SlimeColorId | null {
-        if (!isEntitySupported(entityId)) return null
-
-        const packed = slimeMetadata.getValueForEntity_orThrow(entityId, Fields.SizeAndColor)
-        return (packed & 0b1111) as SlimeColorId
-      },
-      getSlimeMetadataRaw(entityId: EntityId): number {
-        return slimeMetadata.getValueForEntity_orElse(entityId, Fields.SizeAndColor, 0)
-      },
+      const packed = slimeMetadata.getValueForEntity_orThrow(entityId, Fields.SizeAndColor)
+      return (packed >> 4) & 0b1111
     },
-    write: {
-      setSlimeSize(entityId: EntityId, size: number): void {
-        if (!isEntitySupported(entityId)) return
+    getSlimeColor(entityId: EntityId): SlimeColorId | null {
+      if (!isEntitySupported(entityId)) return null
 
-        const clampedSize = Math.max(MIN_SLIME_SIZE, Math.min(MAX_SLIME_SIZE, size | 0))
-        const current = slimeMetadata.getValueForEntity_orThrow(entityId, Fields.SizeAndColor)
-        const packed = (current & 0b0000_1111) | (clampedSize << 4)
-        slimeMetadata.setValueForEntity_orThrow(entityId, Fields.SizeAndColor, packed)
-      },
-      setSlimeColor(entityId: EntityId, color: SlimeColorId): void {
-        if (!isEntitySupported(entityId)) return
-
-        const current = slimeMetadata.getValueForEntity_orThrow(entityId, Fields.SizeAndColor)
-        const packed = (current & 0b1111_0000) | (color & 0b1111)
-        slimeMetadata.setValueForEntity_orThrow(entityId, Fields.SizeAndColor, packed)
-      },
+      const packed = slimeMetadata.getValueForEntity_orThrow(entityId, Fields.SizeAndColor)
+      return (packed & 0b1111) as SlimeColorId
     },
-    lifecycle: {
-      onEntityAllocated(entityId: EntityId): void {
-        if (!isEntitySupported(entityId)) return
-
-        slimeMetadata.setValueForEntity_orThrow(entityId, Fields.SizeAndColor, DEFAULT_PACKED_SIZE_AND_COLOR)
-      },
+    getSlimeMetadataRaw(entityId: EntityId): number {
+      return slimeMetadata.getValueForEntity_orElse(entityId, Fields.SizeAndColor, 0)
     },
-  } satisfies StoreDescription<object, object>
+  }
+
+  UPDATE_ONLY: write = {
+    setSlimeSize(entityId: EntityId, size: number): void {
+      if (!isEntitySupported(entityId)) return
+
+      const clampedSize = Math.max(MIN_SLIME_SIZE, Math.min(MAX_SLIME_SIZE, size | 0))
+      const current = slimeMetadata.getValueForEntity_orThrow(entityId, Fields.SizeAndColor)
+      const packed = (current & 0b0000_1111) | (clampedSize << 4)
+      slimeMetadata.setValueForEntity_orThrow(entityId, Fields.SizeAndColor, packed)
+    },
+    setSlimeColor(entityId: EntityId, color: SlimeColorId): void {
+      if (!isEntitySupported(entityId)) return
+
+      const current = slimeMetadata.getValueForEntity_orThrow(entityId, Fields.SizeAndColor)
+      const packed = (current & 0b1111_0000) | (color & 0b1111)
+      slimeMetadata.setValueForEntity_orThrow(entityId, Fields.SizeAndColor, packed)
+    },
+  }
+
+  UPDATE_ONLY: lifecycle = {
+    onEntityAllocated(entityId: EntityId): void {
+      if (!isEntitySupported(entityId)) return
+
+      slimeMetadata.setValueForEntity_orThrow(entityId, Fields.SizeAndColor, DEFAULT_PACKED_SIZE_AND_COLOR)
+    },
+  }
+
+  return { read, write, lifecycle } satisfies StoreDescription<object, object>
 }
 
 export default Creator

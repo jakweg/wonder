@@ -9,6 +9,7 @@
     "noImplicitReturns": true,
     "noImplicitOverride": true,
     "noUncheckedIndexedAccess": true,
+    "allowUnusedLabels": true,
     "skipLibCheck": true,
     "allowArbitraryExtensions": true,
     "lib": ["ES2025", "dom", "webworker"],

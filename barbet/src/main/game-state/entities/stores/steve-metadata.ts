@@ -254,6 +254,7 @@ const enum Fields {
  * eye color, beard, sleeve length, and height/build scale) into a single Uint32.
  */
 const Creator = (init: StoreInitializer) => {
+  let read, write, lifecycle
   const {
     isEntitySupported,
     storage: { steveMetadata },
@@ -264,32 +265,34 @@ const Creator = (init: StoreInitializer) => {
     },
   })
 
-  return {
-    read: {
-      getSteveAppearanceRaw(entityId: EntityId): number {
-        return steveMetadata.getValueForEntity_orElse(entityId, Fields.AppearancePacked, DEFAULT_STEVE_APPEARANCE)
-      },
+  read = {
+    getSteveAppearanceRaw(entityId: EntityId): number {
+      return steveMetadata.getValueForEntity_orElse(entityId, Fields.AppearancePacked, DEFAULT_STEVE_APPEARANCE)
     },
-    write: {
-      setSteveAppearance(entityId: EntityId, appearance: SteveAppearance): void {
-        if (!isEntitySupported(entityId)) return
+  }
 
-        steveMetadata.setValueForEntity_orThrow(entityId, Fields.AppearancePacked, packSteveAppearance(appearance))
-      },
-      setSteveAppearanceRaw(entityId: EntityId, packedAppearance: number): void {
-        if (!isEntitySupported(entityId)) return
+  UPDATE_ONLY: write = {
+    setSteveAppearance(entityId: EntityId, appearance: SteveAppearance): void {
+      if (!isEntitySupported(entityId)) return
 
-        steveMetadata.setValueForEntity_orThrow(entityId, Fields.AppearancePacked, packedAppearance >>> 0)
-      },
+      steveMetadata.setValueForEntity_orThrow(entityId, Fields.AppearancePacked, packSteveAppearance(appearance))
     },
-    lifecycle: {
-      onEntityAllocated(entityId: EntityId): void {
-        if (!isEntitySupported(entityId)) return
+    setSteveAppearanceRaw(entityId: EntityId, packedAppearance: number): void {
+      if (!isEntitySupported(entityId)) return
 
-        steveMetadata.setValueForEntity_orThrow(entityId, Fields.AppearancePacked, DEFAULT_STEVE_APPEARANCE)
-      },
+      steveMetadata.setValueForEntity_orThrow(entityId, Fields.AppearancePacked, packedAppearance >>> 0)
     },
-  } satisfies StoreDescription<object, object>
+  }
+
+  UPDATE_ONLY: lifecycle = {
+    onEntityAllocated(entityId: EntityId): void {
+      if (!isEntitySupported(entityId)) return
+
+      steveMetadata.setValueForEntity_orThrow(entityId, Fields.AppearancePacked, DEFAULT_STEVE_APPEARANCE)
+    },
+  }
+
+  return { read, write, lifecycle } satisfies StoreDescription<object, object>
 }
 
 export default Creator
