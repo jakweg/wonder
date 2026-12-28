@@ -1,4 +1,3 @@
-import { COMMIT_HASH } from '@build'
 import { CreateGameResult } from '@entry/feature-environments/loader'
 import CONFIG from '@utils/persistence/observable-settings'
 import { MeasurementType } from '@utils/worker/debug-stats/requested-measurements'

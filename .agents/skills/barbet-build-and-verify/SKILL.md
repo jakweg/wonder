@@ -23,7 +23,7 @@ Run `node`, `npx --yes prettier`, `npx --yes -p typescript tsc`, and `npx --yes 
 ## 1. Property Mangling Guardrails (`mangleProps: /./`)
 
 In production (`DEV=false`), `encytem/src/build/index.ts` runs:
-- **Pass 1:** `esbuild` bundles all **7 entrypoints** (`main`, `network-worker`, `update-worker`, `render-worker`, `render-helper-worker`, `feature-environments/{single,multi}-threaded`) with `--target=es2022`, `--splitting=false`, `--format=esm`, `treeShaking: true`, and `_C_*` defines from `barbet/src/main/util/build-info.ts`. (`feature-environments/loader.ts` is a shared helper module, not a separate entrypoint.)
+- **Pass 1:** `esbuild` bundles all **8 entrypoints** (`main`, `network-worker`, `update-worker`, `render-worker`, `render-helper-worker`, `update-helper-worker`, `feature-environments/{single,multi}-threaded`) with `--target=es2022`, `--splitting=false`, `--format=esm`, `treeShaking: true`, and ambient global defines (`DEBUG`, `JS_ROOT`, `COMMIT_HASH`, `CODE_STATS_LINES_COUNT`) declared in `barbet/src/main/globals.d.ts`. (`feature-environments/loader.ts` is a shared helper module, not a separate entrypoint.)
 - **Pass 2:** Transforms/minifies all 7 pass-1 `.js` outputs in one call (without `bundle: true`) with `minify: true`, `treeShaking: true`, `mangleProps: /./`, and a **shared `mangleCache`** seeded with `{ [prop]: false }` from `barbet/src/build/exclude-from-mangling.txt`. It also rewrites `_css_*` class/variable tokens across `.js` and `.css` outputs (see `barbet-ui`).
 
 Key invariants:
@@ -53,11 +53,11 @@ npx --yes -p typescript tsc --noEmit
 
 ## 4. Bundle Entrypoints & 3-Mode Headless Node Verification
 
-Use a bash array for `_C_*` defines (a plain double-quoted string with `'\"\"'` leaves literal single quotes in `JS_ROOT` / `COMMIT_HASH`). Stub browser globals (`location`, `self`, `localStorage`) read at module init when running in Node:
+Use a bash array for compile-time global defines (a plain double-quoted string with `'\"\"'` leaves literal single quotes in `JS_ROOT` / `COMMIT_HASH`). Stub browser globals (`location`, `self`, `localStorage`) read at module init when running in Node:
 
 ```bash
 source "$HOME/.nvm/nvm.sh"
-DEFINES=(--define:_C_DEBUG=true --define:_C_JS_ROOT='""' --define:_C_COMMIT_HASH='"dev"' --define:_C_CODE_STATS_LINES_COUNT=0)
+DEFINES=(--define:DEBUG=true --define:JS_ROOT='""' --define:COMMIT_HASH='"dev"' --define:CODE_STATS_LINES_COUNT=0)
 BANNER='--banner:js=globalThis.location={};globalThis.self=globalThis;globalThis.localStorage={getItem:()=>null,setItem:()=>{}};'
 TMP=$(mktemp -d /tmp/barbet-check.XXXXXX)
 
@@ -79,6 +79,6 @@ rm -rf "$TMP"
 ```
 
 For non-trivial changes, run headless Node tests in **3 modes**:
-1. `_C_DEBUG=true`
-2. `_C_DEBUG=false`
+1. `DEBUG=true`
+2. `DEBUG=false`
 3. **2-pass prod `mangleProps: /./`:** pass 1 `--bundle --target=es2022 --format=esm`, then pass 2 `--minify --tree-shaking=true --format=esm --mangle-props=. --mangle-cache="$TMP/cache.json"` seeded with `{ ...Object.fromEntries(excludeLines.map(k => [k, false])) }`. Never run single-pass `--mangle-props=.` (breaks esbuild `*_exports` getter lookups). Never enable `minify` or `minifySyntax` in pass 1 (esbuild converts bracket-quoted `['size']`/`['buffer']` to dot-access before pass 2 mangles them; match `encytem/src/build/index.ts`, which enables `minify: true` only in pass 2). Apply Node `globalThis` test banners (`location`, `self`, `localStorage`) in pass 2 so pass 2 does not mangle `globalThis.location`. Add Node/test-only names (`equal`, `deepEqual`, `ok`, `location`, `self`, `localStorage`, `getItem`, `setItem`, etc.) **only** in the `/tmp` cache JSON, never in repo `exclude-from-mangling.txt`. Avoid asserting unmangled `Object.keys()` strings in prod tests (check length + dot-access). Always remove `$TMP` afterward.

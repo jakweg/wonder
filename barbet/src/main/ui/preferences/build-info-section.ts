@@ -1,4 +1,3 @@
-import { CODE_STATS_LINES_COUNT, COMMIT_HASH, DEBUG } from '@build'
 import { sharedMemoryIsAvailable } from '@utils/shared-memory'
 import { Element, MountNode } from 'src/main/ui/framework'
 

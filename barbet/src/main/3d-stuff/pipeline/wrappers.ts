@@ -1,7 +1,6 @@
 import { AsyncEntityIdReader } from '@3d/pipeline/async-entity-id-reader'
 import { TextureSlot } from '@3d/texture-slot-counter'
 import { TerrainHeightReader } from '@3d/world-terrain-snapshot'
-import { DEBUG } from '@build'
 import { sleep } from '@seampan/util'
 import { AdditionalFrontedFlags, FrontendVariable } from '@utils/frontend-variables'
 import CONFIG, { AntialiasMode, observeSetting } from '@utils/persistence/observable-settings'

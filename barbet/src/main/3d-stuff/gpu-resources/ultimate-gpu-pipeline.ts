@@ -8,7 +8,6 @@ import {
 import DrawingContext from '@3d/gpu-resources/drawing-context'
 import { createTicketAllocatedBuffer, TicketAllocatedBuffer } from '@3d/gpu-resources/ticket-allocated-buffer'
 import { TextureSlot } from '@3d/texture-slot-counter'
-import { DEBUG } from '@build'
 import TypedArray from '@seampan/typed-array'
 
 export enum AttrType {

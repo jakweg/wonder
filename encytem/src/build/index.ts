@@ -34,10 +34,10 @@ const cssFiles = (await fs.readdir("./src/main", { recursive: true }))
   .map((name) => "./src/main/" + name)
 
 const defines = {
-  _C_DEBUG: JSON.stringify(!isProduction),
-  _C_JS_ROOT: JSON.stringify(``),
-  _C_COMMIT_HASH: JSON.stringify(commitHash),
-  _C_CODE_STATS_LINES_COUNT: JSON.stringify(linesCount),
+  DEBUG: JSON.stringify(!isProduction),
+  JS_ROOT: JSON.stringify(``),
+  COMMIT_HASH: JSON.stringify(commitHash),
+  CODE_STATS_LINES_COUNT: JSON.stringify(linesCount),
 } as const
 
 const ctx = await esbuild.context({

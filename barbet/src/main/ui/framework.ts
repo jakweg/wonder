@@ -1,5 +1,3 @@
-import { DEBUG } from 'src/main/util/build-info'
-
 interface Context {
   readonly element: Node
   readonly anchor: Node | null

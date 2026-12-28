@@ -1,5 +1,3 @@
-import { JS_ROOT } from '@build'
-
 const trustedTypesPolicy = { 'createScriptURL': (name: string) => `${JS_ROOT}/${name}.js` }
 const policy = /* @__PURE__ */ (self as any)['trustedTypes']
   ? (self as any)['trustedTypes']['createPolicy']('other', trustedTypesPolicy)

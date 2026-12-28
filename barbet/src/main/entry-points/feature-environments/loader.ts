@@ -1,4 +1,3 @@
-import { DEBUG, JS_ROOT } from '@build'
 import { StateUpdater } from '@game/state-updater'
 import { SaveGameArguments, SaveGameResult, SaveMethod } from '@game/world/world-saver'
 import CONFIG from '@utils/persistence/observable-settings'
