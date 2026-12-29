@@ -1,5 +1,5 @@
 import { dispatch, Environment } from '@3d/pipeline/scheduler-tasks'
-import { World } from '@game/world/world'
+import { createGameStateForRenderer } from '@game'
 import { GameMutex, gameMutexFrom } from '@utils/game-mutex'
 import { bind } from '@utils/worker/specs/render-helper'
 
@@ -12,9 +12,9 @@ bind({
     mutex = gameMutexFrom(mutexMaterial)
     id = gotId
   },
-  setWorld(received) {
+  setGame(received) {
     env = {
-      world: World.fromReceived(received),
+      game: createGameStateForRenderer(received),
       mutexEnter: () => mutex!.enterForRenderHelper(id),
       mutexExit: () => mutex!.exitRenderHelper(id),
     }

@@ -7,7 +7,6 @@ import RenderHelperWorkScheduler, { newHelperScheduler } from '@3d/pipeline/work
 import { newAnimationFrameCaller, newContextWrapper, newFramesLimiter } from '@3d/pipeline/wrappers'
 import { createWorldTerrainSnapshot, WorldTerrainSnapshot } from '@3d/world-terrain-snapshot'
 import { createGameStateForRenderer, GameState } from '@game'
-import { PASS } from '@game/game-state-piece'
 import { createStateUpdaterControllerFromReceived, STANDARD_GAME_TICK_RATE } from '@game/state-updater'
 import { gameMutexFrom, isInWorker } from '@utils/game-mutex'
 import CONFIG from '@utils/persistence/observable-settings'
@@ -92,7 +91,7 @@ export const createRenderingSession = async (args: RenderingSessionStartArgs) =>
   let requestedPositionRead: { x: number; y: number; resolve: (value: number) => void } | null = null
 
   stats.setRendererName(context.getRendererName())
-  scheduler.setWorld(decodedGame.world[PASS]())
+  scheduler.setGame(args.passedGame)
 
   const pipeline: NewRenderingPipeline = {
     gl: context.rawContext,

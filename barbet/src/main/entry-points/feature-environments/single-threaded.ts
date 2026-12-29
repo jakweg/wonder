@@ -1,6 +1,6 @@
 import { createRenderingSession } from '@3d/new-render-context'
 import { GameStateImplementation } from '@game'
-import { createSingleThreadedEngine } from '@game/delayed-computer'
+import { createSingleThreadedEngine, Engine } from '@game/delayed-computer'
 import { createNewStateUpdater, createStateUpdaterControllerFromReceived, StateUpdater } from '@game/state-updater'
 import { loadGameFromArgs } from '@game/world/world-loader'
 import { performGameSave, SaveGameArguments, SaveGameResult } from '@game/world/world-saver'
@@ -34,6 +34,7 @@ export const bind = (args: ConnectArguments): EnvironmentConnection => {
   let session: Awaited<ReturnType<typeof createRenderingSession>> | null = null
   let tickQueue: TickQueue | null = null
   let game: GameStateImplementation | null = null
+  let delayedComputerEngine: Engine | null = null
   let updater: StateUpdater | null = null
   let gameListeners: GameListeners | null = null
   let queryListener: ((snapshot: QuerySnapshotResult[]) => void) | null = null
@@ -56,7 +57,9 @@ export const bind = (args: ConnectArguments): EnvironmentConnection => {
 
       const mutex = createNewGameMutex()
 
-      game = (await loadGameFromArgs(gameArgs, stats, mutex, createSingleThreadedEngine())) as GameStateImplementation
+      game = (await loadGameFromArgs(gameArgs, stats, mutex)) as GameStateImplementation
+      delayedComputerEngine = createSingleThreadedEngine()
+      delayedComputerEngine.setGame(game)
 
       const queryCoordinator = createQueryExecutorCoordinator(game)
       let gameQueries: QuerySnapshotRequest[] = []
@@ -65,7 +68,7 @@ export const bind = (args: ConnectArguments): EnvironmentConnection => {
 
       const updaterInstance = createNewStateUpdater(
         async gameActions => {
-          await game!.advanceActivities(gameActions, stats)
+          await game!.advanceActivities(gameActions, stats, delayedComputerEngine!)
           const currentTick = game!.currentTick
           gameListeners?.onTickCompleted(currentTick)
           stats.timeMeter.nowStart(UpdatePhase.StateQueries)
@@ -116,8 +119,8 @@ export const bind = (args: ConnectArguments): EnvironmentConnection => {
       cleanupStatsObservers = null
       session?.terminate()
       updater?.stop()
-      game?.delayedComputer.terminate()
-      queryListener = gameListeners = game = updater = null
+      delayedComputerEngine?.terminate()
+      queryListener = gameListeners = game = delayedComputerEngine = updater = null
     },
     async saveGame(saveArgs: SaveGameArguments): Promise<SaveGameResult<any>> {
       const result = game ? await performGameSave(game, saveArgs) : false

@@ -1,4 +1,5 @@
 import { GameStateImplementation } from '@game'
+import { Engine } from '@game/delayed-computer'
 import { createMultithreadedEngine } from '@game/delayed-computer/multi-threaded-computer'
 import { createNewStateUpdater } from '@game/state-updater'
 import { StateUpdaterImplementation } from '@game/state-updater/implementation'
@@ -14,6 +15,7 @@ import TickQueue from '../network/tick-queue'
 
 let mutex: GameMutex | null = null
 let gameState: GameStateImplementation | null = null
+let delayedComputerEngine: Engine | null = null
 let stateUpdater: StateUpdaterImplementation | null = null
 let tickQueue: TickQueue | null = null
 let queryCoordinator: ReturnType<typeof createQueryExecutorCoordinator> | null = null
@@ -26,9 +28,9 @@ const functions = bind({
     cleanupStatsObservers?.()
     cleanupStatsObservers = null
     stateUpdater?.terminate()
-    gameState?.delayedComputer.terminate()
+    delayedComputerEngine?.terminate()
     lastQueries.length = 0
-    queryCoordinator = gameState = stateUpdater = null
+    queryCoordinator = gameState = delayedComputerEngine = stateUpdater = null
     if (args.terminateEverything) close()
   },
   async createGame({ gameArgs, sharedStats }) {
@@ -36,9 +38,9 @@ const functions = bind({
       cleanupStatsObservers?.()
       cleanupStatsObservers = null
       stateUpdater?.terminate()
-      gameState.delayedComputer.terminate()
+      delayedComputerEngine?.terminate()
       lastQueries.length = 0
-      queryCoordinator = gameState = stateUpdater = null
+      queryCoordinator = gameState = delayedComputerEngine = stateUpdater = null
     }
     const stats = new UpdateDebugDataCollector(sharedStats)
     const unsubscribeShowInfo = CONFIG.observe('debug/show-info', show => stats.timeMeter.setEnabled(show))
@@ -48,13 +50,9 @@ const functions = bind({
       unsubscribeShowGraphs()
     }
 
-    const delayedComputerEngine = await createMultithreadedEngine()
-    try {
-      gameState = (await loadGameFromArgs(gameArgs, stats, mutex!, delayedComputerEngine)) as GameStateImplementation
-    } catch (e) {
-      delayedComputerEngine.terminate()
-      throw e
-    }
+    gameState = (await loadGameFromArgs(gameArgs, stats, mutex!)) as GameStateImplementation
+    delayedComputerEngine = await createMultithreadedEngine()
+    delayedComputerEngine.setGame(gameState)
 
     queryCoordinator = createQueryExecutorCoordinator(gameState)
 
@@ -62,7 +60,7 @@ const functions = bind({
 
     stateUpdater = createNewStateUpdater(
       async (gameActions, updaterActions) => {
-        await gameState!.advanceActivities(gameActions, stats)
+        await gameState!.advanceActivities(gameActions, stats, delayedComputerEngine!)
 
         const currentTick = gameState!.currentTick
 

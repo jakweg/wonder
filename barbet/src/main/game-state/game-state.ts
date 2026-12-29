@@ -101,7 +101,7 @@ export class GameStateImplementation implements GameState {
     )
   }
 
-  public static deserialize(object: any, mutex: GameMutex, delayedComputerEngine: Engine): GameStateImplementation {
+  public static deserialize(object: any, mutex: GameMutex): GameStateImplementation {
     const metaData = decodeArray(object['metadata'], true, Int32Array)
     const world = World.deserialize(object['world'])
     const tileMetaDataIndex = TileMetaDataIndex.deserialize(object['tileMetaDataIndex'], world.rawHeightData)
@@ -112,7 +112,7 @@ export class GameStateImplementation implements GameState {
       FoliageIndex.deserialize(object['foliage']),
       createEntityStore(false, { serializedState: object['entities'] }),
       tileMetaDataIndex,
-      deserializeDelayedComputer(object['delayedComputer'], delayedComputerEngine),
+      deserializeDelayedComputer(object['delayedComputer']),
       TileReservations.deserialize(object['tileReservations'], metaData),
       SeededRandom.fromSeed(object['random']),
       mutex,
@@ -146,7 +146,11 @@ export class GameStateImplementation implements GameState {
     }
   }
 
-  public async advanceActivities(additionalActions: ScheduledAction[], stats: UpdateDebugDataCollector) {
+  public async advanceActivities(
+    additionalActions: ScheduledAction[],
+    stats: UpdateDebugDataCollector,
+    delayedComputerEngine: Engine,
+  ) {
     if (this.isRunningLogic) throw new Error()
     this.isRunningLogic = true
     stats.beginTick()
@@ -169,6 +173,6 @@ export class GameStateImplementation implements GameState {
     this.isRunningLogic = false
 
     stats.timeMeter.nowStart(UpdatePhase.DelayedComputer)
-    this.delayedComputer.tick(this)
+    this.delayedComputer.tick(this, delayedComputerEngine)
   }
 }

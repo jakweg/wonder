@@ -306,7 +306,7 @@ export default async (
 ): Promise<CreateGroundItemsChunkMeshResult> => {
   const { vertexData, vertexCount } = buildGroundItemsChunkMesh(
     task.chunkIndex,
-    env.world.sizeLevel,
+    env.game.world.sizeLevel,
     task.itemTypes,
     task.itemCounts,
     task.layout,

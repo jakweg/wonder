@@ -16,7 +16,7 @@ import { decode as decodeResult, encode as encodeResult, Result, ResultByRequest
 export const TASK_COMPUTATION_PENDING: unique symbol = Symbol()
 
 export interface DelayedComputer {
-  tick(game: GameState): void
+  tick(game: GameState, engine: Engine): void
 
   serialize(): unknown
 
@@ -26,8 +26,6 @@ export interface DelayedComputer {
     requestId: number,
     expectedType: T,
   ): ResultByRequestType[T] | typeof TASK_COMPUTATION_PENDING | null
-
-  terminate(): void
 }
 
 export interface Engine {
@@ -37,13 +35,10 @@ export interface Engine {
 }
 
 class DelayedComputerImpl implements DelayedComputer {
-  private game: GameState | null = null
-
   constructor(
     private nextRequestId: number,
     private readonly requestsQueue: Request[],
     private readonly results: Map<number, Result>,
-    private readonly engine: Engine,
   ) {}
 
   public request(request: PathRequest | ItemRequest | FoliageRequest | DropTileRequest): number {
@@ -71,18 +66,9 @@ class DelayedComputerImpl implements DelayedComputer {
     return this.hasPendingRequest(requestId) ? TASK_COMPUTATION_PENDING : null
   }
 
-  public tick(game: GameState): void {
-    if (this.game && this.game !== game) throw new Error()
-    if (!this.game) {
-      this.game = game
-      this.engine.setGame(game)
-    }
-    this.deleteOldResults()
-    this.processSomeRequests()
-  }
-
-  public terminate(): void {
-    this.engine.terminate()
+  public tick(game: GameState, engine: Engine): void {
+    this.deleteOldResults(game.currentTick)
+    this.processSomeRequests(engine)
   }
 
   public serialize(): unknown {
@@ -103,18 +89,18 @@ class DelayedComputerImpl implements DelayedComputer {
     }
   }
 
-  private deleteOldResults(): void {
-    const clearOlderThan = this.game!.currentTick - 20 * 60 * 2
+  private deleteOldResults(currentTick: number): void {
+    const clearOlderThan = currentTick - 20 * 60 * 2
     for (const [key, value] of this.results) {
       if (value.computedAt < clearOlderThan) this.results.delete(key)
     }
   }
 
-  private processSomeRequests(): void {
+  private processSomeRequests(engine: Engine): void {
     const pending = this.requestsQueue.splice(0, this.requestsQueue.length)
     if (pending.length === 0) return
 
-    const results = this.engine.process(pending)
+    const results = engine.process(pending)
     for (let i = 0; i < results.length; i++) {
       this.results.set(pending[i]!.id, results[i]!)
     }
@@ -137,11 +123,11 @@ export const createSingleThreadedEngine = (): Engine => {
   }
 }
 
-export const createNewDelayedComputer = (engine: Engine): DelayedComputer => {
-  return new DelayedComputerImpl(1, [], new Map<number, Result>(), engine)
+export const createNewDelayedComputer = (): DelayedComputer => {
+  return new DelayedComputerImpl(1, [], new Map<number, Result>())
 }
 
-export const deserializeDelayedComputer = (object: any, engine: Engine): DelayedComputer => {
+export const deserializeDelayedComputer = (object: any): DelayedComputer => {
   const requests: Request[] = []
   const requestsQueue = decodeArray(object['requestsQueue'], false, Int32Array)
   let length = requestsQueue[0]!
@@ -162,5 +148,5 @@ export const deserializeDelayedComputer = (object: any, engine: Engine): Delayed
     results.set(res.id, res)
   }
 
-  return new DelayedComputerImpl(object['nextRequestId'], requests, results, engine)
+  return new DelayedComputerImpl(object['nextRequestId'], requests, results)
 }

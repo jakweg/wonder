@@ -1,6 +1,6 @@
 import type { GroundItemVertexLayout } from '@3d/items/vertex-format'
 import { Environment as LoaderEnvironment } from '@entry/feature-environments/loader'
-import { World } from '@game/world/world'
+import { createGameStateForRenderer } from '@game'
 import TypedArray from '@seampan/typed-array'
 import { createArray } from '@utils/array-utils'
 import { GameMutex } from '@utils/game-mutex'
@@ -48,7 +48,7 @@ export type CreateGroundItemsChunkMeshResult = {
 export type TaskResult = Create2dChunkMeshResult | CreateGroundItemsChunkMeshResult
 
 export default interface RenderHelperWorkScheduler {
-  setWorld(world: any): void
+  setGame(game: any): void
   scheduleTask(task: Task): Promise<TaskResult>
   terminate(): void
 }
@@ -76,8 +76,8 @@ class WorkerImplementation implements RenderHelperWorkScheduler {
     return new WorkerImplementation(workers)
   }
 
-  public setWorld(world: any): void {
-    this.workers.forEach(e => e.rpc.setWorld(world))
+  public setGame(game: any): void {
+    this.workers.forEach(e => e.rpc.setGame(game))
   }
 
   public scheduleTask(task: Task): Promise<TaskResult> {
@@ -117,11 +117,11 @@ class InstantImplementation implements RenderHelperWorkScheduler {
   private env: Environment = {
     mutexEnter: () => void 0,
     mutexExit: () => void 0,
-    world: null as any,
+    game: null as any,
   }
 
-  setWorld(world: any): void {
-    this.env.world = World.fromReceived(world)
+  setGame(game: any): void {
+    this.env.game = createGameStateForRenderer(game)
   }
   scheduleTask(task: Task): Promise<TaskResult> {
     return dispatch(this.env, task)

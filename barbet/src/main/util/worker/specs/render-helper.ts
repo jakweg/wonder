@@ -12,7 +12,7 @@ const spec = {
   to: {
     executeTask: call<Task, TaskResult>(),
     setInitials: call<{ mutex: any; id: number }>(),
-    setWorld: emit<any>(),
+    setGame: emit<any>(),
   },
   from: {},
 } as const satisfies WorkerSpecification<any, any>

@@ -1,10 +1,10 @@
+import { GameState } from '@game'
 import { BlockId } from '@game/world/block'
 import { GENERIC_CHUNK_SIZE } from '@game/world/size'
-import { World } from '@game/world/world'
 import { Environment } from '.'
 import { Task, TaskResult, TaskType } from '../work-scheduler'
 
-const createVertexBufferForTopLayer = (chunkX: number, chunkY: number, world: World) => {
+const createVertexBufferForTopLayer = (chunkX: number, chunkY: number, world: GameState['world']) => {
   const numbers: number[] = []
 
   const getAoByteForBlock = (thisBlockHeight: number, x: number, z: number) => {
@@ -46,7 +46,7 @@ const createVertexBufferForTopLayer = (chunkX: number, chunkY: number, world: Wo
   return new Uint8Array(numbers)
 }
 
-const createVertexBufferForSideLayers = (chunkX: number, chunkY: number, world: World) => {
+const createVertexBufferForSideLayers = (chunkX: number, chunkY: number, world: GameState['world']) => {
   const getAoByteForVerticalXPlainVertex = (thisBlockHeight: number, x: number, z: number, positiveX: boolean) => {
     const y_nz = world.getHighestBlockHeight_orElse(x + (!positiveX ? -1 : 0), z - 1, -1)
     const y_pz = world.getHighestBlockHeight_orElse(x + (!positiveX ? -1 : 0), z, -1)
@@ -176,7 +176,7 @@ const createVertexBufferForSideLayers = (chunkX: number, chunkY: number, world: 
 }
 
 export default async (env: Environment, task: Task & { type: TaskType.Create2dChunkMesh }): Promise<TaskResult> => {
-  const world = env.world
+  const world = env.game.world
   const i = (task.chunkIndex / world.sizeLevel) | 0
   const j = (task.chunkIndex % world.sizeLevel) | 0
 
