@@ -8,11 +8,14 @@ import {
   RequestType,
 } from '@game/delayed-computer/request'
 import { Result, ResultByRequestType } from '@game/delayed-computer/result'
-import { GameStateStorageInitializer, StorageSize } from '@game/storage'
+import { GameStatePieceDescription, GameStateStorageInitializer, StorageSize } from '@game/storage'
 
 const RESULT_RETENTION_TICKS = 20 * 60 * 2
 
 export const createDelayedComputerPiece = (init: GameStateStorageInitializer, getCurrentTick: () => number) => {
+  let write
+  const read = {}
+
   const { nextRequestId, pendingRequests, results } = init.prepareStorage({
     buffers: {
       nextRequestId: { type: Int32Array, size: StorageSize.One },
@@ -23,7 +26,7 @@ export const createDelayedComputerPiece = (init: GameStateStorageInitializer, ge
     },
   })
 
-  return {
+  UPDATE_ONLY: write = {
     request(request: PathRequest | ItemRequest | FoliageRequest | DropTileRequest): number {
       const id = ++nextRequestId[0]!
       pendingRequests.set(id, { ...request, id })
@@ -60,4 +63,6 @@ export const createDelayedComputerPiece = (init: GameStateStorageInitializer, ge
       }
     },
   }
+
+  return { read, write } satisfies GameStatePieceDescription<object, object>
 }
