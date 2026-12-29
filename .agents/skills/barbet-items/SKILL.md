@@ -4,7 +4,7 @@ description: >-
   Architecture, bit-packed storage layout, rendering pipelines, carry-style
   anchors, and runbook for ground items, multi-item tile stacks (up to 3), held
   items, and Steve pickup/place/drop behaviors in barbet/. Use whenever adding a
-  new ItemType/model/pile layout, editing GroundItemsIndex, ground-items,
+  new ItemType/model/pile layout, editing pieces/ground-items.ts, ground-items,
   steve-held-items, steve-attachments, or Steve item-interaction activities.
 ---
 
@@ -16,9 +16,9 @@ Ground items are **static per-tile world objects** (no despawn, freely walkable,
 
 - **Item Registry (`.2bc.json` single source of truth):**
   - `barbet/src/main/game-state/items/carry-style.ts` — `ItemCarryStyle` (`None`, `OneHand`, `TwoHands`, `Shoulder`, `SIZE`).
-  - `barbet/src/main/game-state/items/items.2bc.json` → `index.ts` — `ItemType` (`None = 0`, `<= 256` entries / `ItemType.SIZE <= 256` enforced by `MAX_ENCODABLE_ITEM_TYPES = 256` in `ground-items-index.ts`, `add-size: true`; never reorder persisted entries) + `getItemCarryStyle`, `getItemDisplayName`, `getGroundItemGeometry`, `getHeldItemGeometry`, `getGroundItemPileLayout`.
+  - `barbet/src/main/game-state/items/items.2bc.json` → `index.ts` — `ItemType` (`None = 0`, `<= 256` entries / `ItemType.SIZE <= 256` enforced under `if (DEBUG)` by `MAX_ENCODABLE_ITEM_TYPES = 256` in `pieces/ground-items.ts`, `add-size: true`; never reorder persisted entries) + `getItemCarryStyle`, `getItemDisplayName`, `getGroundItemGeometry`, `getHeldItemGeometry`, `getGroundItemPileLayout`.
 - **Game State & ECS:**
-  - `barbet/src/main/game-state/ground-items-index.ts` — `GroundItemsIndex` (`GameStatePiece`, `MAX_GROUND_ITEMS_PER_TILE = 3`), `COUNT_BYTES_PER_CHUNK`, `readPackedTileCount`/`writePackedTileCount`, `canPlaceGroundItemOnTile`.
+  - `barbet/src/main/game-state/pieces/ground-items.ts` — `createGroundItemsPiece`, `GroundItemsPieceReadonly`, `MAX_GROUND_ITEMS_PER_TILE = 3`, `COUNT_BYTES_PER_CHUNK`, `readPackedTileCount`/`writePackedTileCount`, `canPlaceGroundItemOnTile`.
   - `barbet/src/main/game-state/entities/stores/carried-item.ts` — `CarriedItemStore` (`Uint8Array` SAB on `Steve`; validates `0 <= type < ItemType.SIZE`; resets to `ItemType.None` on allocate & remove; no-ops for unsupported entity kinds).
   - `barbet/src/main/game-state/entities/activities/steve/{animations,item-interaction,pickup-item,place-item}.ts` — Carry clip selection, 4-way `canSteveReachTile` (`|Δh| <= 1`, both heights `> 0`), `ReachDown` (`8` ticks, transfers item in `perform` after the clip finishes), `resolveItemInteractionInterruption` (`Die` or `WalkingToTarget` → `AbortAndPassToParent`, else `Defer`), and `dropCarriedItemOnDeath` (current tile then Chebyshev rings `1..3`, clearing carried item even if all fail).
   - `barbet/src/main/game-state/entities/activities/steve/idle.ts` — Clamps `Shoulder`-carry idle glances to left yaw `[0, 0.22]` rad (`+Y` turns left/`-Z`, away from right shoulder `+Z`). Note `ChangeOccupation` currently has a TODO to drop carried items.
@@ -34,14 +34,14 @@ Ground items are **static per-tile world objects** (no despawn, freely walkable,
 
 ## Core Design Invariants
 
-1. **Bit-packed `GroundItemsIndex` (1.25 B/tile, chunk-major):**
-   - Tile index: `(chunkX * sizeLevel + chunkZ) * 1024 + withinChunkZ * 32 + withinChunkX`.
+1. **Bit-packed `groundItems` piece (`pieces/ground-items.ts`, 1.25 B/tile, chunk-major):**
+   - Tile index: `(chunkX * sizeLevel + chunkZ) * 1024 + withinChunkZ * 32 + withinChunkX` (via `storage.ts` `init` helpers).
    - `rawItemTypes: Uint8Array` (`1024` B/chunk) holds `ItemType` (`0..255`).
    - `rawItemCounts: Uint8Array` (`256` B/chunk) packs **4 tiles/byte**: `(packed[i >>> 2] >>> ((i & 3) << 1)) & 0b11` → `0..3`.
-   - Strict invariant (enforced on `setTileItems` & `deserialize`): `type === ItemType.None ⇔ count === 0`; `type !== ItemType.None ⇔ count ∈ {1, 2, 3}`.
-   - `chunkOccupiedCounts` counts **occupied tiles** (changes only on `0 ↔ 1`, not `1 ↔ 2 ↔ 3`); `chunkModificationIds` and `Uint32` `changeVersion` bump on every real type/count change.
-   - `fromReceived` returns a read-only view (`'updates are locked'` on writes); `[PASS]()` passes `arr['buffer']`; `[SERIALIZE]()` saves only `sizeLevel`, `rawItemTypes`, `rawItemCounts`.
-   - `canPlaceGroundItemOnTile` requires `groundItems.canPlaceItem`, terrain height `> 0`, and top block neither `Air` nor `Water`.
+   - Strict invariant (enforced on `setTileItems`): `type === ItemType.None ⇔ count === 0`; `type !== ItemType.None ⇔ count ∈ {1, 2, 3}`.
+   - `chunkOccupiedCounts` counts **occupied tiles** (changes only on `0 ↔ 1`, not `1 ↔ 2 ↔ 3`); `chunkModificationIds` and `Uint32` `globalChangeId` (exposed via `getLastChangeId()`) bump on every real type/count change.
+   - Buffer allocation, `UPDATE_ONLY:` write stripping, renderer passing, and serialization are handled automatically by `storage.ts` (all declared buffers are serialized).
+   - `canPlaceGroundItemOnTile` takes `(terrain: TerrainPieceReadonly, groundItems: GroundItemsPieceReadonly, ...)` and requires `groundItems.canPlaceItem`, terrain height `> 0`, and top block neither `Air` nor `Water`.
 2. **Ground vertex & picking encoding (`16 B/vertex`, unnormalized integers):**
    - `packedTile` (`uint`, 4B): `(tileX & 0x3fff) | ((tileZ & 0x3fff) << 14)` (coords `0..16383`).
    - `localPosition` (`3 × ushort`, 6B), `color` (`3 × ubyte`, 3B), `normal` (`3 × ubyte`, 3B).
@@ -73,5 +73,5 @@ Ground items are **static per-tile world objects** (no despawn, freely walkable,
    - Add `"#comment"`, `"@carry-style"`, `"display-name"`, `"@ground-geometry"`, `"@held-geometry"`, `"@ground-pile-layout"`.
    - Compile in isolated `/tmp` to `barbet/src/main/game-state/items/index.ts` and format (see `enum-compiler-2bc`).
 3. **Verify:**
-   - `prettier --check`, `tsc --noEmit`, 7-entrypoint debug & prod `mangleProps: /./` bundles (see `barbet-build-and-verify`; verify **0 B** `3d-stuff` in prod `main`/`update-worker`/`network-worker`/`multi-threaded` and held geometry dropped from prod `render-helper-worker`).
+   - `prettier --check`, `tsc --noEmit`, 8-entrypoint debug & prod `mangleProps: /./` bundles (see `barbet-build-and-verify`; verify **0 B** `3d-stuff` in prod `main`/`update-worker`/`network-worker`/`update-helper-worker`/`multi-threaded` and held geometry dropped from prod `render-helper-worker`).
    - Headless Node check: unit normals & CCW outward winding (`(e1 × e2) · n > 0`), 0 clamped vertices & `y >= 0` for counts `1..3` with variations ON, and FK hand contact + torso/head/leg clearance across all 4 locomotion clips of its `ItemCarryStyle`.
