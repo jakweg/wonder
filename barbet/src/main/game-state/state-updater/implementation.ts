@@ -41,13 +41,13 @@ const waitForStatusNotStopped = async (memory: Int32Array): Promise<Status> => {
   }
 }
 
-const executeSingleTick = async (
+const executeSingleTick = (
   memory: Int32Array,
   tickNumberToExecute: number,
-  func: (tick: number) => Promise<boolean>,
-): Promise<boolean> => {
+  func: (tick: number) => boolean,
+): boolean => {
   try {
-    const executedTick = await func(tickNumberToExecute)
+    const executedTick = func(tickNumberToExecute)
     if (executedTick) {
       Atomics.store(memory, BufferField.ExecutedTicksCounter, tickNumberToExecute)
       return true
@@ -65,7 +65,7 @@ const runSession = async (
   memory: Int32Array,
   getSavedPhaseTick: () => number,
   setSavedPhaseTick: (phaseTick: number) => void,
-  func: (tick: number) => Promise<boolean>,
+  func: (tick: number) => boolean,
 ) => {
   const initialStatus = Atomics.load(memory, BufferField.Status) as Status
   if (Status.RequestedStart !== initialStatus && Status.Running !== initialStatus) return
@@ -105,7 +105,7 @@ const runSession = async (
 
       // If a single tick boundary was just crossed right before the TPS change, commit it cleanly first
       if (phaseBefore >= executedBefore + 1 && phaseBefore < executedBefore + 2) {
-        await executeSingleTick(memory, executedBefore + 1, func)
+        executeSingleTick(memory, executedBefore + 1, func)
       }
 
       const nowAfterTransition = getSharedWallClockMs()
@@ -144,7 +144,7 @@ const runSession = async (
         if (Atomics.load(memory, BufferField.ExpectedTicksPerSecond) !== activeTps) break
 
         const tickNumberToExecute = currentTick + i + 1
-        const executedOk = await executeSingleTick(memory, tickNumberToExecute, func)
+        const executedOk = executeSingleTick(memory, tickNumberToExecute, func)
         if (!executedOk) {
           stalledOnTickQueue = true
           break
@@ -188,7 +188,7 @@ const loop = async (
   memory: Int32Array,
   getSavedPhaseTick: () => number,
   setSavedPhaseTick: (phaseTick: number) => void,
-  func: (tick: number) => Promise<boolean>,
+  func: (tick: number) => boolean,
 ) => {
   while (true) {
     const status = await waitForStatusNotStopped(memory)
@@ -211,7 +211,7 @@ const loop = async (
 }
 
 export const createNewStateUpdater = (
-  updatable: (gameActions: ScheduledAction[], updaterActions: UpdaterAction[]) => Promise<void>,
+  updatable: (gameActions: ScheduledAction[], updaterActions: UpdaterAction[]) => void,
   startFromTick: number,
   tickQueue: TickQueue,
 ): StateUpdaterImplementation => {
@@ -223,7 +223,7 @@ export const createNewStateUpdater = (
   let savedPhaseTick = startFromTick
   publishScheduleSnapshot(memory, startFromTick, getSharedWallClockMs(), 0)
 
-  const tryRun = async (tick: number): Promise<boolean> => {
+  const tryRun = (tick: number): boolean => {
     const actions = tickQueue.popActionsForTick(tick)
     if (actions !== undefined) {
       const updaterActions = actions
@@ -233,7 +233,7 @@ export const createNewStateUpdater = (
         .filter(e => e.type === TickQueueActionType.GameAction)
         .map(e => e.action) as ScheduledAction[]
 
-      await updatable(gameActions, updaterActions)
+      updatable(gameActions, updaterActions)
       if (updaterActions.length > 0) {
         for (const action of updaterActions) {
           switch (action.type) {

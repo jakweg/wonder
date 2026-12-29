@@ -8,7 +8,7 @@ import { newAnimationFrameCaller, newContextWrapper, newFramesLimiter } from '@3
 import { createWorldTerrainSnapshot, WorldTerrainSnapshot } from '@3d/world-terrain-snapshot'
 import { createGameStateForRenderer, GameState } from '@game'
 import { createStateUpdaterControllerFromReceived, STANDARD_GAME_TICK_RATE } from '@game/state-updater'
-import { gameMutexFrom, isInWorker } from '@utils/game-mutex'
+import { gameMutexFrom } from '@utils/game-mutex'
 import CONFIG from '@utils/persistence/observable-settings'
 import { DrawPhase } from '@utils/worker/debug-stats/draw-phase'
 import { RenderDebugDataCollector, SharedRenderStats } from '@utils/worker/debug-stats/render'
@@ -113,7 +113,7 @@ export const createRenderingSession = async (args: RenderingSessionStartArgs) =>
   let lastTrueRenderedTick = -1
   let consecutiveMutexTimeouts = 0
 
-  const performRender = async (elapsedSeconds: number, secondsSinceFirstRender: number) => {
+  const performRender = (elapsedSeconds: number, secondsSinceFirstRender: number) => {
     stats.frames.frameStarted()
     stats.timeMeter.beginSession(DrawPhase.LockMutex)
 
@@ -123,7 +123,7 @@ export const createRenderingSession = async (args: RenderingSessionStartArgs) =>
 
     if (forceWorldSync || intEstimation > lastTrueRenderedTick) {
       const timeoutMs = consecutiveMutexTimeouts ** 2 * 2 + 1 // keep at least 1ms timeout for acquire
-      const acquired = isInWorker ? mutex.tryEnterForRender(timeoutMs) : await mutex.tryEnterForRenderAsync(timeoutMs)
+      const acquired = mutex.tryEnterForRender(timeoutMs)
       gameTickValue = gameTickEstimation()
 
       if (acquired) {

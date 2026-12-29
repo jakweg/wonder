@@ -1,6 +1,6 @@
 import { Engine } from '@game/delayed-computer'
 import { createEntityActivitiesRunner } from '@game/entities/activities/runner'
-import { createEntityStore, GeneralEntityStore, INTERNAL_REMOVE_MARKED_ENTITIES } from '@game/entities/store'
+import { createEntityStore, INTERNAL_REMOVE_MARKED_ENTITIES } from '@game/entities/store'
 import { PASS, SERIALIZE } from '@game/game-state-piece'
 import { createDelayedComputerPiece } from '@game/pieces/delayed-computer'
 import { createFoliagePiece } from '@game/pieces/foliage'
@@ -13,7 +13,7 @@ import { createWorldPiece } from '@game/pieces/world'
 import { execute, ScheduledAction } from '@game/scheduled-actions'
 import { createGameStateStorageFactory, GameStatePieceDescription, MergedPiece, Unpack } from '@game/storage'
 import { WorldSizeLevel } from '@game/world/size'
-import { GameMutex, isInWorker } from '@utils/game-mutex'
+import { GameMutex } from '@utils/game-mutex'
 import { UpdateDebugDataCollector } from '@utils/worker/debug-stats/update'
 import { UpdatePhase } from '@utils/worker/debug-stats/update-phase'
 
@@ -64,15 +64,14 @@ export const createGameState = <RO extends boolean>(readonly: RO, options: GameS
   const tileReservations = mergePiece(readonly, createTileReservationsPiece(init, rawMetaData.read.getCurrentTick))
   const entities = createEntityStore(readonly, entityInitOptions)
   const seededRandom = mergePiece(readonly, createSeededRandomPiece(init))
-  const rawDelayedComputer = createDelayedComputerPiece(init, rawMetaData.read.getCurrentTick)
-  const delayedComputer = mergePiece(readonly, rawDelayedComputer)
+  const delayedComputer = mergePiece(readonly, createDelayedComputerPiece(init, rawMetaData.read.getCurrentTick))
 
-  let ioWrite
+  let writeMethods
   UPDATE_ONLY: {
     const activitiesRunner = createEntityActivitiesRunner()
     let isRunningLogic = false
 
-    ioWrite = {
+    writeMethods = {
       passForRenderer() {
         return {
           storage: init[PASS](),
@@ -85,43 +84,44 @@ export const createGameState = <RO extends boolean>(readonly: RO, options: GameS
           'entities': entities[SERIALIZE](),
         }
       },
-      async advanceActivities(
+      advanceActivities(
         additionalActions: ScheduledAction[],
         stats: UpdateDebugDataCollector,
         mutex: GameMutex,
         delayedComputerEngine: Engine,
-      ): Promise<void> {
+      ): void {
         if (isRunningLogic) throw new Error()
         isRunningLogic = true
         stats.beginTick()
 
-        if (isInWorker) mutex.enterForUpdate()
-        else await mutex.enterForUpdateAsync()
+        const fullState = state as NewGameState
+        mutex.enterForUpdate()
+        try {
+          fullState.metaData.advanceTick()
 
-        rawMetaData.write.advanceTick()
+          stats.timeMeter.nowStart(UpdatePhase.ScheduledActions)
+          for (const action of additionalActions) {
+            execute(action, fullState)
+          }
 
-        stats.timeMeter.nowStart(UpdatePhase.ScheduledActions)
-        for (const action of additionalActions) {
-          execute(action, state as NewGameState)
+          stats.timeMeter.nowStart(UpdatePhase.EntityActivities)
+          activitiesRunner.advanceActivities(fullState)
+          fullState.entities[INTERNAL_REMOVE_MARKED_ENTITIES]()
+        } finally {
+          mutex.exitUpdate()
+          isRunningLogic = false
         }
 
-        stats.timeMeter.nowStart(UpdatePhase.EntityActivities)
-        activitiesRunner.advanceActivities(state as NewGameState)
-        ;(entities as GeneralEntityStore)[INTERNAL_REMOVE_MARKED_ENTITIES]()
-
-        mutex.exitUpdate()
-        isRunningLogic = false
-
         stats.timeMeter.nowStart(UpdatePhase.DelayedComputer)
-        const pending = rawDelayedComputer.write.drainPendingRequests()
+        const pending = fullState.delayedComputer.drainPendingRequests()
         if (pending.length > 0) {
-          rawDelayedComputer.write.storeResults(delayedComputerEngine.process(pending))
+          fullState.delayedComputer.storeResults(delayedComputerEngine.process(pending))
         }
       },
     }
   }
 
-  const io = mergePiece(readonly, { read: {}, write: ioWrite })
+  const write = mergePiece(readonly, { read: {}, write: writeMethods })
 
   const state = Object.freeze({
     metaData,
@@ -136,7 +136,7 @@ export const createGameState = <RO extends boolean>(readonly: RO, options: GameS
     get currentTick(): number {
       return rawMetaData.read.getCurrentTick()
     },
-    ...io,
+    ...write,
   })
 
   return state

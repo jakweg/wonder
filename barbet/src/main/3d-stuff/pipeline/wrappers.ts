@@ -584,18 +584,18 @@ export const waitForAllGPUOperationsToFinish = async (gl: WebGL2RenderingContext
 
 export const newAnimationFrameCaller = (
   shouldRender: (elapsedSeconds: number) => boolean,
-  actualRender: (elapsedSeconds: number, secondsSinceFirstRender: number) => Promise<void>,
+  actualRender: (elapsedSeconds: number, secondsSinceFirstRender: number) => void,
 ) => {
   let nextFrameRequest = 0
   let firstFrameTime = 0
   let lastFrameTime = 0
 
-  const internalRenderFunction = async () => {
+  const internalRenderFunction = () => {
     const now = performance.now()
     const elapsedSeconds = (now - lastFrameTime) / 1000
 
     if (shouldRender(elapsedSeconds) === true) {
-      await actualRender(elapsedSeconds, (now - firstFrameTime) / 1000)
+      actualRender(elapsedSeconds, (now - firstFrameTime) / 1000)
       lastFrameTime = now
     }
 

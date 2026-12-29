@@ -4,7 +4,7 @@ import { createSingleThreadedEngine, Engine } from '@game/delayed-computer'
 import { createNewStateUpdater, createStateUpdaterControllerFromReceived, StateUpdater } from '@game/state-updater'
 import { loadGameFromArgs } from '@game/world/world-loader'
 import { performGameSave, SaveGameArguments, SaveGameResult } from '@game/world/world-saver'
-import { createNewGameMutex } from '@utils/game-mutex'
+import { createNoopGameMutex } from '@utils/game-mutex'
 import CONFIG from '@utils/persistence/observable-settings'
 import { setCameraBuffer } from '@utils/persistence/serializable-settings'
 import { createRenderDebugStats } from '@utils/worker/debug-stats/render'
@@ -55,7 +55,7 @@ export const bind = (args: ConnectArguments): EnvironmentConnection => {
         unsubscribeShowGraphs()
       }
 
-      const mutex = createNewGameMutex()
+      const mutex = createNoopGameMutex()
 
       game = await loadGameFromArgs(gameArgs, stats)
       delayedComputerEngine = createSingleThreadedEngine()
@@ -67,8 +67,8 @@ export const bind = (args: ConnectArguments): EnvironmentConnection => {
       tickQueue = TickQueue.createEmpty()
 
       const updaterInstance = createNewStateUpdater(
-        async gameActions => {
-          await game!.advanceActivities(gameActions, stats, mutex, delayedComputerEngine!)
+        gameActions => {
+          game!.advanceActivities(gameActions, stats, mutex, delayedComputerEngine!)
           const currentTick = game!.currentTick
           gameListeners?.onTickCompleted(currentTick)
           stats.timeMeter.nowStart(UpdatePhase.StateQueries)

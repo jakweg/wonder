@@ -59,8 +59,8 @@ const functions = bind({
     tickQueue = TickQueue.createEmpty()
 
     stateUpdater = createNewStateUpdater(
-      async (gameActions, updaterActions) => {
-        await gameState!.advanceActivities(gameActions, stats, mutex!, delayedComputerEngine!)
+      (gameActions, updaterActions) => {
+        gameState!.advanceActivities(gameActions, stats, mutex!, delayedComputerEngine!)
 
         const currentTick = gameState!.currentTick
 
