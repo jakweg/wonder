@@ -5,13 +5,18 @@ import { PASS, SERIALIZE } from '@game/game-state-piece'
 import { createDelayedComputerPiece } from '@game/pieces/delayed-computer'
 import { createFoliagePiece } from '@game/pieces/foliage'
 import { createGroundItemsPiece } from '@game/pieces/ground-items'
-import { createMetaDataPiece } from '@game/pieces/meta-data'
 import { createSeededRandomPiece } from '@game/pieces/seeded-random'
+import { createTerrainPiece } from '@game/pieces/terrain'
 import { createTileMetaDataPiece } from '@game/pieces/tile-meta-data'
 import { createTileReservationsPiece } from '@game/pieces/tile-reservations'
-import { createTerrainPiece } from '@game/pieces/terrain'
 import { execute, ScheduledAction } from '@game/scheduled-actions'
-import { createGameStateStorageFactory, GameStatePieceDescription, MergedPiece, Unpack } from '@game/storage'
+import {
+  createGameStateStorageFactory,
+  GameStatePieceDescription,
+  MergedPiece,
+  StorageSize,
+  Unpack,
+} from '@game/storage'
 import { WorldSizeLevel } from '@game/world/size'
 import { GameMutex } from '@utils/game-mutex'
 import { UpdateDebugDataCollector } from '@utils/worker/debug-stats/update'
@@ -55,16 +60,21 @@ export const createGameState = <RO extends boolean>(readonly: RO, options: GameS
 
   const init = createGameStateStorageFactory(storageInitOptions)
 
-  const rawMetaData = createMetaDataPiece(init)
-  const metaData = mergePiece(readonly, rawMetaData)
+  const { currentTick: currentTickBuffer } = init.prepareStorage({
+    buffers: {
+      currentTick: { type: Int32Array, size: StorageSize.One },
+    },
+  })
+  const getCurrentTick = (): number => currentTickBuffer[0]!
+
   const terrain = mergePiece(readonly, createTerrainPiece(init))
   const groundItems = mergePiece(readonly, createGroundItemsPiece(init))
   const foliage = mergePiece(readonly, createFoliagePiece(init))
   const tileMetaDataIndex = mergePiece(readonly, createTileMetaDataPiece(init))
-  const tileReservations = mergePiece(readonly, createTileReservationsPiece(init, rawMetaData.read.getCurrentTick))
+  const tileReservations = mergePiece(readonly, createTileReservationsPiece(init, getCurrentTick))
   const entities = createEntityStore(readonly, entityInitOptions)
   const seededRandom = mergePiece(readonly, createSeededRandomPiece(init))
-  const delayedComputer = mergePiece(readonly, createDelayedComputerPiece(init, rawMetaData.read.getCurrentTick))
+  const delayedComputer = mergePiece(readonly, createDelayedComputerPiece(init, getCurrentTick))
 
   let writeMethods
   UPDATE_ONLY: {
@@ -97,7 +107,7 @@ export const createGameState = <RO extends boolean>(readonly: RO, options: GameS
         const fullState = state as GameStateImplementation
         mutex.enterForUpdate()
         try {
-          fullState.metaData.advanceTick()
+          currentTickBuffer[0]!++
 
           stats.timeMeter.nowStart(UpdatePhase.ScheduledActions)
           for (const action of additionalActions) {
@@ -124,7 +134,6 @@ export const createGameState = <RO extends boolean>(readonly: RO, options: GameS
   const write = mergePiece(readonly, { read: {}, write: writeMethods })
 
   const state = Object.freeze({
-    metaData,
     terrain,
     groundItems,
     foliage,
@@ -134,7 +143,7 @@ export const createGameState = <RO extends boolean>(readonly: RO, options: GameS
     seededRandom,
     delayedComputer,
     get currentTick(): number {
-      return rawMetaData.read.getCurrentTick()
+      return currentTickBuffer[0]!
     },
     ...write,
   })

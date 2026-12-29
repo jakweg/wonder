@@ -34,7 +34,7 @@ export const createWorldTerrainSnapshot = (sizeLevel: WorldSizeLevel): WorldTerr
       return lastWorldChangeId
     },
     syncFromGameWithMutexHeld(game: GameState): boolean {
-      const worldChangeId = game.metaData.getLastWorldChange()
+      const worldChangeId = game.terrain.getLastChangeId()
       if (worldChangeId === lastWorldChangeId) {
         return false
       }

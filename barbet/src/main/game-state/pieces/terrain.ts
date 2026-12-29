@@ -3,11 +3,12 @@ import { BlockId } from '@game/world/block'
 
 export const createTerrainPiece = (init: GameStateStorageInitializer) => {
   let read, write
-  const { rawBlockData, rawHeightData, chunkModificationIds } = init.prepareStorage({
+  const { rawBlockData, rawHeightData, chunkModificationIds, globalChangeId } = init.prepareStorage({
     buffers: {
       rawBlockData: { type: Uint8Array, size: StorageSize.OnePerTile },
       rawHeightData: { type: Uint8ClampedArray, size: StorageSize.OnePerTile },
       chunkModificationIds: { type: Uint16Array, size: StorageSize.OnePerChunk },
+      globalChangeId: { type: Uint32Array, size: StorageSize.One },
     },
   })
 
@@ -24,6 +25,9 @@ export const createTerrainPiece = (init: GameStateStorageInitializer) => {
     rawBlockData,
     rawHeightData,
     chunkModificationIds,
+    getLastChangeId(): number {
+      return globalChangeId[0]!
+    },
     getBlock_unsafe,
     getBlock_safe(x: number, z: number): BlockId {
       init.validateCoords(x, z)
@@ -46,6 +50,7 @@ export const createTerrainPiece = (init: GameStateStorageInitializer) => {
       chunkModificationIds[init.calculateChunkIndex_unsafe(x - 1, z - 1)]!++
       chunkModificationIds[init.calculateChunkIndex_unsafe(x + 1, z + 1)]!++
       chunkModificationIds[init.calculateChunkIndex_unsafe(x + 1, z - 1)]!++
+      globalChangeId[0]!++
     }
 
     const setBlock_unsafe = (x: number, z: number, block: BlockId): void => {
