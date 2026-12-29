@@ -5,9 +5,7 @@ import { SteveAnimationId } from '@game/entities/stores/steve-animation-id'
 import { FoliageType } from '@game/foliage'
 import { ItemType } from '@game/items'
 
-export { onAbort } from '@game/entities/activities/defaults'
-
-export const { tryPush, perform, onChildFinished, onInterruption } = /* @__PURE__ */ createMultiSwingExtractActivity({
+export const activity = /* @__PURE__ */ createMultiSwingExtractActivity({
   activityId: ActivityId.Steve_DigClay,
   foliageType: FoliageType.Clay,
   itemType: ItemType.Clay,

@@ -5,9 +5,7 @@ import { OccupationType } from '@game/entities/occupations'
 import { FoliageType } from '@game/foliage'
 import { ItemType } from '@game/items'
 
-export { onAbort, onInterruptionPassToParent as onInterruption } from '@game/entities/activities/defaults'
-
-export const { push, perform, onChildFinished } = /* @__PURE__ */ createFoliageExtractorJob({
+export const job = /* @__PURE__ */ createFoliageExtractorJob({
   occupation: OccupationType.GathererMushroom,
   activityId: ActivityId.OccupationJob_GathererMushroom,
   foliageType: FoliageType.Mushroom,

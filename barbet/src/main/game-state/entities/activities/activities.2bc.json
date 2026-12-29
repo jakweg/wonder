@@ -212,37 +212,37 @@
         "CrushStone": {
           "@perform": {
             "from": "crush-stone",
-            "property": "perform"
+            "property": "activity.perform"
           },
           "@onInterruption": {
             "from": "crush-stone",
-            "property": "onInterruption"
+            "property": "activity.onInterruption"
           },
           "@onChildFinished": {
             "from": "crush-stone",
-            "property": "onChildFinished"
+            "property": "activity.onChildFinished"
           },
           "@onAbort": {
             "from": "crush-stone",
-            "property": "onAbort"
+            "property": "activity.onAbort"
           }
         },
         "DigClay": {
           "@perform": {
             "from": "dig-clay",
-            "property": "perform"
+            "property": "activity.perform"
           },
           "@onInterruption": {
             "from": "dig-clay",
-            "property": "onInterruption"
+            "property": "activity.onInterruption"
           },
           "@onChildFinished": {
             "from": "dig-clay",
-            "property": "onChildFinished"
+            "property": "activity.onChildFinished"
           },
           "@onAbort": {
             "from": "dig-clay",
-            "property": "onAbort"
+            "property": "activity.onAbort"
           }
         }
       }
@@ -253,55 +253,55 @@
         "GathererMushroom": {
           "@perform": {
             "from": "gatherer-mushroom",
-            "property": "perform"
+            "property": "job.perform"
           },
           "@onInterruption": {
             "from": "gatherer-mushroom",
-            "property": "onInterruption"
+            "property": "job.onInterruption"
           },
           "@onChildFinished": {
             "from": "gatherer-mushroom",
-            "property": "onChildFinished"
+            "property": "job.onChildFinished"
           },
           "@onAbort": {
             "from": "gatherer-mushroom",
-            "property": "onAbort"
+            "property": "job.onAbort"
           }
         },
         "ExtractorStone": {
           "@perform": {
             "from": "extractor-stone",
-            "property": "perform"
+            "property": "job.perform"
           },
           "@onInterruption": {
             "from": "extractor-stone",
-            "property": "onInterruption"
+            "property": "job.onInterruption"
           },
           "@onChildFinished": {
             "from": "extractor-stone",
-            "property": "onChildFinished"
+            "property": "job.onChildFinished"
           },
           "@onAbort": {
             "from": "extractor-stone",
-            "property": "onAbort"
+            "property": "job.onAbort"
           }
         },
         "ExtractorClay": {
           "@perform": {
             "from": "extractor-clay",
-            "property": "perform"
+            "property": "job.perform"
           },
           "@onInterruption": {
             "from": "extractor-clay",
-            "property": "onInterruption"
+            "property": "job.onInterruption"
           },
           "@onChildFinished": {
             "from": "extractor-clay",
-            "property": "onChildFinished"
+            "property": "job.onChildFinished"
           },
           "@onAbort": {
             "from": "extractor-clay",
-            "property": "onAbort"
+            "property": "job.onAbort"
           }
         }
       }

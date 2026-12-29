@@ -1,5 +1,6 @@
 import { GameStateImplementation } from '@game'
 import { ActivityId } from '@game/entities/activities'
+import { onAbort } from '@game/entities/activities/defaults'
 import { finishActivity } from '@game/entities/activities/runner'
 import {
   beginFacingTargetAnimation,
@@ -146,5 +147,5 @@ export function createMultiSwingExtractActivity(config: MultiSwingExtractConfig)
     return InterruptionResolution.Defer
   }
 
-  return { tryPush, perform, onChildFinished, onInterruption }
+  return { tryPush, perform, onChildFinished, onInterruption, onAbort }
 }

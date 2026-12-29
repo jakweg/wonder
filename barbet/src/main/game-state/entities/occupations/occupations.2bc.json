@@ -26,7 +26,7 @@
       },
       "@push-activity": {
         "from": "@game/entities/activities/steve/occupations/gatherer-mushroom",
-        "property": "push"
+        "property": "job.push"
       }
     },
     "ExtractorStone": {
@@ -39,7 +39,7 @@
       },
       "@push-activity": {
         "from": "@game/entities/activities/steve/occupations/extractor-stone",
-        "property": "push"
+        "property": "job.push"
       }
     },
     "ExtractorClay": {
@@ -52,7 +52,7 @@
       },
       "@push-activity": {
         "from": "@game/entities/activities/steve/occupations/extractor-clay",
-        "property": "push"
+        "property": "job.push"
       }
     }
   },

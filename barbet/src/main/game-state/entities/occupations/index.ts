@@ -68,11 +68,11 @@ export const getOccupationPushActivity = (value: OccupationType) => {
     case OccupationType.None:
       return imported_game_entities_activities_defaults_1.NO_ACTIVITY_PUSH
     case OccupationType.GathererMushroom:
-      return imported_game_entities_activities_steve_occupations_gatherer_mushroom_2.push
+      return imported_game_entities_activities_steve_occupations_gatherer_mushroom_2.job.push
     case OccupationType.ExtractorStone:
-      return imported_game_entities_activities_steve_occupations_extractor_stone_3.push
+      return imported_game_entities_activities_steve_occupations_extractor_stone_3.job.push
     case OccupationType.ExtractorClay:
-      return imported_game_entities_activities_steve_occupations_extractor_clay_4.push
+      return imported_game_entities_activities_steve_occupations_extractor_clay_4.job.push
     default:
       throw new Error()
   }

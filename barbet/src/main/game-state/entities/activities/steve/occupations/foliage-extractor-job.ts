@@ -2,6 +2,7 @@ import { GameStateImplementation } from '@game'
 import { TASK_COMPUTATION_PENDING } from '@game/pieces/delayed-computer'
 import { RequestType } from '@game/delayed-computer/request'
 import { ActivityId } from '@game/entities/activities'
+import { onAbort, onInterruptionPassToParent } from '@game/entities/activities/defaults'
 import { finishActivity } from '@game/entities/activities/runner'
 import { selectSteveIdleAnimation } from '@game/entities/activities/steve/animations'
 import {
@@ -54,7 +55,7 @@ const enterIdleCooldown = (game: GameStateImplementation, self: EntityId, state:
   game.entities.setWakeTick(self, (game.currentTick + sleepTicks) >>> 0)
 }
 
-export const createFoliageExtractorJob = (config: FoliageExtractorJobConfig) => {
+export function createFoliageExtractorJob(config: FoliageExtractorJobConfig) {
   const {
     occupation,
     activityId,
@@ -223,5 +224,5 @@ export const createFoliageExtractorJob = (config: FoliageExtractorJobConfig) => 
     decideNextStep(game, self, state)
   }
 
-  return { push, perform, onChildFinished }
+  return { push, perform, onChildFinished, onAbort, onInterruption: onInterruptionPassToParent }
 }

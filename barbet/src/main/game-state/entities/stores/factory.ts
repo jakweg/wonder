@@ -1,6 +1,6 @@
-import GameStatePiece, { PASS, SERIALIZE } from '@game/game-state-piece'
 import EntityId, { entityId_extractIndex, entityId_extractKind } from '@game/entities/id'
 import { EntityKind, getMaxEntitiesByKind } from '@game/entities/kind'
+import GameStatePiece, { PASS, SERIALIZE } from '@game/game-state-piece'
 import { decodeArray, encodeArray } from '@utils/persistence/serializers'
 import { createNewBuffer } from '@utils/shared-memory'
 
@@ -131,12 +131,14 @@ export const createEntitiesStorageFactory = (
   let incomingMaps: [EntityId, unknown][][] = []
   if (options?.rendererReceived) {
     incomingBuffers = [...options.rendererReceived.buffers]
-  } else if (options?.serializedState) {
-    incomingBuffers = options.serializedState['buffers'].map(
-      (b: any) => decodeArray(b, true, Uint8Array)['buffer'] as unknown as SharedArrayBuffer,
-    )
-    if (Array.isArray(options.serializedState['maps'])) {
-      incomingMaps = [...options.serializedState['maps']]
+  } else {
+    UPDATE_ONLY: if (options?.serializedState) {
+      incomingBuffers = options.serializedState['buffers'].map(
+        (b: any) => decodeArray(b, true, Uint8Array)['buffer'] as unknown as SharedArrayBuffer,
+      )
+      if (Array.isArray(options.serializedState['maps'])) {
+        incomingMaps = [...options.serializedState['maps']]
+      }
     }
   }
 
@@ -150,9 +152,11 @@ export const createEntitiesStorageFactory = (
       }
     },
     [SERIALIZE]() {
-      return {
-        'buffers': ownedBuffers.map(b => encodeArray(new Uint8Array(b))),
-        'maps': ownedMaps.map(entry => entry.serialize()),
+      UPDATE_ONLY: {
+        return {
+          'buffers': ownedBuffers.map(b => encodeArray(new Uint8Array(b))),
+          'maps': ownedMaps.map(entry => entry.serialize()),
+        }
       }
     },
     prepareStorage(options) {
@@ -186,7 +190,10 @@ export const createEntitiesStorageFactory = (
           const bytesSize = value.internalType['BYTES_PER_ELEMENT'] * value.fieldsPerEntity * offsets[EntityKind.SIZE]
           let internalBuffer = incomingBuffers.shift()
           if (!internalBuffer) {
-            internalBuffer = createNewBuffer(bytesSize)
+            UPDATE_ONLY: {
+              internalBuffer = createNewBuffer(bytesSize)
+            }
+            if (!internalBuffer) throw new Error(`Missing buffer of ${bytesSize} bytes`)
           } else if (internalBuffer.byteLength !== bytesSize) {
             throw new Error(`Expected buffer of ${bytesSize} bytes, got ${internalBuffer.byteLength}`)
           }
@@ -207,46 +214,48 @@ export const createEntitiesStorageFactory = (
         if (storage[key] !== undefined) {
           throw new Error(`Duplicate storage key "${key}" in dataBuffers and dataMaps`)
         }
-        const spec = value_ as DataMapSpec<unknown> & { encode: any; decode: any }
-        if (Boolean(spec.encode) !== Boolean(spec.decode)) {
-          throw new Error(`Data map "${key}" must provide both encode and decode, or neither`)
-        }
-
-        if (isRenderer) {
-          storage[key] = Symbol('not supported in renderer')
-          continue
-        }
-
-        const map = new Map<EntityId, unknown>()
-        const incomingEntries = incomingMaps.shift()
-        if (incomingEntries) {
-          for (const [rawEntityId, rawValue] of incomingEntries) {
-            const entityId = rawEntityId as EntityId
-            const kind = entityId_extractKind(entityId)
-            if (!isKindSupported(kind)) {
-              throw new Error(`Kind ${kind} not supported in this data store`)
-            }
-            const decodedValue = spec.decode ? spec.decode(rawValue) : rawValue
-            map.set(entityId, decodedValue)
+        UPDATE_ONLY: {
+          const spec = value_ as DataMapSpec<unknown> & { encode: any; decode: any }
+          if (Boolean(spec.encode) !== Boolean(spec.decode)) {
+            throw new Error(`Data map "${key}" must provide both encode and decode, or neither`)
           }
-        }
 
-        ownedMaps.push({
-          serialize() {
-            const entries: [EntityId, unknown][] = []
-            for (const [entityId, value] of map.entries()) {
-              const encodedValue = spec.encode
-                ? spec.encode(value)
-                : value === undefined
-                  ? undefined
-                  : JSON.parse(JSON.stringify(value))
-              entries.push([entityId, encodedValue])
+          if (isRenderer) {
+            storage[key] = Symbol('not supported in renderer')
+            continue
+          }
+
+          const map = new Map<EntityId, unknown>()
+          const incomingEntries = incomingMaps.shift()
+          if (incomingEntries) {
+            for (const [rawEntityId, rawValue] of incomingEntries) {
+              const entityId = rawEntityId as EntityId
+              const kind = entityId_extractKind(entityId)
+              if (!isKindSupported(kind)) {
+                throw new Error(`Kind ${kind} not supported in this data store`)
+              }
+              const decodedValue = spec.decode ? spec.decode(rawValue) : rawValue
+              map.set(entityId, decodedValue)
             }
-            return entries
-          },
-        })
+          }
 
-        storage[key] = map
+          ownedMaps.push({
+            serialize() {
+              const entries: [EntityId, unknown][] = []
+              for (const [entityId, value] of map.entries()) {
+                const encodedValue = spec.encode
+                  ? spec.encode(value)
+                  : value === undefined
+                    ? undefined
+                    : JSON.parse(JSON.stringify(value))
+                entries.push([entityId, encodedValue])
+              }
+              return entries
+            },
+          })
+
+          storage[key] = map
+        }
       }
 
       return {
