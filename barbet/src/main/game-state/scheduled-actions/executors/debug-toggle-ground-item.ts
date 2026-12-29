@@ -16,7 +16,7 @@ export const execute = (action: Action, game: GameStateImplementation): void => 
 
   if (currentItem === ItemType.None) {
     const firstItem = (ItemType.None + 1) as ItemType
-    if (firstItem < ItemType.SIZE && canPlaceGroundItemOnTile(game.world, game.groundItems, x, z, firstItem)) {
+    if (firstItem < ItemType.SIZE && canPlaceGroundItemOnTile(game.terrain, game.groundItems, x, z, firstItem)) {
       game.groundItems.tryPlaceItem(x, z, firstItem)
     }
     return

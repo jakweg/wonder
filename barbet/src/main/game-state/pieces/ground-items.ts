@@ -1,5 +1,5 @@
 import { ItemType } from '@game/items'
-import { WorldPieceReadonly } from '@game/pieces/world'
+import { TerrainPieceReadonly } from '@game/pieces/terrain'
 import { GameStatePieceDescription, GameStateStorageInitializer, MergedPiece, StorageSize } from '@game/storage'
 import { BlockId } from '@game/world/block'
 import { TILES_PER_CHUNK } from '@game/world/size'
@@ -171,7 +171,7 @@ export const createGroundItemsPiece = (init: GameStateStorageInitializer) => {
 export type GroundItemsPieceReadonly = MergedPiece<true, ReturnType<typeof createGroundItemsPiece>>
 
 export const canPlaceGroundItemOnTile = (
-  world: WorldPieceReadonly,
+  terrain: TerrainPieceReadonly,
   groundItems: GroundItemsPieceReadonly,
   x: number,
   z: number,
@@ -179,9 +179,9 @@ export const canPlaceGroundItemOnTile = (
 ): boolean => {
   if (!groundItems.canPlaceItem(x, z, type)) return false
 
-  const height = world.getHighestBlockHeight_orElse(x, z, -1)
+  const height = terrain.getHighestBlockHeight_orElse(x, z, -1)
   if (height <= 0) return false
 
-  const block = world.getBlock_unsafe(x, z)
+  const block = terrain.getBlock_unsafe(x, z)
   return block !== BlockId.Air && block !== BlockId.Water
 }

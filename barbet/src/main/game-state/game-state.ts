@@ -9,7 +9,7 @@ import { createMetaDataPiece } from '@game/pieces/meta-data'
 import { createSeededRandomPiece } from '@game/pieces/seeded-random'
 import { createTileMetaDataPiece } from '@game/pieces/tile-meta-data'
 import { createTileReservationsPiece } from '@game/pieces/tile-reservations'
-import { createWorldPiece } from '@game/pieces/world'
+import { createTerrainPiece } from '@game/pieces/terrain'
 import { execute, ScheduledAction } from '@game/scheduled-actions'
 import { createGameStateStorageFactory, GameStatePieceDescription, MergedPiece, Unpack } from '@game/storage'
 import { WorldSizeLevel } from '@game/world/size'
@@ -57,7 +57,7 @@ export const createGameState = <RO extends boolean>(readonly: RO, options: GameS
 
   const rawMetaData = createMetaDataPiece(init)
   const metaData = mergePiece(readonly, rawMetaData)
-  const world = mergePiece(readonly, createWorldPiece(init))
+  const terrain = mergePiece(readonly, createTerrainPiece(init))
   const groundItems = mergePiece(readonly, createGroundItemsPiece(init))
   const foliage = mergePiece(readonly, createFoliagePiece(init))
   const tileMetaDataIndex = mergePiece(readonly, createTileMetaDataPiece(init))
@@ -125,7 +125,7 @@ export const createGameState = <RO extends boolean>(readonly: RO, options: GameS
 
   const state = Object.freeze({
     metaData,
-    world,
+    terrain,
     groundItems,
     foliage,
     tileMetaDataIndex,

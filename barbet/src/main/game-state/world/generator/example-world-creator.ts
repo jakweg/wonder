@@ -22,7 +22,7 @@ import {
 } from '@game/entities/stores/steve-metadata'
 import { canPlaceFoliageOnTile, FoliagePieceReadonly, isTerrainValidForFoliage } from '@game/pieces/foliage'
 import { MAX_GROUND_ITEMS_PER_TILE } from '@game/pieces/ground-items'
-import { WorldPieceReadonly } from '@game/pieces/world'
+import { TerrainPieceReadonly } from '@game/pieces/terrain'
 import { GENERIC_CHUNK_SIZE } from '@game/world/size'
 import { makeNoise2D } from '@seampan/noise/2d'
 import fillTerrain from '@sync-operations/fill-terrain'
@@ -44,12 +44,12 @@ const spawnSteveEntity = (
     occupation?: OccupationType
   },
 ): void => {
-  const blocksPerAxis = game.world.sizeLevel * GENERIC_CHUNK_SIZE
+  const blocksPerAxis = game.terrain.sizeLevel * GENERIC_CHUNK_SIZE
   if (options.x < 0 || options.x >= blocksPerAxis || options.z < 0 || options.z >= blocksPerAxis) return
 
-  const block = game.world.getBlock_unsafe(options.x, options.z)
+  const block = game.terrain.getBlock_unsafe(options.x, options.z)
   if (block === BlockId.Air || block === BlockId.Water) return
-  if (game.world.getHighestBlockHeight_unsafe(options.x, options.z) <= 0) return
+  if (game.terrain.getHighestBlockHeight_unsafe(options.x, options.z) <= 0) return
 
   const entityId = game.entities.spawnNewEntitySync(EntityKind.Steve)
   if (entityId === INVALID_ENTITY_ID) {
@@ -76,9 +76,9 @@ const spawnSlimeEntity = (
     facing?: Direction
   },
 ): void => {
-  const blocksPerAxis = game.world.sizeLevel * GENERIC_CHUNK_SIZE
+  const blocksPerAxis = game.terrain.sizeLevel * GENERIC_CHUNK_SIZE
   if (options.x < 0 || options.x >= blocksPerAxis || options.z < 0 || options.z >= blocksPerAxis) return
-  if (game.world.getHighestBlockHeight_unsafe(options.x, options.z) <= 0) return
+  if (game.terrain.getHighestBlockHeight_unsafe(options.x, options.z) <= 0) return
 
   const entityId = game.entities.spawnNewEntitySync(EntityKind.Slime)
   if (entityId === INVALID_ENTITY_ID) {
@@ -122,9 +122,9 @@ const placeFoliageStages = (
 }
 
 const placeDebugFeatures = (game: GameStateImplementation) => {
-  const { world, groundItems, foliage } = game
+  const { terrain, groundItems, foliage } = game
 
-  const blocksPerAxis = world.sizeLevel * GENERIC_CHUNK_SIZE
+  const blocksPerAxis = terrain.sizeLevel * GENERIC_CHUNK_SIZE
 
   fillTerrain({
     game,
@@ -181,23 +181,23 @@ const placeDebugFeatures = (game: GameStateImplementation) => {
     sz: 4,
   })
 
-  game.world.setHeight_unsafe(10, 10, 2)
-  game.world.setHeight_unsafe(11, 10, 3)
-  game.world.setHeight_unsafe(12, 10, 10)
-  game.world.setHeight_unsafe(13, 10, 2)
-  game.world.setHeight_unsafe(14, 10, 2)
-  game.world.setHeight_unsafe(15, 10, 2)
-  game.world.setHeight_unsafe(15, 11, 2)
-  game.world.setHeight_unsafe(15, 12, 2)
-  game.world.setHeight_unsafe(15, 13, 2)
-  game.world.setHeight_unsafe(15, 14, 3)
-  game.world.setHeight_unsafe(15, 15, 3)
+  terrain.setHeight_unsafe(10, 10, 2)
+  terrain.setHeight_unsafe(11, 10, 3)
+  terrain.setHeight_unsafe(12, 10, 10)
+  terrain.setHeight_unsafe(13, 10, 2)
+  terrain.setHeight_unsafe(14, 10, 2)
+  terrain.setHeight_unsafe(15, 10, 2)
+  terrain.setHeight_unsafe(15, 11, 2)
+  terrain.setHeight_unsafe(15, 12, 2)
+  terrain.setHeight_unsafe(15, 13, 2)
+  terrain.setHeight_unsafe(15, 14, 3)
+  terrain.setHeight_unsafe(15, 15, 3)
 
-  game.world.setHeight_unsafe(19, 18, 1)
-  game.world.setHeight_unsafe(19, 19, 1)
-  game.world.setHeight_unsafe(19, 20, 1)
+  terrain.setHeight_unsafe(19, 18, 1)
+  terrain.setHeight_unsafe(19, 19, 1)
+  terrain.setHeight_unsafe(19, 20, 1)
 
-  for (const index of game.world.rawHeightData.keys()) game.world.rawHeightData[index]! += 3
+  for (const index of terrain.rawHeightData.keys()) terrain.rawHeightData[index]! += 3
 
   // Showcase 1/2/3-item stacks for every ItemType near the starting Steves
   placeItemShowcaseStacks(groundItems, 8, 6)
@@ -329,14 +329,14 @@ const shuffleCandidates = (candidates: number[], seededRandom: GameStateImplemen
 }
 
 const hasGentleSameBiomeNeighbors = (
-  world: WorldPieceReadonly,
+  terrain: TerrainPieceReadonly,
   biomeMap: Uint8Array,
   x: number,
   z: number,
   blocksPerAxis: number,
   biome: BiomeId,
 ): boolean => {
-  const height = world.getHighestBlockHeight_unsafe(x, z)
+  const height = terrain.getHighestBlockHeight_unsafe(x, z)
   for (let dz = -1; dz <= 1; dz++) {
     const nz = z + dz
     const rowOffset = nz * blocksPerAxis
@@ -344,9 +344,9 @@ const hasGentleSameBiomeNeighbors = (
       if (dx === 0 && dz === 0) continue
       const nx = x + dx
       if (biomeMap[rowOffset + nx] !== biome) return false
-      const neighborHeight = world.getHighestBlockHeight_unsafe(nx, nz)
+      const neighborHeight = terrain.getHighestBlockHeight_unsafe(nx, nz)
       if (neighborHeight <= 0 || Math.abs(neighborHeight - height) > 1) return false
-      const block = world.getBlock_unsafe(nx, nz)
+      const block = terrain.getBlock_unsafe(nx, nz)
       if (block === BlockId.Air || block === BlockId.Water || block === BlockId.Ice) return false
     }
   }
@@ -354,14 +354,14 @@ const hasGentleSameBiomeNeighbors = (
 }
 
 // Radius-2 canopy reach (dx^2 + dz^2 in {4, 5}): prevent mature crowns from clipping into taller nearby cliffs
-const hasClearTreeCanopyMargin = (world: WorldPieceReadonly, x: number, z: number): boolean => {
-  const height = world.getHighestBlockHeight_unsafe(x, z)
+const hasClearTreeCanopyMargin = (terrain: TerrainPieceReadonly, x: number, z: number): boolean => {
+  const height = terrain.getHighestBlockHeight_unsafe(x, z)
   for (let dz = -2; dz <= 2; dz++) {
     const nz = z + dz
     for (let dx = -2; dx <= 2; dx++) {
       const distSq = dx * dx + dz * dz
       if (distSq <= 2 || distSq > 5) continue
-      if (world.getHighestBlockHeight_unsafe(x + dx, nz) - height > 2) return false
+      if (terrain.getHighestBlockHeight_unsafe(x + dx, nz) - height > 2) return false
     }
   }
   return true
@@ -444,8 +444,8 @@ const placeSpacedBiomeFoliage = (
     readonly onPlaced?: (x: number, z: number, stage: number) => void
   },
 ): void => {
-  const { world, foliage, groundItems, seededRandom } = game
-  const blocksPerAxis = world.sizeLevel * GENERIC_CHUNK_SIZE
+  const { terrain, foliage, groundItems, seededRandom } = game
+  const blocksPerAxis = terrain.sizeLevel * GENERIC_CHUNK_SIZE
   const noise = makeNoise2D(config.noiseSeed)
   const candidates: number[] = []
   const margin = Math.max(1, config.edgeMargin)
@@ -457,12 +457,12 @@ const placeSpacedBiomeFoliage = (
     const zNoise = z * config.noiseScale
     for (let x = margin; x < maxCoord; x++) {
       if (biomeMap[rowOffset + x] !== config.biome) continue
-      if (groundItems.hasItem(x, z) || !canPlaceFoliageOnTile(world, foliage, x, z, config.type)) continue
+      if (groundItems.hasItem(x, z) || !canPlaceFoliageOnTile(terrain, foliage, x, z, config.type)) continue
 
       const chance = config.chance(noise(x * config.noiseScale, zNoise))
       if (chance <= 0 || seededRandom.next() >= chance) continue
       if (
-        !hasGentleSameBiomeNeighbors(world, biomeMap, x, z, blocksPerAxis, config.biome) ||
+        !hasGentleSameBiomeNeighbors(terrain, biomeMap, x, z, blocksPerAxis, config.biome) ||
         (config.isSuitableSite && !config.isSuitableSite(x, z))
       ) {
         continue
@@ -504,8 +504,8 @@ const placeTreeGrove = (
   chance: (woodland: number) => number,
   treeShade?: Uint8Array,
 ): void => {
-  const { world, seededRandom } = game
-  const blocksPerAxis = world.sizeLevel * GENERIC_CHUNK_SIZE
+  const { terrain, seededRandom } = game
+  const blocksPerAxis = terrain.sizeLevel * GENERIC_CHUNK_SIZE
   const maxStage = getFoliageMaxGrowthStage(type)
   placeSpacedBiomeFoliage(game, biomeMap, {
     biome,
@@ -516,15 +516,15 @@ const placeTreeGrove = (
     noiseScale,
     chance,
     isConflicting: foliageIsTree,
-    isSuitableSite: (x, z) => hasClearTreeCanopyMargin(world, x, z),
+    isSuitableSite: (x, z) => hasClearTreeCanopyMargin(terrain, x, z),
     pickStage: w => Math.min(pickTreeStage(w, seededRandom.next()), maxStage),
     onPlaced: treeShade ? (x, z, stage) => markTreeShade(treeShade, blocksPerAxis, x, z, stage) : undefined,
   })
 }
 
 const placeBiomeFoliage = (game: GameStateImplementation, biomeMap: Uint8Array): void => {
-  const { world, foliage, groundItems, seededRandom } = game
-  const blocksPerAxis = world.sizeLevel * GENERIC_CHUNK_SIZE
+  const { terrain, foliage, groundItems, seededRandom } = game
+  const blocksPerAxis = terrain.sizeLevel * GENERIC_CHUNK_SIZE
   const maxBerryStage = getFoliageMaxGrowthStage(FoliageType.BerryBush)
   const maxWheatStage = getFoliageMaxGrowthStage(FoliageType.Wheat)
   const mushroomVariantCount = getFoliageMaxGrowthStage(FoliageType.Mushroom) + 1
@@ -584,7 +584,7 @@ const placeBiomeFoliage = (game: GameStateImplementation, biomeMap: Uint8Array):
     const targetTiles = 2 + seededRandom.nextInt(4) // 2..5 touching boulder tiles
     const placedX: number[] = [seedX]
     const placedZ: number[] = [seedZ]
-    const seedHeight = world.getHighestBlockHeight_unsafe(seedX, seedZ)
+    const seedHeight = terrain.getHighestBlockHeight_unsafe(seedX, seedZ)
 
     for (let attempt = 0; attempt < 16 && placedX.length < targetTiles; attempt++) {
       const parentIdx = seededRandom.nextInt(placedX.length)
@@ -593,9 +593,9 @@ const placeBiomeFoliage = (game: GameStateImplementation, biomeMap: Uint8Array):
       const nz = placedZ[parentIdx]! + dz
       if (nx < 2 || nx >= blocksPerAxis - 2 || nz < 2 || nz >= blocksPerAxis - 2) continue
       if (biomeMap[nz * blocksPerAxis + nx] !== biome) continue
-      if (groundItems.hasItem(nx, nz) || !canPlaceFoliageOnTile(world, foliage, nx, nz, FoliageType.Stone)) continue
-      if (world.getHighestBlockHeight_unsafe(nx, nz) !== seedHeight) continue
-      if (!hasGentleSameBiomeNeighbors(world, biomeMap, nx, nz, blocksPerAxis, biome)) continue
+      if (groundItems.hasItem(nx, nz) || !canPlaceFoliageOnTile(terrain, foliage, nx, nz, FoliageType.Stone)) continue
+      if (terrain.getHighestBlockHeight_unsafe(nx, nz) !== seedHeight) continue
+      if (!hasGentleSameBiomeNeighbors(terrain, biomeMap, nx, nz, blocksPerAxis, biome)) continue
       if (hasNearbyFoliage(foliage, blocksPerAxis, nx, nz, foliageIsTree, 4)) continue
 
       const edgeStage = Math.min(seededRandom.next() < 0.65 ? 3 : 2, maxBoulderStage)
@@ -652,7 +652,7 @@ const placeBiomeFoliage = (game: GameStateImplementation, biomeMap: Uint8Array):
       for (let dx = -r; dx <= r; dx++) {
         if (dx * dx + dz * dz > maxDistSq) continue
         const nx = cx + dx
-        if (nx >= 0 && nx < blocksPerAxis && world.getBlock_unsafe(nx, nz) === BlockId.Water) return true
+        if (nx >= 0 && nx < blocksPerAxis && terrain.getBlock_unsafe(nx, nz) === BlockId.Water) return true
       }
     }
     return false
@@ -660,8 +660,8 @@ const placeBiomeFoliage = (game: GameStateImplementation, biomeMap: Uint8Array):
   const isSuitableClayBankTile = (cx: number, cz: number, expectedBiome: BiomeId, maxWaterDistSq: number): boolean => {
     if (cx < 2 || cx >= blocksPerAxis - 2 || cz < 2 || cz >= blocksPerAxis - 2) return false
     if (biomeMap[cz * blocksPerAxis + cx] !== expectedBiome) return false
-    if (groundItems.hasItem(cx, cz) || !canPlaceFoliageOnTile(world, foliage, cx, cz, FoliageType.Clay)) return false
-    const height = world.getHighestBlockHeight_unsafe(cx, cz)
+    if (groundItems.hasItem(cx, cz) || !canPlaceFoliageOnTile(terrain, foliage, cx, cz, FoliageType.Clay)) return false
+    const height = terrain.getHighestBlockHeight_unsafe(cx, cz)
     if (height < 4 || height > 6) return false
     if (!hasWaterWithinRadiusSq(cx, cz, maxWaterDistSq)) return false
     if (hasNearbyFoliage(foliage, blocksPerAxis, cx, cz, isTreeOrBoulder, 4)) return false
@@ -672,9 +672,9 @@ const placeBiomeFoliage = (game: GameStateImplementation, biomeMap: Uint8Array):
       for (let dx = -1; dx <= 1; dx++) {
         if (dx === 0 && dz === 0) continue
         const nx = cx + dx
-        const nBlock = world.getBlock_unsafe(nx, nz)
+        const nBlock = terrain.getBlock_unsafe(nx, nz)
         if (nBlock === BlockId.Air || nBlock === BlockId.Ice) return false
-        const nHeight = world.getHighestBlockHeight_unsafe(nx, nz)
+        const nHeight = terrain.getHighestBlockHeight_unsafe(nx, nz)
         if (nHeight <= 0) return false
         if (nBlock !== BlockId.Water) {
           if (Math.abs(nHeight - height) > 2) return false
@@ -740,7 +740,9 @@ const placeBiomeFoliage = (game: GameStateImplementation, biomeMap: Uint8Array):
       const nz = parentZ + dz
       if (!isSuitableClayBankTile(nx, nz, biome, 10)) continue
       if (
-        Math.abs(world.getHighestBlockHeight_unsafe(nx, nz) - world.getHighestBlockHeight_unsafe(parentX, parentZ)) > 1
+        Math.abs(
+          terrain.getHighestBlockHeight_unsafe(nx, nz) - terrain.getHighestBlockHeight_unsafe(parentX, parentZ),
+        ) > 1
       ) {
         continue
       }
@@ -764,14 +766,14 @@ const placeBiomeFoliage = (game: GameStateImplementation, biomeMap: Uint8Array):
     for (let x = 1; x < blocksPerAxis - 1; x++) {
       const biome = biomeMap[rowOffset + x]!
       if (biome !== BiomeId.Forest && biome !== BiomeId.Desert) continue
-      if (foliage.hasFoliage(x, z) || groundItems.hasItem(x, z) || !isTerrainValidForFoliage(world, x, z)) continue
-      if (world.getHighestBlockHeight_unsafe(x, z) > 5) continue
+      if (foliage.hasFoliage(x, z) || groundItems.hasItem(x, z) || !isTerrainValidForFoliage(terrain, x, z)) continue
+      if (terrain.getHighestBlockHeight_unsafe(x, z) > 5) continue
 
       const touchesWater =
-        world.getBlock_unsafe(x + 1, z) === BlockId.Water ||
-        world.getBlock_unsafe(x - 1, z) === BlockId.Water ||
-        world.getBlock_unsafe(x, z + 1) === BlockId.Water ||
-        world.getBlock_unsafe(x, z - 1) === BlockId.Water
+        terrain.getBlock_unsafe(x + 1, z) === BlockId.Water ||
+        terrain.getBlock_unsafe(x - 1, z) === BlockId.Water ||
+        terrain.getBlock_unsafe(x, z + 1) === BlockId.Water ||
+        terrain.getBlock_unsafe(x, z - 1) === BlockId.Water
       if (!touchesWater) continue
 
       const marsh = cattailNoise(x * 0.11, zCattail)
@@ -811,7 +813,7 @@ const placeBiomeFoliage = (game: GameStateImplementation, biomeMap: Uint8Array):
     for (let x = 0; x < blocksPerAxis; x++) {
       const tileIndex = rowOffset + x
       if (biomeMap[tileIndex] !== BiomeId.Forest) continue
-      if (foliage.hasFoliage(x, z) || groundItems.hasItem(x, z) || !isTerrainValidForFoliage(world, x, z)) continue
+      if (foliage.hasFoliage(x, z) || groundItems.hasItem(x, z) || !isTerrainValidForFoliage(terrain, x, z)) continue
 
       const shade = treeShade[tileIndex]!
       const patch = mushroomNoise(x * 0.095, zMushroom)
@@ -951,7 +953,7 @@ const placeBiomeFoliage = (game: GameStateImplementation, biomeMap: Uint8Array):
     for (let x = 0; x < blocksPerAxis; x++) {
       const biome = biomeMap[rowOffset + x]!
       if (biome === BiomeId.Void) continue
-      if (foliage.hasFoliage(x, z) || groundItems.hasItem(x, z) || !isTerrainValidForFoliage(world, x, z)) continue
+      if (foliage.hasFoliage(x, z) || groundItems.hasItem(x, z) || !isTerrainValidForFoliage(terrain, x, z)) continue
 
       const rocky = stoneNoise(x * 0.07, zStone)
       const baseChance = biome === BiomeId.Desert ? 0.022 : biome === BiomeId.Snowy ? 0.016 : 0.014
@@ -965,8 +967,8 @@ const placeBiomeFoliage = (game: GameStateImplementation, biomeMap: Uint8Array):
 
 const placeMoreRealTerrain = (game: GameStateImplementation) => {
   const groundItems = game.groundItems
-  const blocksPerAxis = game.world.sizeLevel * GENERIC_CHUNK_SIZE
-  const biomeMap = generateRandomTerrain(game.world)
+  const blocksPerAxis = game.terrain.sizeLevel * GENERIC_CHUNK_SIZE
+  const biomeMap = generateRandomTerrain(game.terrain)
   for (let i = 0; i < 200; i++) {
     spawnSlimeEntity(game, {
       x: game.seededRandom.nextInt(blocksPerAxis),
@@ -995,8 +997,8 @@ export function fillEmptyWorldWithDefaultData(game: GameStateImplementation) {
   else placeMoreRealTerrain(game)
 }
 
-const generateRandomTerrain = (world: GameStateImplementation['world']): Uint8Array => {
-  const blocksPerAxis = world.sizeLevel * GENERIC_CHUNK_SIZE
+const generateRandomTerrain = (terrain: GameStateImplementation['terrain']): Uint8Array => {
+  const blocksPerAxis = terrain.sizeLevel * GENERIC_CHUNK_SIZE
   const settings = { blocksPerAxis, biomeSeed: 12345, heightSeed: 1234 }
   const biomeMap = generateBiomeMap(settings)
   const heightMap = generateHeightMap(settings)
@@ -1006,14 +1008,14 @@ const generateRandomTerrain = (world: GameStateImplementation['world']): Uint8Ar
     for (let x = 0; x < blocksPerAxis; x++) {
       const biomeValue = allBiomes[biomeMap[index]!]!
       let yHere = heightMap[index]!
-      world.setBlock_unsafe(x, z, biomeValue.surfaceMaterialId)
-      world.setHeight_unsafe(x, z, yHere)
+      terrain.setBlock_unsafe(x, z, biomeValue.surfaceMaterialId)
+      terrain.setHeight_unsafe(x, z, yHere)
 
       if (yHere < 4) {
         const waterSurfaceMaterialId = biomeValue.waterSurfaceMaterialId
-        world.setBlock_unsafe(x, z, waterSurfaceMaterialId)
-        if (waterSurfaceMaterialId !== BlockId.Water) world.setHeight_unsafe(x, z, 4)
-        else world.setHeight_unsafe(x, z, 3)
+        terrain.setBlock_unsafe(x, z, waterSurfaceMaterialId)
+        if (waterSurfaceMaterialId !== BlockId.Water) terrain.setHeight_unsafe(x, z, 4)
+        else terrain.setHeight_unsafe(x, z, 3)
       }
       index++
     }

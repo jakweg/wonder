@@ -39,8 +39,8 @@ export const createWorldTerrainSnapshot = (sizeLevel: WorldSizeLevel): WorldTerr
         return false
       }
       lastWorldChangeId = worldChangeId
-      heightData.set(game.world.rawHeightData)
-      blockData.set(game.world.rawBlockData)
+      heightData.set(game.terrain.rawHeightData)
+      blockData.set(game.terrain.rawBlockData)
 
       for (let chunkIndex = 0; chunkIndex < totalChunks; ++chunkIndex) {
         let maxH = 0

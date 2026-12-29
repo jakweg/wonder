@@ -11,7 +11,7 @@ const isMatchingUnreservedItem = (game: GameState, x: number, z: number, filterT
 }
 
 export default (req: ItemRequest, game: GameState): ItemResult => {
-  const maxSizeToSearch = Math.min(game.world.sizeLevel * GENERIC_CHUNK_SIZE, MAX_SEARCH_DISTANCE + 1)
+  const maxSizeToSearch = Math.min(game.terrain.sizeLevel * GENERIC_CHUNK_SIZE, MAX_SEARCH_DISTANCE + 1)
   for (let tilesDistance = 1; tilesDistance < maxSizeToSearch; tilesDistance++) {
     let x = req.searchCenterX - tilesDistance
     for (let z = req.searchCenterZ - tilesDistance, tz = req.searchCenterZ + tilesDistance; z <= tz; z++) {

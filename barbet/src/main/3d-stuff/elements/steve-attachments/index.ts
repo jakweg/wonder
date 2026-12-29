@@ -337,7 +337,7 @@ export const createSteveAttachmentElement = <TMeshId extends number, TAttachSlot
           meshWriteOffsets[meshIndex] = slot + 1
 
           const { x, z } = game.entities.getPosition(entityId)!
-          const y = game.world.getHighestBlockHeight_orElse(x, z, 0)
+          const y = game.terrain.getHighestBlockHeight_orElse(x, z, 0)
 
           const baseUint32 = slot * strideUint32
           const baseUint16 = slot * strideUint16

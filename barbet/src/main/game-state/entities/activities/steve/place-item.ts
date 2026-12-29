@@ -39,14 +39,14 @@ const getPlaceableCarriedItem = (
 
   const { x, z } = game.entities.getPosition(self)!
   if (!canSteveReachTile(game, x, z, targetX, targetZ)) return ItemType.None
-  if (!canPlaceGroundItemOnTile(game.world, game.groundItems, targetX, targetZ, carried)) return ItemType.None
+  if (!canPlaceGroundItemOnTile(game.terrain, game.groundItems, targetX, targetZ, carried)) return ItemType.None
   return carried
 }
 
 export const tryPush = (game: GameStateImplementation, self: EntityId, targetX: number, targetZ: number): boolean => {
   const carried = game.entities.getCarriedItem(self)
   if (carried === ItemType.None) return false
-  if (!canPlaceGroundItemOnTile(game.world, game.groundItems, targetX, targetZ, carried)) return false
+  if (!canPlaceGroundItemOnTile(game.terrain, game.groundItems, targetX, targetZ, carried)) return false
 
   const { x, z } = game.entities.getPosition(self)!
   const state: PlaceItemState = {

@@ -33,7 +33,7 @@ export const execute = (action: Action, game: GameStateImplementation): void => 
 
   if (
     carriedItem !== ItemType.None &&
-    canPlaceGroundItemOnTile(game.world, game.groundItems, targetX, targetZ, carriedItem)
+    canPlaceGroundItemOnTile(game.terrain, game.groundItems, targetX, targetZ, carriedItem)
   ) {
     game.entities.sendInterruption(entityId, {
       type: InterruptionType.PlaceItem,

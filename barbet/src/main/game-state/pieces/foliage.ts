@@ -1,6 +1,6 @@
 import { ALL_FOLIAGE_TYPES, FoliageType, getFoliageMaxGrowthStage, getFoliageStageMode } from '@game/foliage'
 import { FoliageStageMode } from '@game/foliage/stage-mode'
-import { WorldPieceReadonly } from '@game/pieces/world'
+import { TerrainPieceReadonly } from '@game/pieces/terrain'
 import { GameStatePieceDescription, GameStateStorageInitializer, MergedPiece, StorageSize } from '@game/storage'
 import { BlockId } from '@game/world/block'
 
@@ -138,21 +138,21 @@ export const createFoliagePiece = (init: GameStateStorageInitializer) => {
 
 export type FoliagePieceReadonly = MergedPiece<true, ReturnType<typeof createFoliagePiece>>
 
-export const isTerrainValidForFoliage = (world: WorldPieceReadonly, x: number, z: number): boolean => {
-  const height = world.getHighestBlockHeight_orElse(x, z, -1)
+export const isTerrainValidForFoliage = (terrain: TerrainPieceReadonly, x: number, z: number): boolean => {
+  const height = terrain.getHighestBlockHeight_orElse(x, z, -1)
   if (height <= 0) return false
 
-  const block = world.getBlock_unsafe(x, z)
+  const block = terrain.getBlock_unsafe(x, z)
   return block !== BlockId.Air && block !== BlockId.Water && block !== BlockId.Ice
 }
 
 export const canPlaceFoliageOnTile = (
-  world: WorldPieceReadonly,
+  terrain: TerrainPieceReadonly,
   foliage: FoliagePieceReadonly,
   x: number,
   z: number,
   type: FoliageType,
 ): boolean => {
   if (!foliage.canPlaceFoliage(x, z, type)) return false
-  return isTerrainValidForFoliage(world, x, z)
+  return isTerrainValidForFoliage(terrain, x, z)
 }

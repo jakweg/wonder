@@ -13,7 +13,7 @@ export type Action = {
 export const execute = (action: Action, game: GameStateImplementation): void => {
   const x = action.x | 0
   const z = action.z | 0
-  const blocksPerAxis = game.world.sizeLevel * GENERIC_CHUNK_SIZE
+  const blocksPerAxis = game.terrain.sizeLevel * GENERIC_CHUNK_SIZE
   if (x < 0 || x >= blocksPerAxis || z < 0 || z >= blocksPerAxis) return
 
   for (const entityId of action.entityIds) {

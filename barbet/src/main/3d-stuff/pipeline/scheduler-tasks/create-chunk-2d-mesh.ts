@@ -4,21 +4,21 @@ import { GENERIC_CHUNK_SIZE } from '@game/world/size'
 import { Environment } from '.'
 import { Task, TaskResult, TaskType } from '../work-scheduler'
 
-const createVertexBufferForTopLayer = (chunkX: number, chunkY: number, world: GameState['world']) => {
+const createVertexBufferForTopLayer = (chunkX: number, chunkY: number, terrain: GameState['terrain']) => {
   const numbers: number[] = []
 
   const getAoByteForBlock = (thisBlockHeight: number, x: number, z: number) => {
-    const y_px = world.getHighestBlockHeight_orElse(x + 1, z, thisBlockHeight) > thisBlockHeight ? 1 : 0
-    const y_pz = world.getHighestBlockHeight_orElse(x, z + 1, thisBlockHeight) > thisBlockHeight ? 1 : 0
+    const y_px = terrain.getHighestBlockHeight_orElse(x + 1, z, thisBlockHeight) > thisBlockHeight ? 1 : 0
+    const y_pz = terrain.getHighestBlockHeight_orElse(x, z + 1, thisBlockHeight) > thisBlockHeight ? 1 : 0
 
-    const y_nx = world.getHighestBlockHeight_orElse(x - 1, z, thisBlockHeight) > thisBlockHeight ? 1 : 0
-    const y_nz = world.getHighestBlockHeight_orElse(x, z - 1, thisBlockHeight) > thisBlockHeight ? 1 : 0
+    const y_nx = terrain.getHighestBlockHeight_orElse(x - 1, z, thisBlockHeight) > thisBlockHeight ? 1 : 0
+    const y_nz = terrain.getHighestBlockHeight_orElse(x, z - 1, thisBlockHeight) > thisBlockHeight ? 1 : 0
 
-    const y_px_pz = world.getHighestBlockHeight_orElse(x + 1, z + 1, thisBlockHeight) > thisBlockHeight ? 1 : 0
-    const y_nx_nz = world.getHighestBlockHeight_orElse(x - 1, z - 1, thisBlockHeight) > thisBlockHeight ? 1 : 0
+    const y_px_pz = terrain.getHighestBlockHeight_orElse(x + 1, z + 1, thisBlockHeight) > thisBlockHeight ? 1 : 0
+    const y_nx_nz = terrain.getHighestBlockHeight_orElse(x - 1, z - 1, thisBlockHeight) > thisBlockHeight ? 1 : 0
 
-    const y_nx_pz = world.getHighestBlockHeight_orElse(x - 1, z + 1, thisBlockHeight) > thisBlockHeight ? 1 : 0
-    const y_px_nz = world.getHighestBlockHeight_orElse(x + 1, z - 1, thisBlockHeight) > thisBlockHeight ? 1 : 0
+    const y_nx_pz = terrain.getHighestBlockHeight_orElse(x - 1, z + 1, thisBlockHeight) > thisBlockHeight ? 1 : 0
+    const y_px_nz = terrain.getHighestBlockHeight_orElse(x + 1, z - 1, thisBlockHeight) > thisBlockHeight ? 1 : 0
 
     const o__x__z = (y_nx + y_nz + y_nx_nz) & 0b11
     const o_px_pz = (y_px + y_pz + y_px_pz) & 0b11
@@ -35,7 +35,7 @@ const createVertexBufferForTopLayer = (chunkX: number, chunkY: number, world: Ga
       const x = chunkX * GENERIC_CHUNK_SIZE + cx
       const z = chunkY * GENERIC_CHUNK_SIZE + cz
 
-      const thisBlockHeight = world.getHighestBlockHeight_unsafe(x, z)
+      const thisBlockHeight = terrain.getHighestBlockHeight_unsafe(x, z)
 
       const aoByte = getAoByteForBlock(thisBlockHeight, x, z)
 
@@ -46,10 +46,10 @@ const createVertexBufferForTopLayer = (chunkX: number, chunkY: number, world: Ga
   return new Uint8Array(numbers)
 }
 
-const createVertexBufferForSideLayers = (chunkX: number, chunkY: number, world: GameState['world']) => {
+const createVertexBufferForSideLayers = (chunkX: number, chunkY: number, terrain: GameState['terrain']) => {
   const getAoByteForVerticalXPlainVertex = (thisBlockHeight: number, x: number, z: number, positiveX: boolean) => {
-    const y_nz = world.getHighestBlockHeight_orElse(x + (!positiveX ? -1 : 0), z - 1, -1)
-    const y_pz = world.getHighestBlockHeight_orElse(x + (!positiveX ? -1 : 0), z, -1)
+    const y_nz = terrain.getHighestBlockHeight_orElse(x + (!positiveX ? -1 : 0), z - 1, -1)
+    const y_pz = terrain.getHighestBlockHeight_orElse(x + (!positiveX ? -1 : 0), z, -1)
 
     const o1 = y_nz > thisBlockHeight ? 1 : 0
     const o2 = y_pz > thisBlockHeight ? 1 : 0
@@ -59,8 +59,8 @@ const createVertexBufferForSideLayers = (chunkX: number, chunkY: number, world: 
     return (o1 + o2 + o3 + o4) & 0b11
   }
   const getAoByteForVerticalZPlainVertex = (thisBlockHeight: number, x: number, z: number, positiveZ: boolean) => {
-    const y_nx = world.getHighestBlockHeight_orElse(x - 1, z + (positiveZ ? -1 : 0), -1)
-    const y_px = world.getHighestBlockHeight_orElse(x, z + (positiveZ ? -1 : 0), -1)
+    const y_nx = terrain.getHighestBlockHeight_orElse(x - 1, z + (positiveZ ? -1 : 0), -1)
+    const y_px = terrain.getHighestBlockHeight_orElse(x, z + (positiveZ ? -1 : 0), -1)
 
     const o1 = y_nx > thisBlockHeight ? 1 : 0
     const o2 = y_px > thisBlockHeight ? 1 : 0
@@ -91,9 +91,9 @@ const createVertexBufferForSideLayers = (chunkX: number, chunkY: number, world: 
       const x = chunkX * GENERIC_CHUNK_SIZE + cx
       const z = chunkY * GENERIC_CHUNK_SIZE + cz
 
-      const thisBlockHeight = world.getHighestBlockHeight_unsafe(x, z)
-      const nextXBlockHeight = world.getHighestBlockHeight_orElse(x + 1, z, thisBlockHeight)
-      const nextZBlockHeight = world.getHighestBlockHeight_orElse(x, z + 1, thisBlockHeight)
+      const thisBlockHeight = terrain.getHighestBlockHeight_unsafe(x, z)
+      const nextXBlockHeight = terrain.getHighestBlockHeight_orElse(x + 1, z, thisBlockHeight)
+      const nextZBlockHeight = terrain.getHighestBlockHeight_orElse(x, z + 1, thisBlockHeight)
 
       if (nextXBlockHeight !== thisBlockHeight) {
         let less, more, needsFlip, blockType
@@ -101,12 +101,12 @@ const createVertexBufferForSideLayers = (chunkX: number, chunkY: number, world: 
           less = nextXBlockHeight
           more = thisBlockHeight
           needsFlip = true
-          blockType = world.getBlock_unsafe(x, z)
+          blockType = terrain.getBlock_unsafe(x, z)
         } else {
           less = thisBlockHeight
           more = nextXBlockHeight
           needsFlip = false
-          blockType = world.getBlock_unsafe(x + 1, z)
+          blockType = terrain.getBlock_unsafe(x + 1, z)
         }
 
         for (let height = less; height < more; ++height) {
@@ -138,12 +138,12 @@ const createVertexBufferForSideLayers = (chunkX: number, chunkY: number, world: 
           less = nextZBlockHeight
           more = thisBlockHeight
           needsFlip = true
-          blockType = world.getBlock_unsafe(x, z)
+          blockType = terrain.getBlock_unsafe(x, z)
         } else {
           less = thisBlockHeight
           more = nextZBlockHeight
           needsFlip = false
-          blockType = world.getBlock_unsafe(x, z + 1)
+          blockType = terrain.getBlock_unsafe(x, z + 1)
         }
 
         for (let height = less; height < more; ++height) {
@@ -176,14 +176,14 @@ const createVertexBufferForSideLayers = (chunkX: number, chunkY: number, world: 
 }
 
 export default async (env: Environment, task: Task & { type: TaskType.Create2dChunkMesh }): Promise<TaskResult> => {
-  const world = env.game.world
-  const i = (task.chunkIndex / world.sizeLevel) | 0
-  const j = (task.chunkIndex % world.sizeLevel) | 0
+  const terrain = env.game.terrain
+  const i = (task.chunkIndex / terrain.sizeLevel) | 0
+  const j = (task.chunkIndex % terrain.sizeLevel) | 0
 
   env.mutexEnter()
-  const recreationId = world.chunkModificationIds[task.chunkIndex]!
-  const top = createVertexBufferForTopLayer(i, j, world)
-  const sides = createVertexBufferForSideLayers(i, j, world)
+  const recreationId = terrain.chunkModificationIds[task.chunkIndex]!
+  const top = createVertexBufferForTopLayer(i, j, terrain)
+  const sides = createVertexBufferForSideLayers(i, j, terrain)
   env.mutexExit()
 
   return {

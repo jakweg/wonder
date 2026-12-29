@@ -18,10 +18,10 @@ export interface WalkState {
 }
 
 export const canSteveStandOn = (game: GameState, x: number, z: number): boolean => {
-  const height = game.world.getHighestBlockHeight_orElse(x, z, -1)
+  const height = game.terrain.getHighestBlockHeight_orElse(x, z, -1)
   if (height <= 0) return false
 
-  const block = game.world.getBlock_unsafe(x, z)
+  const block = game.terrain.getBlock_unsafe(x, z)
   if (block === BlockId.Air || block === BlockId.Water) return false
 
   // TODO: foliage is currently walkable; check blocking foliage types via game.foliage later
@@ -41,13 +41,13 @@ const canSteveStepAtHeight = (
   const nextZ = fromZ + deltaZ
 
   if (!canSteveStandOn(game, nextX, nextZ)) return false
-  const nextHeight = game.world.getHighestBlockHeight_unsafe(nextX, nextZ)
+  const nextHeight = game.terrain.getHighestBlockHeight_unsafe(nextX, nextZ)
   if (Math.abs(nextHeight - currentHeight) > 1) return false
 
   if (deltaX !== 0 && deltaZ !== 0) {
     const maxStepHeight = Math.max(currentHeight, nextHeight) + 1
-    const sideHeightX = game.world.getHighestBlockHeight_orElse(nextX, fromZ, 0)
-    const sideHeightZ = game.world.getHighestBlockHeight_orElse(fromX, nextZ, 0)
+    const sideHeightX = game.terrain.getHighestBlockHeight_orElse(nextX, fromZ, 0)
+    const sideHeightZ = game.terrain.getHighestBlockHeight_orElse(fromX, nextZ, 0)
     if (sideHeightX > maxStepHeight && sideHeightZ > maxStepHeight) return false
   }
 
@@ -55,7 +55,7 @@ const canSteveStepAtHeight = (
 }
 
 export const canSteveStepFrom = (game: GameState, fromX: number, fromZ: number, direction: Direction): boolean => {
-  const currentHeight = game.world.getHighestBlockHeight_orElse(fromX, fromZ, -1)
+  const currentHeight = game.terrain.getHighestBlockHeight_orElse(fromX, fromZ, -1)
   if (currentHeight <= 0) return false
   return canSteveStepAtHeight(game, fromX, fromZ, currentHeight, direction)
 }
@@ -66,7 +66,7 @@ const findWalkDirection = (
   z: number,
   preferredDirection: Direction,
 ): Direction | null => {
-  const currentHeight = game.world.getHighestBlockHeight_orElse(x, z, 0)
+  const currentHeight = game.terrain.getHighestBlockHeight_orElse(x, z, 0)
 
   if (canSteveStepAtHeight(game, x, z, currentHeight, preferredDirection)) {
     return preferredDirection
@@ -91,10 +91,10 @@ export const beginWalkStep = (
   z: number,
   direction: Direction,
 ): number => {
-  const currentHeight = game.world.getHighestBlockHeight_orElse(x, z, 0)
+  const currentHeight = game.terrain.getHighestBlockHeight_orElse(x, z, 0)
   const nextX = x + getChangeInXByRotation(direction)
   const nextZ = z + getChangeInZByRotation(direction)
-  const nextHeight = game.world.getHighestBlockHeight_orElse(nextX, nextZ, currentHeight)
+  const nextHeight = game.terrain.getHighestBlockHeight_orElse(nextX, nextZ, currentHeight)
   const carryStyle = getItemCarryStyle(game.entities.getCarriedItem(self))
   const animationId = selectSteveWalkAnimation(nextHeight - currentHeight, carryStyle)
 

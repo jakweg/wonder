@@ -30,13 +30,13 @@ export const execute = (action: Action, game: GameStateImplementation): void => 
   const nextFoliage = ALL_FOLIAGE_TYPES[(currentIndex + 1) % ALL_FOLIAGE_TYPES.length] ?? FoliageType.None
 
   if (currentFoliage === FoliageType.None) {
-    if (nextFoliage !== FoliageType.None && canPlaceFoliageOnTile(game.world, game.foliage, x, z, nextFoliage)) {
+    if (nextFoliage !== FoliageType.None && canPlaceFoliageOnTile(game.terrain, game.foliage, x, z, nextFoliage)) {
       game.foliage.setFoliage(x, z, nextFoliage, 0)
     }
     return
   }
 
-  if (nextFoliage === FoliageType.None || !isTerrainValidForFoliage(game.world, x, z)) {
+  if (nextFoliage === FoliageType.None || !isTerrainValidForFoliage(game.terrain, x, z)) {
     game.foliage.clearTile(x, z)
     return
   }

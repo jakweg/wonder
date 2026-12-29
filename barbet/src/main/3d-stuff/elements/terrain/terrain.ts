@@ -37,7 +37,7 @@ export default (({ pipeline: { visibility, terrainSnapshot }, globals, game, sch
     count => new Uint16Array(visibleChunksBuffer, 0, count),
   )
 
-  const rawChunkModificationIds = game.world.chunkModificationIds
+  const rawChunkModificationIds = game.terrain.chunkModificationIds
   const chunks = createArray<ChunkSnapshot>(rawChunkModificationIds.length, chunkId => ({
     chunkId,
     lastChunkModificationId: -1,

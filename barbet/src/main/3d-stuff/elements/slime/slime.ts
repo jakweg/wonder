@@ -39,7 +39,7 @@ export default (({ pipeline: { visibility }, globals, game }) => {
         const entityId = rawIds[i]!
 
         const { x, z } = game.entities.getPosition(entityId)!
-        const y = game.world.getHighestBlockHeight_orElse(x, z, 0)
+        const y = game.terrain.getHighestBlockHeight_orElse(x, z, 0)
 
         const baseUint32 = i * strideUint32
         const baseUint16 = i * strideUint16

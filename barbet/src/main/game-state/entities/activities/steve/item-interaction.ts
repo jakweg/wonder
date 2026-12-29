@@ -24,8 +24,8 @@ export const canSteveReachTile = (
 ): boolean => {
   if (Math.abs(fromX - targetX) + Math.abs(fromZ - targetZ) !== 1) return false
 
-  const fromHeight = game.world.getHighestBlockHeight_orElse(fromX, fromZ, -1)
-  const targetHeight = game.world.getHighestBlockHeight_orElse(targetX, targetZ, -1)
+  const fromHeight = game.terrain.getHighestBlockHeight_orElse(fromX, fromZ, -1)
+  const targetHeight = game.terrain.getHighestBlockHeight_orElse(targetX, targetZ, -1)
   if (fromHeight <= 0 || targetHeight <= 0) return false
 
   return Math.abs(fromHeight - targetHeight) <= MAX_ITEM_INTERACTION_HEIGHT_DIFF

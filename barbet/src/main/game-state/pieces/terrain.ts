@@ -1,7 +1,7 @@
 import { GameStatePieceDescription, GameStateStorageInitializer, MergedPiece, StorageSize } from '@game/storage'
 import { BlockId } from '@game/world/block'
 
-export const createWorldPiece = (init: GameStateStorageInitializer) => {
+export const createTerrainPiece = (init: GameStateStorageInitializer) => {
   let read, write
   const { rawBlockData, rawHeightData, chunkModificationIds } = init.prepareStorage({
     buffers: {
@@ -80,4 +80,4 @@ export const createWorldPiece = (init: GameStateStorageInitializer) => {
   return { read, write } satisfies GameStatePieceDescription<object, object>
 }
 
-export type WorldPieceReadonly = MergedPiece<true, ReturnType<typeof createWorldPiece>>
+export type TerrainPieceReadonly = MergedPiece<true, ReturnType<typeof createTerrainPiece>>

@@ -19,11 +19,7 @@ export interface SkeletalInstanceWriteContext<ExtraAttrName extends string> {
 }
 
 type BaseSkeletalInstanceAttrName =
-  | 'entityAndTicks'
-  | 'tilePosition'
-  | 'animationIds'
-  | 'headPoses'
-  | 'facingAndPreviousFrame'
+  'entityAndTicks' | 'tilePosition' | 'animationIds' | 'headPoses' | 'facingAndPreviousFrame'
 
 export interface SkeletalEntityElementOptions<
   BoneName extends string,
@@ -100,7 +96,7 @@ export const createSkeletalEntityElement = <
           const entityId = query.entityIds[i]!
 
           const { x, z } = game.entities.getPosition(entityId)!
-          const y = game.world.getHighestBlockHeight_orElse(x, z, 0)
+          const y = game.terrain.getHighestBlockHeight_orElse(x, z, 0)
 
           const baseUint32 = i * strideUint32
           const baseUint16 = i * strideUint16

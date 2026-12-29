@@ -13,11 +13,11 @@ export const push = (game: GameStateImplementation, self: EntityId, direction?: 
   const forwardDirection = direction ?? currentDirection
 
   const { x, z } = game.entities.getPosition(self)!
-  const currentHeight = game.world.getHighestBlockHeight_orElse(x, z, 0)
+  const currentHeight = game.terrain.getHighestBlockHeight_orElse(x, z, 0)
 
   const nextX = x + getChangeInXByRotation(forwardDirection)
   const nextZ = z + getChangeInZByRotation(forwardDirection)
-  const nextHeight = game.world.getHighestBlockHeight_orElse(nextX, nextZ, -1)
+  const nextHeight = game.terrain.getHighestBlockHeight_orElse(nextX, nextZ, -1)
 
   if (nextHeight === currentHeight) {
     game.entities.setFacing(self, forwardDirection)

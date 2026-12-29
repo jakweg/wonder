@@ -12,15 +12,15 @@ interface Props {
 }
 
 export default (props: Props): void => {
-  const world = props.game.world
+  const terrain = props.game.terrain
 
   const fillWith = props.fillWith
   const replace = props.replace
 
   for (let x = props.x, tx = props.x + props.sx; x < tx; x++)
     for (let z = props.z, tz = props.z + props.sz; z < tz; z++)
-      if (replace !== undefined) world.replaceBlock(x, z, fillWith, replace)
-      else world.setBlock_safe(x, z, fillWith)
+      if (replace !== undefined) terrain.replaceBlock(x, z, fillWith, replace)
+      else terrain.setBlock_safe(x, z, fillWith)
 
   props.game.metaData.markWorldChanged()
 }

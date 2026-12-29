@@ -53,7 +53,7 @@ export const createRenderingSession = async (args: RenderingSessionStartArgs) =>
   const cancelShowGraphsObserve = CONFIG.observe('debug/show-graphs', show => stats.frames.setEnabled(show))
   const mutex = gameMutexFrom(args.passedMutex)
   const decodedGame = createGameState(true, { rendererReceived: args.passedGame })
-  const worldSizeLevel = decodedGame.world.sizeLevel
+  const worldSizeLevel = decodedGame.terrain.sizeLevel
   const decodedUpdater = createStateUpdaterControllerFromReceived(args.updater)
   const gameTickEstimation = () => decodedUpdater.estimateCurrentGameTickTime()
   const scheduler = await newHelperScheduler(mutex)

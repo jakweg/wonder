@@ -26,7 +26,7 @@ const NOT_FOUND: FoliageResult = Object.freeze({
 const calculateTileKey = (x: number, z: number): number => (x << 16) | (z & 0xffff)
 
 const hasAnyFoliageInRadiusChunks = (game: GameState, centerX: number, centerZ: number, maxRadius: number): boolean => {
-  const sizeLevel = game.world.sizeLevel
+  const sizeLevel = game.terrain.sizeLevel
   const minChunkX = Math.max(0, ((centerX - maxRadius) / GENERIC_CHUNK_SIZE) | 0)
   const maxChunkX = Math.min(sizeLevel - 1, ((centerX + maxRadius) / GENERIC_CHUNK_SIZE) | 0)
   const minChunkZ = Math.max(0, ((centerZ - maxRadius) / GENERIC_CHUNK_SIZE) | 0)
