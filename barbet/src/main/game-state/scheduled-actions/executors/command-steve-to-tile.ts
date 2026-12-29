@@ -2,7 +2,7 @@ import { GameStateImplementation } from '@game'
 import EntityId, { entityId_extractKind } from '@game/entities/id'
 import { EntityKind } from '@game/entities/kind'
 import { InterruptionType } from '@game/entities/stores/interruptions'
-import { canPlaceGroundItemOnTile } from '@game/ground-items-index'
+import { canPlaceGroundItemOnTile } from '@game/pieces/ground-items'
 import { ItemType } from '@game/items'
 import { ScheduledActionId } from '../index'
 

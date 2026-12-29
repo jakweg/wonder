@@ -138,7 +138,7 @@ export default (({ pipeline: { visibility, terrainSnapshot }, globals, game }) =
 
   return {
     updateWorldSync() {
-      const currentChangeId = game.foliage.lastChangeId
+      const currentChangeId = game.foliage.getLastChangeId()
       if (currentChangeId === lastSyncedChangeId) {
         return
       }

@@ -1,6 +1,6 @@
 import { GameStateImplementation } from '@game'
 import { ALL_FOLIAGE_TYPES, FoliageType, getFoliageMaxGrowthStage } from '@game/foliage'
-import { canPlaceFoliageOnTile, isTerrainValidForFoliage } from '@game/foliage-index'
+import { canPlaceFoliageOnTile, isTerrainValidForFoliage } from '@game/pieces/foliage'
 import { ScheduledActionId } from '../index'
 
 export type Action = {

@@ -1,4 +1,4 @@
-import { GameState, MetadataField } from '@game'
+import { GameState } from '@game'
 import { GENERIC_CHUNK_SIZE, TILES_PER_CHUNK, WorldSizeLevel } from '@game/world/size'
 
 export interface TerrainHeightReader {
@@ -34,7 +34,7 @@ export const createWorldTerrainSnapshot = (sizeLevel: WorldSizeLevel): WorldTerr
       return lastWorldChangeId
     },
     syncFromGameWithMutexHeld(game: GameState): boolean {
-      const worldChangeId = game.metaData[MetadataField.LastWorldChange]!
+      const worldChangeId = game.metaData.getLastWorldChange()
       if (worldChangeId === lastWorldChangeId) {
         return false
       }

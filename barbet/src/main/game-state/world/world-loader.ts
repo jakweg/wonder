@@ -1,74 +1,47 @@
 import { CreateGameArguments } from '@entry/feature-environments/loader'
-import { GameState, GameStateImplementation } from '@game'
-import { createNewDelayedComputer } from '@game/delayed-computer'
-import { createEntityStore } from '@game/entities/store'
-import SeededRandom from '@seampan/seeded-random'
-import { GameMutex } from '@utils/game-mutex'
+import { createGameState, GameStateImplementation } from '@game'
 import CONFIG from '@utils/persistence/observable-settings'
 import { readSaveData } from '@utils/persistence/saves-database'
 import { ArrayEncodingType, setArrayEncodingType } from '@utils/persistence/serializers'
 import { UpdateDebugDataCollector } from '@utils/worker/debug-stats/update'
-import { FoliageIndex } from '../foliage-index'
-import { GroundItemsIndex } from '../ground-items-index'
-import { TileMetaDataIndex } from '../tile-meta-data-index'
 import { fillEmptyWorldWithDefaultData } from './generator/example-world-creator'
 import { WorldSizeLevel } from './size'
-import { World } from './world'
 
-export const createEmptyGame = (mutex: GameMutex): GameState => {
+export const createEmptyGame = (): GameStateImplementation => {
   const sizeLevel: WorldSizeLevel = CONFIG.get('debug/debug-world') ? WorldSizeLevel.SuperTiny : WorldSizeLevel.Default
-
-  const world = World.createEmpty(sizeLevel)
-  const itemsOnGround = GroundItemsIndex.createNew(world.sizeLevel)
-  const foliage = FoliageIndex.createNew(world.sizeLevel)
-  const tileMetaDataIndex = TileMetaDataIndex.createNew(world.sizeLevel, world.rawHeightData)
-  const delayedComputer = createNewDelayedComputer()
-  const entities = createEntityStore(false, null)
-  const random = SeededRandom.fromSeed(1)
-  const gameState = GameStateImplementation.createNew(
-    world,
-    itemsOnGround,
-    foliage,
-    entities,
-    tileMetaDataIndex,
-    delayedComputer,
-    random,
-    mutex,
-  )
-
+  const gameState = createGameState(false, { worldSizeLevel: sizeLevel })
   fillEmptyWorldWithDefaultData(gameState)
-
   return gameState
 }
 
-export const loadGameFromDb = async (id: string, mutex: GameMutex): Promise<GameState> => {
+export const loadGameFromDb = async (id: string): Promise<GameStateImplementation> => {
   const data = await readSaveData(id)
   setArrayEncodingType(ArrayEncodingType.Array)
   try {
-    return GameStateImplementation.deserialize(data, mutex)
+    return createGameState(false, { serializedState: data })
   } finally {
     setArrayEncodingType(ArrayEncodingType.None)
   }
 }
 
-export const loadGameFromString = async (value: string, mutex: GameMutex): Promise<GameState> => {
+export const loadGameFromString = async (value: string): Promise<GameStateImplementation> => {
   setArrayEncodingType(ArrayEncodingType.String)
   try {
     const object = JSON.parse(value)
-    return GameStateImplementation.deserialize(object, mutex)
+    return createGameState(false, { serializedState: object })
   } finally {
     setArrayEncodingType(ArrayEncodingType.None)
   }
 }
 
-export const loadGameFromFile = async (file: File, mutex: GameMutex): Promise<GameState> => {
+export const loadGameFromFile = async (file: File): Promise<GameStateImplementation> => {
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
     reader['onerror'] = reject
     reader['onload'] = () => {
       setArrayEncodingType(ArrayEncodingType.String)
       try {
-        resolve(GameStateImplementation.deserialize(JSON.parse(reader['result'] as string), mutex))
+        resolve(createGameState(false, { serializedState: JSON.parse(reader['result'] as string) }))
       } catch (e) {
         reject(e)
       } finally {
@@ -79,21 +52,17 @@ export const loadGameFromFile = async (file: File, mutex: GameMutex): Promise<Ga
   })
 }
 
-export const loadGameFromArgs = async (
-  args: CreateGameArguments,
-  stats: UpdateDebugDataCollector,
-  mutex: GameMutex,
-) => {
+export const loadGameFromArgs = async (args: CreateGameArguments, stats: UpdateDebugDataCollector) => {
   const start = performance['now']()
   const saveName = args.saveName
   const file = args.fileToRead
   const string = args.stringToRead
 
   try {
-    if (string !== undefined) return await loadGameFromString(string, mutex)
-    else if (file !== undefined) return await loadGameFromFile(file, mutex)
-    else if (saveName !== undefined) return await loadGameFromDb(saveName, mutex)
-    else return createEmptyGame(mutex)
+    if (string !== undefined) return await loadGameFromString(string)
+    else if (file !== undefined) return await loadGameFromFile(file)
+    else if (saveName !== undefined) return await loadGameFromDb(saveName)
+    else return createEmptyGame()
   } finally {
     const duration = performance['now']() - start
     stats.setLoadingGameTime(duration)

@@ -1,7 +1,7 @@
 import { GameState } from '@game'
 import { canSteveReachTile } from '@game/entities/activities/steve/item-interaction'
 import { canSteveStandOn, canSteveStepFrom } from '@game/entities/activities/steve/walk'
-import { canPlaceGroundItemOnTile } from '@game/ground-items-index'
+import { canPlaceGroundItemOnTile } from '@game/pieces/ground-items'
 import { ItemType } from '@game/items'
 import { Direction, getChangeInXByRotation, getChangeInZByRotation } from '@utils/direction'
 import { DropTileRequest, RequestType } from '../request'

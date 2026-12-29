@@ -12,7 +12,7 @@ import { CompletedChild, InterruptionResolution } from '@game/entities/activitie
 import EntityId from '@game/entities/id'
 import { SLEEP_INDEFINITELY } from '@game/entities/stores/activity'
 import { Interruption } from '@game/entities/stores/interruptions'
-import { canPlaceGroundItemOnTile } from '@game/ground-items-index'
+import { canPlaceGroundItemOnTile } from '@game/pieces/ground-items'
 import { ItemType } from '@game/items'
 
 export { onAbort } from '@game/entities/activities/defaults'

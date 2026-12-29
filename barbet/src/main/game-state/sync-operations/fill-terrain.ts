@@ -1,8 +1,8 @@
-import { GameState, MetadataField } from '@game'
+import { GameStateImplementation } from '@game'
 import { BlockId } from '../world/block'
 
 interface Props {
-  game: GameState
+  game: GameStateImplementation
   x: number
   z: number
   sx: number
@@ -22,5 +22,5 @@ export default (props: Props): void => {
       if (replace !== undefined) world.replaceBlock(x, z, fillWith, replace)
       else world.setBlock_safe(x, z, fillWith)
 
-  props.game.metaData[MetadataField.LastWorldChange]!++
+  props.game.metaData.markWorldChanged()
 }

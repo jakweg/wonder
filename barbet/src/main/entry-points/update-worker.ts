@@ -50,7 +50,7 @@ const functions = bind({
       unsubscribeShowGraphs()
     }
 
-    gameState = (await loadGameFromArgs(gameArgs, stats, mutex!)) as GameStateImplementation
+    gameState = await loadGameFromArgs(gameArgs, stats)
     delayedComputerEngine = await createMultithreadedEngine()
     delayedComputerEngine.setGame(gameState)
 
@@ -60,7 +60,7 @@ const functions = bind({
 
     stateUpdater = createNewStateUpdater(
       async (gameActions, updaterActions) => {
-        await gameState!.advanceActivities(gameActions, stats, delayedComputerEngine!)
+        await gameState!.advanceActivities(gameActions, stats, mutex!, delayedComputerEngine!)
 
         const currentTick = gameState!.currentTick
 

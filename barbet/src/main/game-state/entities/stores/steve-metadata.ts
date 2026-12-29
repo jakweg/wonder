@@ -1,7 +1,7 @@
 import EntityId from '@game/entities/id'
 import { getEntityKindsByStore } from '@game/entities/kind'
 import { StoreDescription, StoreInitializer } from '@game/entities/stores/factory'
-import SeededRandom from '@seampan/seeded-random'
+import { SeededRandomPiece } from '@game/pieces/seeded-random'
 
 export const enum SteveShirtColorId {
   Teal = 0,
@@ -219,7 +219,7 @@ export const DEFAULT_STEVE_APPEARANCE: number = /* @__PURE__ */ packSteveAppeara
   widthStep: DEFAULT_STEVE_WIDTH_STEP,
 })
 
-const pickRandomShirtTrimStyle = (random: SeededRandom): SteveShirtTrimStyle => {
+const pickRandomShirtTrimStyle = (random: SeededRandomPiece): SteveShirtTrimStyle => {
   const roll = random.nextInt(100)
   if (roll < 55) return SteveShirtTrimStyle.MatchingDark
   if (roll < 75) return SteveShirtTrimStyle.CrispWhite
@@ -227,7 +227,7 @@ const pickRandomShirtTrimStyle = (random: SeededRandom): SteveShirtTrimStyle => 
   return SteveShirtTrimStyle.WarmGold
 }
 
-export const generateRandomSteveAppearance = (random: SeededRandom): number => {
+export const generateRandomSteveAppearance = (random: SeededRandomPiece): number => {
   return packSteveAppearance({
     shirtColor: random.nextInt(STEVE_SHIRT_PALETTE.length) as SteveShirtColorId,
     pantsColor: random.nextInt(STEVE_PANTS_PALETTE.length) as StevePantsColorId,

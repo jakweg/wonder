@@ -1,5 +1,5 @@
 import { GameStateImplementation } from '@game'
-import { canPlaceGroundItemOnTile, MAX_GROUND_ITEMS_PER_TILE } from '@game/ground-items-index'
+import { canPlaceGroundItemOnTile, MAX_GROUND_ITEMS_PER_TILE } from '@game/pieces/ground-items'
 import { ItemType } from '@game/items'
 import { ScheduledActionId } from '../index'
 

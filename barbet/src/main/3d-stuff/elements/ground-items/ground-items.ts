@@ -39,7 +39,7 @@ export default (({ pipeline: { visibility, terrainSnapshot }, globals, game, sch
 
   return {
     updateWorldSync() {
-      const currentChangeId = game.groundItems.lastChangeId
+      const currentChangeId = game.groundItems.getLastChangeId()
       if (currentChangeId === lastSyncedChangeId) {
         // nothing changed in the world since last world sync
         return

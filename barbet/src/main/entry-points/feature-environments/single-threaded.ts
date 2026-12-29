@@ -57,7 +57,7 @@ export const bind = (args: ConnectArguments): EnvironmentConnection => {
 
       const mutex = createNewGameMutex()
 
-      game = (await loadGameFromArgs(gameArgs, stats, mutex)) as GameStateImplementation
+      game = await loadGameFromArgs(gameArgs, stats)
       delayedComputerEngine = createSingleThreadedEngine()
       delayedComputerEngine.setGame(game)
 
@@ -68,7 +68,7 @@ export const bind = (args: ConnectArguments): EnvironmentConnection => {
 
       const updaterInstance = createNewStateUpdater(
         async gameActions => {
-          await game!.advanceActivities(gameActions, stats, delayedComputerEngine!)
+          await game!.advanceActivities(gameActions, stats, mutex, delayedComputerEngine!)
           const currentTick = game!.currentTick
           gameListeners?.onTickCompleted(currentTick)
           stats.timeMeter.nowStart(UpdatePhase.StateQueries)

@@ -20,8 +20,9 @@ import {
   SteveShoeColorId,
   SteveSkinToneId,
 } from '@game/entities/stores/steve-metadata'
-import { canPlaceFoliageOnTile, FoliageIndex, isTerrainValidForFoliage } from '@game/foliage-index'
-import { GroundItemsIndex, MAX_GROUND_ITEMS_PER_TILE } from '@game/ground-items-index'
+import { canPlaceFoliageOnTile, FoliagePieceReadonly, isTerrainValidForFoliage } from '@game/pieces/foliage'
+import { MAX_GROUND_ITEMS_PER_TILE } from '@game/pieces/ground-items'
+import { WorldPieceReadonly } from '@game/pieces/world'
 import { GENERIC_CHUNK_SIZE } from '@game/world/size'
 import { makeNoise2D } from '@seampan/noise/2d'
 import fillTerrain from '@sync-operations/fill-terrain'
@@ -31,7 +32,6 @@ import { foliageIsTree, FoliageType, getFoliageMaxGrowthStage } from '../../foli
 import { ItemType } from '../../items'
 import { allBiomes, BiomeId } from '../biome'
 import { BlockId } from '../block'
-import { World } from '../world'
 import { generateBiomeMap, generateHeightMap } from './generator'
 
 const spawnSteveEntity = (
@@ -97,7 +97,11 @@ const spawnSlimeEntity = (
   SlimeIdle.push(game, entityId)
 }
 
-const placeItemShowcaseStacks = (groundItems: GroundItemsIndex, startX: number, startZ: number): void => {
+const placeItemShowcaseStacks = (
+  groundItems: GameStateImplementation['groundItems'],
+  startX: number,
+  startZ: number,
+): void => {
   for (let item = ItemType.None + 1; item < ItemType.SIZE; item++) {
     const z = startZ + item - 1
     for (let count = 1; count <= MAX_GROUND_ITEMS_PER_TILE; count++) {
@@ -106,7 +110,12 @@ const placeItemShowcaseStacks = (groundItems: GroundItemsIndex, startX: number, 
   }
 }
 
-const placeFoliageStages = (foliage: FoliageIndex, type: FoliageType, xs: readonly number[], z: number): void => {
+const placeFoliageStages = (
+  foliage: GameStateImplementation['foliage'],
+  type: FoliageType,
+  xs: readonly number[],
+  z: number,
+): void => {
   for (let stage = 0; stage < xs.length; stage++) {
     foliage.setFoliage(xs[stage]!, z, type, stage)
   }
@@ -320,7 +329,7 @@ const shuffleCandidates = (candidates: number[], seededRandom: GameStateImplemen
 }
 
 const hasGentleSameBiomeNeighbors = (
-  world: World,
+  world: WorldPieceReadonly,
   biomeMap: Uint8Array,
   x: number,
   z: number,
@@ -345,7 +354,7 @@ const hasGentleSameBiomeNeighbors = (
 }
 
 // Radius-2 canopy reach (dx^2 + dz^2 in {4, 5}): prevent mature crowns from clipping into taller nearby cliffs
-const hasClearTreeCanopyMargin = (world: World, x: number, z: number): boolean => {
+const hasClearTreeCanopyMargin = (world: WorldPieceReadonly, x: number, z: number): boolean => {
   const height = world.getHighestBlockHeight_unsafe(x, z)
   for (let dz = -2; dz <= 2; dz++) {
     const nz = z + dz
@@ -359,7 +368,7 @@ const hasClearTreeCanopyMargin = (world: World, x: number, z: number): boolean =
 }
 
 const hasNearbyFoliage = (
-  foliage: FoliageIndex,
+  foliage: FoliagePieceReadonly,
   blocksPerAxis: number,
   x: number,
   z: number,
@@ -986,7 +995,7 @@ export function fillEmptyWorldWithDefaultData(game: GameStateImplementation) {
   else placeMoreRealTerrain(game)
 }
 
-const generateRandomTerrain = (world: World): Uint8Array => {
+const generateRandomTerrain = (world: GameStateImplementation['world']): Uint8Array => {
   const blocksPerAxis = world.sizeLevel * GENERIC_CHUNK_SIZE
   const settings = { blocksPerAxis, biomeSeed: 12345, heightSeed: 1234 }
   const biomeMap = generateBiomeMap(settings)
