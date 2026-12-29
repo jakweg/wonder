@@ -1,6 +1,6 @@
 import { NewRenderingPipelineElementCreator } from '@3d/new-render-context'
 import { CreateGroundItemsChunkMeshResult, TaskType } from '@3d/pipeline/work-scheduler'
-import { COUNT_BYTES_PER_CHUNK } from '@game/ground-items-index'
+import { COUNT_BYTES_PER_CHUNK } from '@game/pieces/ground-items'
 import { TILES_PER_CHUNK } from '@game/world/size'
 import { createArray } from '@utils/array-utils'
 import CONFIG from '@utils/persistence/observable-settings'

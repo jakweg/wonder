@@ -1,6 +1,6 @@
 import type { GroundItemVertexLayout } from '@3d/items/vertex-format'
 import { Environment as LoaderEnvironment } from '@entry/feature-environments/loader'
-import { createGameStateForRenderer } from '@game'
+import { createGameState } from '@game'
 import TypedArray from '@seampan/typed-array'
 import { createArray } from '@utils/array-utils'
 import { GameMutex } from '@utils/game-mutex'
@@ -121,7 +121,7 @@ class InstantImplementation implements RenderHelperWorkScheduler {
   }
 
   setGame(game: any): void {
-    this.env.game = createGameStateForRenderer(game)
+    this.env.game = createGameState(true, { rendererReceived: game })
   }
   scheduleTask(task: Task): Promise<TaskResult> {
     return dispatch(this.env, task)

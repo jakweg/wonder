@@ -1,4 +1,4 @@
-import { GameState, GameStateImplementation } from '@game'
+import { GameStateImplementation } from '@game'
 import { putSaveData } from '@utils/persistence/saves-database'
 import { ArrayEncodingType, setArrayEncodingType } from '@utils/persistence/serializers'
 
@@ -28,24 +28,28 @@ export type SaveGameResult<T extends SaveMethod = SaveMethod> = { method: T } & 
   | { method: SaveMethod.ToString2; serializedState: string }
 )
 
-const saveToIndexedDb = async (saveName: string, game: GameState) => {
+const saveToIndexedDb = async (saveName: string, game: GameStateImplementation) => {
   setArrayEncodingType(ArrayEncodingType.Array)
-  await putSaveData(saveName, (game as GameStateImplementation).serialize())
-  setArrayEncodingType(ArrayEncodingType.None)
+  let serialized: unknown
+  try {
+    serialized = game.serialize()
+  } finally {
+    setArrayEncodingType(ArrayEncodingType.None)
+  }
+  await putSaveData(saveName, serialized)
 }
 
-const saveToString = (game: GameState): string => {
+const saveToString = (game: GameStateImplementation): string => {
   setArrayEncodingType(ArrayEncodingType.String)
-  const data = JSON.stringify((game as GameStateImplementation).serialize())
-  setArrayEncodingType(ArrayEncodingType.None)
-
-  return data
+  try {
+    return JSON.stringify(game.serialize())
+  } finally {
+    setArrayEncodingType(ArrayEncodingType.None)
+  }
 }
 
-const saveToUrl = (game: GameState) => {
-  setArrayEncodingType(ArrayEncodingType.String)
-  const asString = JSON.stringify((game as GameStateImplementation).serialize())
-  setArrayEncodingType(ArrayEncodingType.None)
+const saveToUrl = (game: GameStateImplementation) => {
+  const asString = saveToString(game)
 
   const length = asString.length
   const bytes = new Uint8Array(length)
@@ -53,7 +57,10 @@ const saveToUrl = (game: GameState) => {
   return URL.createObjectURL(new Blob([bytes]))
 }
 
-export const performGameSave = async (game: GameState, saveArgs: SaveGameArguments): Promise<SaveGameResult> => {
+export const performGameSave = async (
+  game: GameStateImplementation,
+  saveArgs: SaveGameArguments,
+): Promise<SaveGameResult> => {
   switch (saveArgs.method) {
     case SaveMethod.ToIndexedDatabase:
       await saveToIndexedDb(saveArgs.saveName, game)

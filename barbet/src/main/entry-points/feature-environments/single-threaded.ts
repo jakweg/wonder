@@ -1,6 +1,6 @@
 import { createRenderingSession } from '@3d/new-render-context'
 import { GameStateImplementation } from '@game'
-import { createSingleThreadedEngine, Engine } from '@game/delayed-computer'
+import { createSingleThreadedEngine, DelayedComputerEngine } from '@game/delayed-computer'
 import { createNewStateUpdater, createStateUpdaterControllerFromReceived, StateUpdater } from '@game/state-updater'
 import { loadGameFromArgs } from '@game/world/world-loader'
 import { performGameSave, SaveGameArguments, SaveGameResult } from '@game/world/world-saver'
@@ -34,7 +34,7 @@ export const bind = (args: ConnectArguments): EnvironmentConnection => {
   let session: Awaited<ReturnType<typeof createRenderingSession>> | null = null
   let tickQueue: TickQueue | null = null
   let game: GameStateImplementation | null = null
-  let delayedComputerEngine: Engine | null = null
+  let delayedComputerEngine: DelayedComputerEngine | null = null
   let updater: StateUpdater | null = null
   let gameListeners: GameListeners | null = null
   let queryListener: ((snapshot: QuerySnapshotResult[]) => void) | null = null

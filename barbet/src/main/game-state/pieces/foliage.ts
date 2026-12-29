@@ -48,7 +48,6 @@ export const createFoliagePiece = (init: GameStateStorageInitializer) => {
   })
 
   read = {
-    sizeLevel: init.worldSizeLevel,
     rawFoliageData,
     chunkOccupiedCounts,
     getLastChangeId(): number {

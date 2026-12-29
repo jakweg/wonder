@@ -31,9 +31,6 @@ type ExtractMapValue<S> = S extends { readonly value?: infer V } ? (unknown exte
 
 export interface GameStateStorageInitializer {
   readonly worldSizeLevel: WorldSizeLevel
-  readonly chunksCount: number
-  readonly blocksPerAxis: number
-  readonly tilesCount: number
 
   areCoordsValid(x: number, z: number): boolean
   validateCoords(x: number, z: number): void
@@ -148,9 +145,6 @@ export const createGameStateStorageFactory = (options: {
 
   return {
     worldSizeLevel,
-    chunksCount,
-    blocksPerAxis,
-    tilesCount,
 
     areCoordsValid,
     validateCoords(x: number, z: number): void {

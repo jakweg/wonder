@@ -3,7 +3,8 @@ import { createArray } from '@utils/array-utils'
 import { MAX_EXPANDED_NODES } from '@utils/path-finder'
 import { createNewBuffer } from '@utils/shared-memory'
 import { spawnNew } from '@utils/worker/specs/update-helper'
-import type { Engine } from './index'
+import { executeDelayedComputerRequest } from './execute'
+import type { DelayedComputerEngine } from './index'
 import * as request from './request'
 import * as result from './result'
 
@@ -15,7 +16,7 @@ const enum JobSlotStatus {
   Failed,
 }
 
-const enum SharedState {
+const enum QueueHeader {
   SlotsCount,
   WorkerNotify,
   ProducerNotify,
@@ -27,17 +28,17 @@ const REQUEST_INTS = 32
 // FindPath encodes 5 header ints plus up to MAX_EXPANDED_NODES directions.
 const RESPONSE_INTS = 5 + MAX_EXPANDED_NODES
 
-const createSharedBuffer = (): SharedArrayBuffer => {
-  const totalInts = SharedState.SIZE + SLOTS_COUNT * (1 + REQUEST_INTS + RESPONSE_INTS)
+const createQueueBuffer = (): SharedArrayBuffer => {
+  const totalInts = QueueHeader.SIZE + SLOTS_COUNT * (1 + REQUEST_INTS + RESPONSE_INTS)
   const buffer = createNewBuffer(totalInts * Int32Array.BYTES_PER_ELEMENT)
-  new Int32Array(buffer, 0, SharedState.SIZE)[SharedState.SlotsCount] = SLOTS_COUNT
+  new Int32Array(buffer, 0, QueueHeader.SIZE)[QueueHeader.SlotsCount] = SLOTS_COUNT
   return buffer
 }
 
-export const createDelayedComputerSharedState = (buffer: SharedArrayBuffer = createSharedBuffer()) => {
-  const header = new Int32Array(buffer, 0, SharedState.SIZE)
-  const slotsCount = header[SharedState.SlotsCount]!
-  const statusesOffset = SharedState.SIZE * Int32Array.BYTES_PER_ELEMENT
+export const createSharedJobQueue = (buffer: SharedArrayBuffer = createQueueBuffer()) => {
+  const header = new Int32Array(buffer, 0, QueueHeader.SIZE)
+  const slotsCount = header[QueueHeader.SlotsCount]!
+  const statusesOffset = QueueHeader.SIZE * Int32Array.BYTES_PER_ELEMENT
   const requestsOffset = statusesOffset + slotsCount * Int32Array.BYTES_PER_ELEMENT
   const responsesOffset = requestsOffset + slotsCount * REQUEST_INTS * Int32Array.BYTES_PER_ELEMENT
 
@@ -54,7 +55,7 @@ export const createDelayedComputerSharedState = (buffer: SharedArrayBuffer = cre
   return {
     consumeRequests(handler: (req: request.Request) => result.Result): void {
       while (true) {
-        const notifyVal = Atomics.load(header, SharedState.WorkerNotify)
+        const notifyVal = Atomics.load(header, QueueHeader.WorkerNotify)
         let didWork = false
 
         for (let i = 0; i < slotsCount; ++i) {
@@ -76,12 +77,12 @@ export const createDelayedComputerSharedState = (buffer: SharedArrayBuffer = cre
             console.error('Failed to execute delayed computer request', e)
             Atomics.store(statuses, i, JobSlotStatus.Failed)
           }
-          Atomics.add(header, SharedState.ProducerNotify, 1)
-          Atomics.notify(header, SharedState.ProducerNotify, 1)
+          Atomics.add(header, QueueHeader.ProducerNotify, 1)
+          Atomics.notify(header, QueueHeader.ProducerNotify, 1)
         }
 
         if (!didWork) {
-          Atomics.wait(header, SharedState.WorkerNotify, notifyVal)
+          Atomics.wait(header, QueueHeader.WorkerNotify, notifyVal)
         }
       }
     },
@@ -91,7 +92,7 @@ export const createDelayedComputerSharedState = (buffer: SharedArrayBuffer = cre
       const results = new Map<number, result.Result>()
 
       while (results['size'] < jobs.length) {
-        const notifyVal = Atomics.load(header, SharedState.ProducerNotify)
+        const notifyVal = Atomics.load(header, QueueHeader.ProducerNotify)
         let madeProgress = false
 
         for (let i = 0; i < slotsCount; ++i) {
@@ -116,10 +117,10 @@ export const createDelayedComputerSharedState = (buffer: SharedArrayBuffer = cre
         }
 
         if (submitted > 0) {
-          Atomics.add(header, SharedState.WorkerNotify, submitted)
-          Atomics.notify(header, SharedState.WorkerNotify, submitted)
+          Atomics.add(header, QueueHeader.WorkerNotify, submitted)
+          Atomics.notify(header, QueueHeader.WorkerNotify, submitted)
         } else if (!madeProgress && results['size'] < jobs.length) {
-          Atomics.wait(header, SharedState.ProducerNotify, notifyVal)
+          Atomics.wait(header, QueueHeader.ProducerNotify, notifyVal)
         }
       }
 
@@ -128,15 +129,17 @@ export const createDelayedComputerSharedState = (buffer: SharedArrayBuffer = cre
   }
 }
 
-export const createMultithreadedEngine = async (): Promise<Engine> => {
+export const createMultiThreadedEngine = async (): Promise<DelayedComputerEngine> => {
   const count = Math.ceil(Math.max(2, (navigator['hardwareConcurrency'] || 2) / 2))
   const workers = await Promise['all'](createArray(count, () => spawnNew({})))
-  const buffer = createSharedBuffer()
-  const unit = createDelayedComputerSharedState(buffer)
+  const buffer = createQueueBuffer()
+  const jobQueue = createSharedJobQueue(buffer)
+  let activeGame: GameStateImplementation | null = null
 
   return {
     setGame(game) {
-      const pass = (game as GameStateImplementation).passForRenderer()
+      activeGame = game
+      const pass = game.passForRenderer()
       for (const w of workers) {
         w.rpc.startHandlingRequests({
           game: pass,
@@ -145,10 +148,15 @@ export const createMultithreadedEngine = async (): Promise<Engine> => {
       }
     },
     process(requests) {
+      if (!activeGame) throw new Error()
       if (requests.length === 0) return []
-      return unit.enqueueJobsAndConsumeResults(requests)
+      if (requests.length === 1) {
+        return [executeDelayedComputerRequest(activeGame, requests[0]!)]
+      }
+      return jobQueue.enqueueJobsAndConsumeResults(requests)
     },
     terminate() {
+      activeGame = null
       for (const w of workers) w.terminate()
     },
   }

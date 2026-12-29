@@ -7,7 +7,7 @@ import {
 import { ChunkVisibility } from '@3d/lod'
 import { NewRenderingPipelineElementCreator } from '@3d/new-render-context'
 import { ALL_FOLIAGE_TYPES, FoliageType, getFoliageMaxGrowthStage, getFoliageStageLodGeometries } from '@game/foliage'
-import { packFoliageByte } from '@game/foliage-index'
+import { packFoliageByte } from '@game/pieces/foliage'
 import { GENERIC_CHUNK_SIZE, TILES_PER_CHUNK } from '@game/world/size'
 import { spec } from './shaders'
 

@@ -1,6 +1,6 @@
 import { GameStateImplementation } from '@game'
-import { Engine } from '@game/delayed-computer'
-import { createMultithreadedEngine } from '@game/delayed-computer/multi-threaded-computer'
+import { DelayedComputerEngine } from '@game/delayed-computer'
+import { createMultiThreadedEngine } from '@game/delayed-computer/multi-threaded-computer'
 import { createNewStateUpdater } from '@game/state-updater'
 import { StateUpdaterImplementation } from '@game/state-updater/implementation'
 import { loadGameFromArgs } from '@game/world/world-loader'
@@ -15,7 +15,7 @@ import TickQueue from '../network/tick-queue'
 
 let mutex: GameMutex | null = null
 let gameState: GameStateImplementation | null = null
-let delayedComputerEngine: Engine | null = null
+let delayedComputerEngine: DelayedComputerEngine | null = null
 let stateUpdater: StateUpdaterImplementation | null = null
 let tickQueue: TickQueue | null = null
 let queryCoordinator: ReturnType<typeof createQueryExecutorCoordinator> | null = null
@@ -51,7 +51,7 @@ const functions = bind({
     }
 
     gameState = await loadGameFromArgs(gameArgs, stats)
-    delayedComputerEngine = await createMultithreadedEngine()
+    delayedComputerEngine = await createMultiThreadedEngine()
     delayedComputerEngine.setGame(gameState)
 
     queryCoordinator = createQueryExecutorCoordinator(gameState)

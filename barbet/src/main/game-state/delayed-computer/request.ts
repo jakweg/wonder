@@ -46,7 +46,8 @@ export interface DropTileRequest {
   readonly itemType: ItemType
 }
 
-export type Request = { readonly id: number } & (PathRequest | ItemRequest | FoliageRequest | DropTileRequest)
+export type RequestPayload = PathRequest | ItemRequest | FoliageRequest | DropTileRequest
+export type Request = { readonly id: number } & RequestPayload
 
 export const encode = (req: Request, destination: Int32Array, offset: number): number => {
   const initialOffset = offset

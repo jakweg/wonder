@@ -1,5 +1,5 @@
 import { GameStateImplementation } from '@game'
-import { TASK_COMPUTATION_PENDING } from '@game/delayed-computer'
+import { TASK_COMPUTATION_PENDING } from '@game/pieces/delayed-computer'
 import { RequestType } from '@game/delayed-computer/request'
 import { ActivityId } from '@game/entities/activities'
 import { finishActivity } from '@game/entities/activities/runner'

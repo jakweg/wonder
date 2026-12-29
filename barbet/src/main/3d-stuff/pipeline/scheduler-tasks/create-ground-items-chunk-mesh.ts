@@ -9,7 +9,7 @@ import {
   GROUND_ITEM_POSITION_QUANT_MAX,
   GroundItemVertexLayout,
 } from '@3d/items/vertex-format'
-import { COUNT_BYTES_PER_CHUNK, readPackedTileCount } from '@game/ground-items-index'
+import { COUNT_BYTES_PER_CHUNK, readPackedTileCount } from '@game/pieces/ground-items'
 import { getGroundItemGeometry, getGroundItemPileLayout, ItemType } from '@game/items'
 import { GENERIC_CHUNK_SIZE, TILES_PER_CHUNK } from '@game/world/size'
 import SeededRandom from '@seampan/seeded-random'

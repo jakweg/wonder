@@ -6,7 +6,7 @@ import { makeShaderGlobals, ShaderGlobals } from '@3d/global-gpu-resources'
 import RenderHelperWorkScheduler, { newHelperScheduler } from '@3d/pipeline/work-scheduler'
 import { newAnimationFrameCaller, newContextWrapper, newFramesLimiter } from '@3d/pipeline/wrappers'
 import { createWorldTerrainSnapshot, WorldTerrainSnapshot } from '@3d/world-terrain-snapshot'
-import { createGameStateForRenderer, GameState } from '@game'
+import { createGameState, GameState } from '@game'
 import { createStateUpdaterControllerFromReceived, STANDARD_GAME_TICK_RATE } from '@game/state-updater'
 import { gameMutexFrom } from '@utils/game-mutex'
 import CONFIG from '@utils/persistence/observable-settings'
@@ -52,7 +52,7 @@ export const createRenderingSession = async (args: RenderingSessionStartArgs) =>
   const cancelShowInfoObserve = CONFIG.observe('debug/show-info', show => stats.timeMeter.setEnabled(show))
   const cancelShowGraphsObserve = CONFIG.observe('debug/show-graphs', show => stats.frames.setEnabled(show))
   const mutex = gameMutexFrom(args.passedMutex)
-  const decodedGame = createGameStateForRenderer(args.passedGame)
+  const decodedGame = createGameState(true, { rendererReceived: args.passedGame })
   const worldSizeLevel = decodedGame.world.sizeLevel
   const decodedUpdater = createStateUpdaterControllerFromReceived(args.updater)
   const gameTickEstimation = () => decodedUpdater.estimateCurrentGameTickTime()

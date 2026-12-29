@@ -1,14 +1,8 @@
-import { TASK_COMPUTATION_PENDING } from '@game/delayed-computer'
-import {
-  DropTileRequest,
-  FoliageRequest,
-  ItemRequest,
-  PathRequest,
-  Request,
-  RequestType,
-} from '@game/delayed-computer/request'
+import { Request, RequestPayload, RequestType } from '@game/delayed-computer/request'
 import { Result, ResultByRequestType } from '@game/delayed-computer/result'
 import { GameStatePieceDescription, GameStateStorageInitializer, StorageSize } from '@game/storage'
+
+export const TASK_COMPUTATION_PENDING: unique symbol = /* @__PURE__ */ Symbol()
 
 const RESULT_RETENTION_TICKS = 20 * 60 * 2
 
@@ -27,9 +21,9 @@ export const createDelayedComputerPiece = (init: GameStateStorageInitializer, ge
   })
 
   UPDATE_ONLY: write = {
-    request(request: PathRequest | ItemRequest | FoliageRequest | DropTileRequest): number {
+    request(payload: RequestPayload): number {
       const id = ++nextRequestId[0]!
-      pendingRequests.set(id, { ...request, id })
+      pendingRequests.set(id, { ...payload, id })
       return id
     },
 
