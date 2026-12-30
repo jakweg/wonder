@@ -64,6 +64,9 @@ const Creator = (init: StoreInitializer) => {
     }
 
     write = {
+      supportsInterruptions(entityId: EntityId): boolean {
+        return isEntitySupported(entityId)
+      },
       sendInterruption(entityId: EntityId, interruption: Interruption): void {
         if (!isEntitySupported(entityId)) return
 

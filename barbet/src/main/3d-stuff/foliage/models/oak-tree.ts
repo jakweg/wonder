@@ -15,7 +15,7 @@ const BARK_MAIN = OAK_BARK_MAIN
 const BARK_LIGHT = OAK_BARK_LIGHT
 
 export const OAK_TREE_UNIT = 0.12
-export const OAK_STUMP_CUT_UNITS = 4.8
+export const OAK_STUMP_CUT_UNITS = 3.1
 
 const LEAF_SHADOW = 0x256e2f
 const LEAF_DEEP = 0x2f8537
@@ -160,6 +160,22 @@ const createOakTreeStage2Geometry = (): BakedFoliageGeometry => {
   ])
 }
 
+export type OakBarkStripTuple = readonly [
+  dir: 0 | 1 | 2 | 3,
+  y0: number,
+  y1: number,
+  u0: number,
+  u1: number,
+  color: number,
+]
+
+export const OAK_STAGE3_BARK_STRIPS: readonly OakBarkStripTuple[] = [
+  [0, 5.9, 12.2, -0.92, 0.48, OAK_BARK_LIGHT],
+  [1, 7.2, 13.4, -0.52, 0.92, OAK_BARK_DARK],
+  [2, 5.5, 11.0, -0.84, 0.64, OAK_BARK_LIGHT],
+  [3, 8.2, 13.8, -0.64, 0.84, OAK_BARK_DARK],
+]
+
 export const addOakStage3RootBase = (out: FoliageCuboid[]): void => {
   // Flared stepped roots (within [-0.41, +0.41] blocks so the trunk always sits solidly on a single tile)
   out.push(
@@ -171,25 +187,9 @@ export const addOakStage3RootBase = (out: FoliageCuboid[]): void => {
   )
 }
 
-// Stage 3 — Mature Oak (~4.48 blocks tall, ~3.00 blocks wide): flared roots, sturdy trunk, 4 prominent L-branches & lush multi-cloud crown.
-const createOakTreeStage3Geometry = (): BakedFoliageGeometry => {
+export const addOakStage3CanopyAndBranches = (out: FoliageCuboid[]): void => {
   const canopyCube = createCanopyCubeHelper(17.5, 37.3, 2 / 15, 7 / 15)
-  const out: FoliageCuboid[] = []
-  addOakStage3RootBase(out)
   out.push(
-    cuboid(-2.3, 2.3, 2.6, 5.0, -2.3, 2.3, BARK_MAIN, 0, { omitBottom: true }),
-
-    // Sturdy mature trunk core with clean subtle bark relief blocks
-    cuboid(-1.92, 1.92, 4.7, 20.2, -1.92, 1.92, BARK_MAIN, 0, {
-      topColor: BARK_DARK,
-      omitBottom: true,
-      omitTop: true,
-    }),
-    cuboid(1.75, 2.2, 5.9, 12.2, -0.92, 0.48, BARK_LIGHT, 0, { omitNegX: true }),
-    cuboid(-2.2, -1.75, 7.2, 13.4, -0.52, 0.92, BARK_DARK, 0, { omitPosX: true }),
-    cuboid(-0.84, 0.64, 5.5, 11.0, 1.75, 2.2, BARK_LIGHT, 0, { omitNegZ: true }),
-    cuboid(-0.64, 0.84, 8.2, 13.8, -2.2, -1.75, BARK_DARK, 0, { omitPosZ: true }),
-
     // 4 prominent L-stepped wooden branch arms clearly cradling the multi-lobe canopy
     cuboid(1.65, 7.2, 12.8, 14.8, -1.65, 0.35, BARK_BRANCH, 0, { omitNegX: true }),
     cuboid(5.2, 7.05, 14.6, 20.4, -1.5, 0.2, BARK_BRANCH, 0, { omitBottom: true, omitTop: true }),
@@ -220,6 +220,32 @@ const createOakTreeStage3Geometry = (): BakedFoliageGeometry => {
     canopyCube(-1.2, 3.2, 34.4, 37.3, -2.4, 1.6, LEAF_HIGHLIGHT, { omitBottom: true }),
     canopyCube(-9.0, -5.8, 17.5, 20.0, -5.0, -1.8, LEAF_SHADOW),
   )
+}
+
+// Stage 3 — Mature Oak (~4.48 blocks tall, ~3.00 blocks wide): flared roots, sturdy trunk, 4 prominent L-branches & lush multi-cloud crown.
+const createOakTreeStage3Geometry = (): BakedFoliageGeometry => {
+  const out: FoliageCuboid[] = []
+  addOakStage3RootBase(out)
+  out.push(
+    cuboid(-2.15, 2.15, 2.9, OAK_STUMP_CUT_UNITS, -2.15, 2.15, BARK_ROOT, 0, {
+      topColor: BARK_MAIN,
+      omitBottom: true,
+    }),
+
+    // Sturdy mature trunk core with clean subtle bark relief blocks
+    cuboid(-1.92, 1.92, OAK_STUMP_CUT_UNITS, 20.2, -1.92, 1.92, BARK_MAIN, 0, {
+      topColor: BARK_DARK,
+      omitBottom: true,
+      omitTop: true,
+    }),
+  )
+  for (const [dir, y0, y1, u0, u1, color] of OAK_STAGE3_BARK_STRIPS) {
+    if (dir === 0) out.push(cuboid(1.92, 2.2, y0, y1, u0, u1, color, 0, { omitNegX: true }))
+    else if (dir === 1) out.push(cuboid(-2.2, -1.92, y0, y1, u0, u1, color, 0, { omitPosX: true }))
+    else if (dir === 2) out.push(cuboid(u0, u1, y0, y1, 1.92, 2.2, color, 0, { omitNegZ: true }))
+    else out.push(cuboid(u0, u1, y0, y1, -2.2, -1.92, color, 0, { omitPosZ: true }))
+  }
+  addOakStage3CanopyAndBranches(out)
   return bakeFoliageGeometry(out)
 }
 

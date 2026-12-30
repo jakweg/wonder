@@ -3,7 +3,7 @@ import type { FoliageVariationProfile } from '../variations'
 import { CardinalDir, cardinalBoxSpan, createBoxBuilder, createWindRamp } from './helpers'
 
 export const PINE_TREE_UNIT = 0.12
-export const PINE_STUMP_CUT_UNITS = 4.7
+export const PINE_STUMP_CUT_UNITS = 2.9
 
 const box = /* @__PURE__ */ createBoxBuilder(0.12)
 
@@ -280,17 +280,7 @@ export const addPineStage3RootBase = (out: FoliageCuboid[]): void => {
   )
 }
 
-// Stage 3 — Mature Tall Pine (~5.08 blocks tall, ~2.45 blocks wide)
-const createPineStage3 = (): BakedFoliageGeometry => {
-  const out: FoliageCuboid[] = []
-  addPineStage3RootBase(out)
-  out.push(
-    box(-1.85, 1.85, 2.5, 4.6, -1.85, 1.85, BARK_DARK, BARK_MAIN, 0, { omitBottom: true }),
-    box(-1.48, 1.48, 4.6, 11.2, -1.48, 1.48, BARK_MAIN, BARK_DARK, 0, { omitBottom: true, omitTop: true }),
-    cardinalBoxSpan(box, 0, 0, 0, 1.48, 1.8, -0.65, 0.45, 5.2, 9.2, BARK_LIGHT, BARK_MAIN, 0),
-    cardinalBoxSpan(box, 1, 0, 0, 1.48, 1.8, -0.45, 0.65, 5.8, 9.3, BARK_SHADOW, BARK_DARK, 0),
-    cardinalBoxSpan(box, 2, 0, 0, 1.48, 1.8, -0.55, 0.55, 5.0, 9.1, BARK_LIGHT, BARK_MAIN, 0),
-  )
+export const addPineStage3Canopy = (out: FoliageCuboid[]): void => {
   addPineTiersAndSpire(
     out,
     [
@@ -367,6 +357,39 @@ const createPineStage3 = (): BakedFoliageGeometry => {
     0.58,
     createWindRamp(8.2, 42.3, 1 / 15, 7 / 15),
   )
+}
+
+export type PineBarkStripTuple = readonly [
+  dir: CardinalDir,
+  y0: number,
+  y1: number,
+  u0: number,
+  u1: number,
+  botColor: number,
+  topColor: number,
+]
+
+export const PINE_STAGE3_BARK_STRIPS: readonly PineBarkStripTuple[] = [
+  [0, 5.2, 9.2, -0.65, 0.45, PINE_BARK_LIGHT, PINE_BARK_MAIN],
+  [1, 5.8, 9.3, -0.45, 0.65, PINE_BARK_SHADOW, PINE_BARK_DARK],
+  [2, 5.0, 9.1, -0.55, 0.55, PINE_BARK_LIGHT, PINE_BARK_MAIN],
+]
+
+// Stage 3 — Mature Tall Pine (~5.08 blocks tall, ~2.45 blocks wide)
+const createPineStage3 = (): BakedFoliageGeometry => {
+  const out: FoliageCuboid[] = []
+  addPineStage3RootBase(out)
+  out.push(
+    box(-1.75, 1.75, 2.5, PINE_STUMP_CUT_UNITS, -1.75, 1.75, BARK_DARK, BARK_MAIN, 0, { omitBottom: true }),
+    box(-1.48, 1.48, PINE_STUMP_CUT_UNITS, 11.2, -1.48, 1.48, BARK_MAIN, BARK_DARK, 0, {
+      omitBottom: true,
+      omitTop: true,
+    }),
+  )
+  for (const [dir, y0, y1, u0, u1, bot, top] of PINE_STAGE3_BARK_STRIPS) {
+    out.push(cardinalBoxSpan(box, dir, 0, 0, 1.48, 1.8, u0, u1, y0, y1, bot, top, 0, { omitInner: true }))
+  }
+  addPineStage3Canopy(out)
   return bakeFoliageGeometry(out)
 }
 

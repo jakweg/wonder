@@ -1,3 +1,4 @@
+import fallenTrees from '@3d/elements/fallen-trees/fallen-trees'
 import foliage from '@3d/elements/foliage/foliage'
 import groundItems from '@3d/elements/ground-items/ground-items'
 import slime from '@3d/elements/slime/slime'
@@ -13,6 +14,7 @@ export const createElements = (args: Parameters<NewRenderingPipelineElementCreat
     terrain(args),
     groundItems(args),
     foliage(args),
+    fallenTrees(args),
     slime(args),
     steve(args),
     steveHeldItems(args),

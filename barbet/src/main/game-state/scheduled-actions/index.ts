@@ -1,5 +1,6 @@
 import { GameStateImplementation } from '@game'
 import * as CommandSteveToTile from './executors/command-steve-to-tile'
+import * as DebugCutTree from './executors/debug-cut-tree'
 import * as DebugToggleCarriedItem from './executors/debug-toggle-carried-item'
 import * as DebugToggleFoliage from './executors/debug-toggle-foliage'
 import * as DebugToggleGroundItem from './executors/debug-toggle-ground-item'
@@ -15,6 +16,7 @@ export const enum ScheduledActionId {
   CommandSteveToTile,
   DebugToggleFoliage,
   SetSteveOccupation,
+  DebugCutTree,
 }
 
 export type ScheduledAction =
@@ -25,6 +27,7 @@ export type ScheduledAction =
   | CommandSteveToTile.Action
   | DebugToggleFoliage.Action
   | SetSteveOccupation.Action
+  | DebugCutTree.Action
 
 export const execute = (action: ScheduledAction, game: GameStateImplementation): void => {
   switch (action.type) {
@@ -48,6 +51,9 @@ export const execute = (action: ScheduledAction, game: GameStateImplementation):
       return
     case ScheduledActionId.SetSteveOccupation:
       SetSteveOccupation.execute(action, game)
+      return
+    case ScheduledActionId.DebugCutTree:
+      DebugCutTree.execute(action, game)
       return
     default:
       throw new Error()

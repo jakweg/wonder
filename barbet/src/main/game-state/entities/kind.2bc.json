@@ -36,6 +36,15 @@
         { "default-from": "./stores/interruptions" },
         { "default-from": "./stores/activity" }
       ]
+    },
+    "FallenTree": {
+      "#comment": "Felled tree trunk entity providing extractable wood logs after its falling animation",
+      "max-entities": 256,
+      "@store": [
+        { "default-from": "./stores/generation" },
+        { "default-from": "./stores/position" },
+        { "default-from": "./stores/fallen-tree-metadata" }
+      ]
     }
   },
   "getters": {

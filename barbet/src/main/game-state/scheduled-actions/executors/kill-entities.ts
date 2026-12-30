@@ -9,9 +9,12 @@ export type Action = {
 }
 
 export const execute = (action: Action, game: GameStateImplementation): void => {
-  for (const e of action.entityIds)
-    if (game.entities.isEntityAlive(e))
-      game.entities.sendInterruption(e, {
-        type: InterruptionType.Die,
-      })
+  for (const e of action.entityIds) {
+    if (!game.entities.isEntityAlive(e)) continue
+    if (game.entities.supportsInterruptions(e)) {
+      game.entities.sendInterruption(e, { type: InterruptionType.Die })
+    } else {
+      game.entities.markEntityForRemoval(e)
+    }
+  }
 }

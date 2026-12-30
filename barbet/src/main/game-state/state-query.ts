@@ -1,7 +1,9 @@
 import EntityId, { entityId_extractKind } from 'src/main/game-state/entities/id'
 import { EntityKind } from 'src/main/game-state/entities/kind'
 import { OccupationType } from 'src/main/game-state/entities/occupations'
+import { FALLEN_TREE_INITIAL_LOGS } from 'src/main/game-state/entities/stores/fallen-tree-metadata'
 import { FoliageType } from 'src/main/game-state/foliage'
+import { TreeSpecies } from 'src/main/game-state/foliage/tree-species'
 import { GameState } from 'src/main/game-state/game-state'
 import { ItemType } from 'src/main/game-state/items'
 
@@ -23,6 +25,13 @@ export interface TileFoliageSnapshot {
 export interface SteveOccupationSnapshot {
   readonly occupation: OccupationType
   readonly workCenter: { readonly x: number; readonly z: number } | null
+}
+
+export interface FallenTreeDetailsSnapshot {
+  readonly species: TreeSpecies
+  readonly logsRemaining: number
+  readonly maxLogs: number
+  readonly isFalling: boolean
 }
 
 const canSelectEntity = (gameState: GameState, entityId: EntityId): boolean => {
@@ -77,6 +86,18 @@ export const createQueryExecutor = (gameState: GameState) => {
       return {
         occupation: gameState.entities.getOccupation(params.entityId),
         workCenter: gameState.entities.getWorkCenterPosition(params.entityId),
+      }
+    },
+    fallenTreeDetails(params: { entityId: EntityId }): FallenTreeDetailsSnapshot | null {
+      if (!gameState.entities.isEntityAlive(params.entityId)) return null
+      if (entityId_extractKind(params.entityId) !== EntityKind.FallenTree) return null
+      const species = gameState.entities.getFallenTreeSpecies(params.entityId)
+      if (species === null) return null
+      return {
+        species,
+        logsRemaining: gameState.entities.getFallenTreeLogsRemaining(params.entityId),
+        maxLogs: FALLEN_TREE_INITIAL_LOGS,
+        isFalling: gameState.entities.isFallenTreeFalling(params.entityId, gameState.currentTick),
       }
     },
     tileGroundItem(params: { x: number; z: number }): TileGroundItemSnapshot | null {

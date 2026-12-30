@@ -9,6 +9,7 @@ import { EntityKind, getEntityKindName } from 'src/main/game-state/entities/kind
 import { getOccupationDisplayName, OccupationType } from 'src/main/game-state/entities/occupations'
 import { getFoliageDisplayName, getFoliageMaxGrowthStage, getFoliageStageMode } from 'src/main/game-state/foliage'
 import { FoliageStageMode } from 'src/main/game-state/foliage/stage-mode'
+import { getTreeSpeciesDisplayName } from 'src/main/game-state/foliage/tree-species'
 import { getItemDisplayName } from 'src/main/game-state/items'
 import { ScheduledAction, ScheduledActionId } from 'src/main/game-state/scheduled-actions'
 import CanvasBackground from 'src/main/ui/canvas-background'
@@ -36,6 +37,8 @@ export default (
   const [steveCarriedItem, steveCarriedItemQuery] = game.steveCarriedItem()
 
   const [steveOccupation, steveOccupationQuery] = game.steveOccupation()
+
+  const [fallenTreeDetails, fallenTreeDetailsQuery] = game.fallenTreeDetails()
 
   const [selectedSteveOccupation, selectedSteveOccupationQuery] = game.steveOccupation()
 
@@ -72,6 +75,7 @@ index: ${entityId_extractIndex(value.entityId)}`
   })
 
   let lastQueriedSteveId = INVALID_ENTITY_ID
+  let lastQueriedFallenTreeId = INVALID_ENTITY_ID
   SideEffect(() => {
     const value = decodeHoveredEntityIdOrBlock(rawHovered.get())
     const isEntity = value.type === HoveredTargetType.Entity
@@ -83,6 +87,13 @@ index: ${entityId_extractIndex(value.entityId)}`
       lastQueriedSteveId = nextSteveId
       steveCarriedItemQuery({ entityId: nextSteveId })
       steveOccupationQuery({ entityId: nextSteveId })
+    }
+
+    const nextFallenTreeId =
+      isEntity && entityId_extractKind(value.entityId) === EntityKind.FallenTree ? value.entityId : INVALID_ENTITY_ID
+    if (nextFallenTreeId !== lastQueriedFallenTreeId) {
+      lastQueriedFallenTreeId = nextFallenTreeId
+      fallenTreeDetailsQuery({ entityId: nextFallenTreeId })
     }
   })
 
@@ -148,6 +159,18 @@ index: ${entityId_extractIndex(value.entityId)}`
           if (info === null) return ''
           const line = `Occupation: ${getOccupationDisplayName(info.occupation)}`
           return info.workCenter === null ? line : `${line}\nWork center: x=${info.workCenter.x} z=${info.workCenter.z}`
+        }),
+      })
+    })
+
+    ConditionalElement(NotNull(fallenTreeDetails), () => {
+      Br()
+      Span({
+        textContent: Transform(() => {
+          const info = fallenTreeDetails.get()
+          if (info === null) return ''
+          const status = info.isFalling ? 'Falling' : 'Ready'
+          return `Fallen Tree: ${getTreeSpeciesDisplayName(info.species)} (${info.logsRemaining}/${info.maxLogs} logs, ${status})`
         }),
       })
     })

@@ -4,6 +4,7 @@ import * as SteveIdle from '@game/entities/activities/steve/idle'
 import { INVALID_ENTITY_ID } from '@game/entities/id'
 import { EntityKind } from '@game/entities/kind'
 import { OccupationType } from '@game/entities/occupations'
+import { FALLEN_TREE_INITIAL_LOGS } from '@game/entities/stores/fallen-tree-metadata'
 import { SLIME_COLOR_PALETTE, SLIME_SIZE_COUNT, SlimeColorId } from '@game/entities/stores/slime-metadata'
 import {
   DEFAULT_STEVE_APPEARANCE,
@@ -96,6 +97,29 @@ const spawnSlimeEntity = (
   }
   game.entities.snapFacing(entityId, options.facing ?? Direction.PositiveXNegativeZ)
   SlimeIdle.push(game, entityId)
+}
+
+const spawnFallenTreeEntity = (
+  game: GameStateImplementation,
+  options: {
+    x: number
+    z: number
+    species: TreeSpecies
+    direction: Direction
+    logsRemaining?: number
+    fallStartTick?: number
+  },
+): void => {
+  const entityId = game.entities.spawnNewEntitySync(EntityKind.FallenTree)
+  if (entityId === INVALID_ENTITY_ID) return
+  game.entities.setPosition(entityId, options.x, options.z)
+  game.entities.initFallenTree(
+    entityId,
+    options.species,
+    options.direction,
+    options.logsRemaining ?? FALLEN_TREE_INITIAL_LOGS,
+    options.fallStartTick ?? 0,
+  )
 }
 
 const placeItemShowcaseStacks = (
@@ -234,8 +258,41 @@ const placeDebugFeatures = (game: GameStateImplementation) => {
   placeFoliageStages(foliage, FoliageType.PineTree, [5, 8, 11, 15], 26)
   foliage.setFoliage(25, 26, FoliageType.PineTree, 3)
 
-  // TreeStump variants (0 = Oak, 1 = Pine, 2 = Birch) near mature trees for side-by-side comparison
+  // TreeStump variants (0 = Oak, 1 = Pine, 2 = Birch) paired with FallenTree showcase (falling + resting states)
   placeFoliageStages(foliage, FoliageType.TreeStump, [21, 23, 25], 24)
+  spawnFallenTreeEntity(game, {
+    x: 21,
+    z: 25,
+    species: TreeSpecies.Oak,
+    direction: Direction.PositiveZ,
+    logsRemaining: 4,
+    fallStartTick: 30,
+  })
+  spawnFallenTreeEntity(game, {
+    x: 23,
+    z: 25,
+    species: TreeSpecies.Pine,
+    direction: Direction.PositiveZ,
+    logsRemaining: 3,
+    fallStartTick: 0,
+  })
+  spawnFallenTreeEntity(game, {
+    x: 26,
+    z: 24,
+    species: TreeSpecies.Birch,
+    direction: Direction.PositiveX,
+    logsRemaining: 2,
+    fallStartTick: 0,
+  })
+  foliage.setFoliage(27, 27, FoliageType.TreeStump, TreeSpecies.Birch)
+  spawnFallenTreeEntity(game, {
+    x: 27,
+    z: 26,
+    species: TreeSpecies.Birch,
+    direction: Direction.NegativeZ,
+    logsRemaining: 4,
+    fallStartTick: 55,
+  })
 
   // Cattail variants (0..3) along north water bank + small clustered stand on west shore
   placeFoliageStages(foliage, FoliageType.Cattail, [5, 7, 9, 11], 2)

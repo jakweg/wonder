@@ -129,6 +129,15 @@ export const createUi = (props: Props) => {
           entityIds,
         })
       })
+      const removeCutTreeListener = KeyboardController.INSTANCE?.addKeyReleasedListener('KeyC', () => {
+        const value = readHoveredEntityIdOrBlock(canvas.getFrontendVariables())
+        if (value.type !== HoveredTargetType.Block) return
+        props.dispatchAction({
+          type: ScheduledActionId.DebugCutTree,
+          x: value.x,
+          z: value.z,
+        })
+      })
       return () => {
         removeKillListener?.()
         removeTeleportListener?.()
@@ -137,6 +146,7 @@ export const createUi = (props: Props) => {
         removeAdvanceFoliageStageListener?.()
         removeToggleCarriedItemListener?.()
         removeCycleOccupationListener?.()
+        removeCutTreeListener?.()
       }
     })
 
