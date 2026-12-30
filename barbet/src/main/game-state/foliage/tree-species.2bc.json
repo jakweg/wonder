@@ -1,0 +1,44 @@
+{
+  "name": "TreeSpecies",
+  "output-file": "tree-species",
+  "add-size": true,
+  "values": {
+    "Oak": {
+      "#comment": "Oak tree species",
+      "display-name": "Oak",
+      "@foliage-type": {
+        "from": "@game/foliage",
+        "property": "FoliageType.OakTree"
+      }
+    },
+    "Pine": {
+      "#comment": "Pine tree species",
+      "display-name": "Pine",
+      "@foliage-type": {
+        "from": "@game/foliage",
+        "property": "FoliageType.PineTree"
+      }
+    },
+    "Birch": {
+      "#comment": "Birch tree species",
+      "display-name": "Birch",
+      "@foliage-type": {
+        "from": "@game/foliage",
+        "property": "FoliageType.BirchTree"
+      }
+    }
+  },
+  "getters": {
+    "getTreeSpeciesDisplayName": {
+      "field": "display-name"
+    },
+    "treeSpeciesToFoliageType": {
+      "field": "foliage-type"
+    },
+    "getTreeSpeciesByFoliageType": {
+      "field": "foliage-type",
+      "type": "reverse-mapping",
+      "if-invalid-enum": "return-null"
+    }
+  }
+}

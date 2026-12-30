@@ -29,6 +29,7 @@ import fillTerrain from '@sync-operations/fill-terrain'
 import { Direction } from '@utils/direction'
 import CONFIG from '@utils/persistence/observable-settings'
 import { foliageIsTree, FoliageType, getFoliageMaxGrowthStage } from '../../foliage'
+import { TreeSpecies } from '../../foliage/tree-species'
 import { ItemType } from '../../items'
 import { allBiomes, BiomeId } from '../biome'
 import { BlockId } from '../block'
@@ -232,6 +233,9 @@ const placeDebugFeatures = (game: GameStateImplementation) => {
   // PineTree stages (0..3) on Snow + one mature PineTree on Grass for comparison
   placeFoliageStages(foliage, FoliageType.PineTree, [5, 8, 11, 15], 26)
   foliage.setFoliage(25, 26, FoliageType.PineTree, 3)
+
+  // TreeStump variants (0 = Oak, 1 = Pine, 2 = Birch) near mature trees for side-by-side comparison
+  placeFoliageStages(foliage, FoliageType.TreeStump, [21, 23, 25], 24)
 
   // Cattail variants (0..3) along north water bank + small clustered stand on west shore
   placeFoliageStages(foliage, FoliageType.Cattail, [5, 7, 9, 11], 2)
@@ -570,6 +574,32 @@ const placeBiomeFoliage = (game: GameStateImplementation, biomeMap: Uint8Array):
   placeTreeGrove(game, biomeMap, BiomeId.Snowy, FoliageType.PineTree, 31415, 0.028, w =>
     w > 0.22 ? 0.28 : w > -0.06 ? 0.09 : w > -0.32 ? 0.016 : 0,
   )
+
+  // Pass 1b: Rare weathered tree stumps in Forest (Oak/Birch) and Snowy (Pine) woodland clearings
+  const isNotAdjacentToTree = (x: number, z: number): boolean =>
+    !hasNearbyFoliage(foliage, blocksPerAxis, x, z, foliageIsTree, 4)
+  placeSpacedBiomeFoliage(game, biomeMap, {
+    biome: BiomeId.Forest,
+    type: FoliageType.TreeStump,
+    edgeMargin: 2,
+    maxSpacingSq: 196,
+    noiseSeed: 73191,
+    noiseScale: 0.04,
+    chance: p => (p > 0.22 ? 0.003 : p > -0.12 ? 0.0009 : 0),
+    isSuitableSite: isNotAdjacentToTree,
+    pickStage: () => (seededRandom.next() < 0.6 ? TreeSpecies.Oak : TreeSpecies.Birch),
+  })
+  placeSpacedBiomeFoliage(game, biomeMap, {
+    biome: BiomeId.Snowy,
+    type: FoliageType.TreeStump,
+    edgeMargin: 2,
+    maxSpacingSq: 225,
+    noiseSeed: 73291,
+    noiseScale: 0.04,
+    chance: p => (p > 0.22 ? 0.0025 : p > -0.12 ? 0.00075 : 0),
+    isSuitableSite: isNotAdjacentToTree,
+    pickStage: () => TreeSpecies.Pine,
+  })
 
   // Pass 2: Crushable large Stone boulder outcrops (2..5 contiguous interlocking rock tiles per formation)
   // Placed before meadow grass/flowers so grass naturally grows right up to the rocky edges.

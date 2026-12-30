@@ -345,6 +345,24 @@
         "from": "@3d/foliage/models/clay",
         "property": "variationProfile"
       }
+    },
+    "TreeStump": {
+      "#comment": "Felled tree stump variants (0 = Oak, 1 = Pine, 2 = Birch)",
+      "display-name": "Tree Stump",
+      "is-tree": false,
+      "max-growth-stage": 2,
+      "@stage-mode": {
+        "from": "./stage-mode",
+        "property": "FoliageStageMode.Variant"
+      },
+      "@stage-lod-geometries": {
+        "from": "@3d/foliage/models/tree-stump",
+        "property": "stageLodGeometries"
+      },
+      "@variation-profile": {
+        "from": "@3d/foliage/models/tree-stump",
+        "property": "variationProfile"
+      }
     }
   },
   "getters": {

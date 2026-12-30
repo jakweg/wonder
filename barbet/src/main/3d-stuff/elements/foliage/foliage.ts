@@ -7,6 +7,7 @@ import {
 import { ChunkVisibility } from '@3d/lod'
 import { NewRenderingPipelineElementCreator } from '@3d/new-render-context'
 import { ALL_FOLIAGE_TYPES, FoliageType, getFoliageMaxGrowthStage, getFoliageStageLodGeometries } from '@game/foliage'
+import { TreeSpecies, treeSpeciesToFoliageType } from '@game/foliage/tree-species'
 import { packFoliageByte } from '@game/pieces/foliage'
 import { GENERIC_CHUNK_SIZE, TILES_PER_CHUNK } from '@game/world/size'
 import { spec } from './shaders'
@@ -40,8 +41,11 @@ export const collectRegisteredFoliageModelEntries = (): FoliageLodModelEntry[] =
       }
       const mid = resolveFoliageStageGeometry(lodGeometries, stage, ChunkVisibility.VisibleMid, expectedStageCount)
       const far = resolveFoliageStageGeometry(lodGeometries, stage, ChunkVisibility.VisibleFar, expectedStageCount)
+      // Bake the source tree's FoliageType into normalAndType.w so stumps inherit its exact variation hash and profile
+      const variationFoliageType =
+        type === FoliageType.TreeStump ? treeSpeciesToFoliageType(stage as TreeSpecies) : type
       entries.push({
-        foliageType: type,
+        foliageType: variationFoliageType,
         rawByte: packFoliageByte(type, stage),
         near,
         mid,

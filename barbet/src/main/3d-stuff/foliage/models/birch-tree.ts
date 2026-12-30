@@ -2,15 +2,18 @@ import { BakedFoliageGeometry, bakeFoliageGeometry, FoliageCuboid, FoliageStageL
 import type { FoliageVariationProfile } from '../variations'
 import { BoxOpts, CardinalDir, cardinalBoxSpan, createBoxBuilder, createWindRamp } from './helpers'
 
+export const BIRCH_TREE_UNIT = 0.12
+export const BIRCH_STUMP_CUT_UNITS = 4.6
+
 const box = /* @__PURE__ */ createBoxBuilder(0.12)
 
-const BIRCH_ROOT_DARK = 0x45403a
-const BIRCH_ROOT_MID = 0x635c53
-const BIRCH_SHADE = 0xcfc9bc
-const BIRCH_MAIN = 0xe8e3d8
-const BIRCH_BRIGHT = 0xf7f4ed
-const BIRCH_STRIPE_DARK = 0x262320
-const BIRCH_STRIPE_MID = 0x3d3833
+export const BIRCH_ROOT_DARK = 0x45403a
+export const BIRCH_ROOT_MID = 0x635c53
+export const BIRCH_SHADE = 0xcfc9bc
+export const BIRCH_MAIN = 0xe8e3d8
+export const BIRCH_BRIGHT = 0xf7f4ed
+export const BIRCH_STRIPE_DARK = 0x262320
+export const BIRCH_STRIPE_MID = 0x3d3833
 
 const LEAF_SHADOW = 0x428727
 const LEAF_DEEP = 0x55a330
@@ -149,23 +152,34 @@ const createBirchStage2 = (): BakedFoliageGeometry => {
   return bakeFoliageGeometry(out)
 }
 
-// Stage 3 — Mature Birch (~4.88 blocks tall, ~2.55 blocks wide)
-const createBirchStage3 = (): BakedFoliageGeometry => {
-  const canopy = createCanopyHelper(20.6, 40.6, 2 / 15, 8 / 15)
-  const out: FoliageCuboid[] = [
+export const addBirchStage3RootBase = (out: FoliageCuboid[]): void => {
+  out.push(
     box(-2.0, 2.0, 0, 2.3, -2.0, 2.0, BIRCH_ROOT_DARK, BIRCH_ROOT_MID, 0, { omitBottom: true }),
     cardinalBoxSpan(box, 0, 0, 0, 2.0, 2.6, -0.75, 0.75, 0, 1.35, BIRCH_ROOT_DARK, BIRCH_ROOT_MID, 0, {
       omitBottom: true,
+      omitInner: true,
     }),
     cardinalBoxSpan(box, 1, 0, 0, 2.0, 2.6, -0.75, 0.75, 0, 1.25, BIRCH_ROOT_DARK, BIRCH_ROOT_MID, 0, {
       omitBottom: true,
+      omitInner: true,
     }),
     cardinalBoxSpan(box, 2, 0, 0, 2.0, 2.6, -0.75, 0.75, 0, 1.3, BIRCH_ROOT_DARK, BIRCH_ROOT_MID, 0, {
       omitBottom: true,
+      omitInner: true,
     }),
     cardinalBoxSpan(box, 3, 0, 0, 2.0, 2.6, -0.75, 0.75, 0, 1.2, BIRCH_ROOT_DARK, BIRCH_ROOT_MID, 0, {
       omitBottom: true,
+      omitInner: true,
     }),
+  )
+}
+
+// Stage 3 — Mature Birch (~4.88 blocks tall, ~2.55 blocks wide)
+const createBirchStage3 = (): BakedFoliageGeometry => {
+  const canopy = createCanopyHelper(20.6, 40.6, 2 / 15, 8 / 15)
+  const out: FoliageCuboid[] = []
+  addBirchStage3RootBase(out)
+  out.push(
     box(-1.68, 1.68, 2.3, 4.3, -1.68, 1.68, BIRCH_SHADE, BIRCH_MAIN, 0, { omitBottom: true }),
     box(-1.4, 1.4, 4.3, 23.0, -1.4, 1.4, BIRCH_MAIN, BIRCH_BRIGHT, 0, { omitBottom: true, omitTop: true }),
     // 3 graceful forked pale branches
@@ -190,7 +204,7 @@ const createBirchStage3 = (): BakedFoliageGeometry => {
     canopy(-5.6, -2.6, 20.6, 23.0, -5.8, -2.8, LEAF_SHADOW, LEAF_DEEP),
     canopy(3.8, 7.0, 30.4, 33.4, 4.4, 7.8, LEAF_SUNLIT, LEAF_HIGHLIGHT),
     canopy(-6.8, -3.6, 31.8, 34.8, -6.8, -3.6, LEAF_HIGHLIGHT, LEAF_HIGHLIGHT),
-  ]
+  )
   addBarkStripes(out, 1.4, 0.16, [
     [0, 5.1, 6.1, -1.2, 0.65],
     [0, 9.1, 10.0, -0.45, 1.25],

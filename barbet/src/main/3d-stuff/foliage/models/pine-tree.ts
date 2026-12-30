@@ -2,12 +2,20 @@ import { BakedFoliageGeometry, bakeFoliageGeometry, FoliageCuboid, FoliageStageL
 import type { FoliageVariationProfile } from '../variations'
 import { CardinalDir, cardinalBoxSpan, createBoxBuilder, createWindRamp } from './helpers'
 
+export const PINE_TREE_UNIT = 0.12
+export const PINE_STUMP_CUT_UNITS = 4.7
+
 const box = /* @__PURE__ */ createBoxBuilder(0.12)
 
-const BARK_SHADOW = 0x3f2617
-const BARK_DARK = 0x543420
-const BARK_MAIN = 0x6b442a
-const BARK_LIGHT = 0x825536
+export const PINE_BARK_SHADOW = 0x3f2617
+export const PINE_BARK_DARK = 0x543420
+export const PINE_BARK_MAIN = 0x6b442a
+export const PINE_BARK_LIGHT = 0x825536
+
+const BARK_SHADOW = PINE_BARK_SHADOW
+const BARK_DARK = PINE_BARK_DARK
+const BARK_MAIN = PINE_BARK_MAIN
+const BARK_LIGHT = PINE_BARK_LIGHT
 
 const NEEDLE_SHADOW = 0x205947
 const NEEDLE_DEEP = 0x2a7057
@@ -250,20 +258,39 @@ const createPineStage2 = (): BakedFoliageGeometry => {
   return bakeFoliageGeometry(out)
 }
 
+export const addPineStage3RootBase = (out: FoliageCuboid[]): void => {
+  out.push(
+    box(-2.3, 2.3, 0, 2.5, -2.3, 2.3, BARK_SHADOW, BARK_DARK, 0, { omitBottom: true }),
+    cardinalBoxSpan(box, 0, 0, 0, 2.3, 3.0, -0.95, 0.95, 0, 1.5, BARK_DARK, BARK_MAIN, 0, {
+      omitBottom: true,
+      omitInner: true,
+    }),
+    cardinalBoxSpan(box, 1, 0, 0, 2.3, 3.0, -0.9, 0.95, 0, 1.4, BARK_SHADOW, BARK_DARK, 0, {
+      omitBottom: true,
+      omitInner: true,
+    }),
+    cardinalBoxSpan(box, 2, 0, 0, 2.3, 3.0, -0.95, 0.95, 0, 1.55, BARK_DARK, BARK_MAIN, 0, {
+      omitBottom: true,
+      omitInner: true,
+    }),
+    cardinalBoxSpan(box, 3, 0, 0, 2.3, 3.0, -0.9, 0.95, 0, 1.35, BARK_SHADOW, BARK_DARK, 0, {
+      omitBottom: true,
+      omitInner: true,
+    }),
+  )
+}
+
 // Stage 3 — Mature Tall Pine (~5.08 blocks tall, ~2.45 blocks wide)
 const createPineStage3 = (): BakedFoliageGeometry => {
-  const out: FoliageCuboid[] = [
-    box(-2.3, 2.3, 0, 2.5, -2.3, 2.3, BARK_SHADOW, BARK_DARK, 0, { omitBottom: true }),
-    cardinalBoxSpan(box, 0, 0, 0, 2.3, 3.0, -0.95, 0.95, 0, 1.5, BARK_DARK, BARK_MAIN, 0, { omitBottom: true }),
-    cardinalBoxSpan(box, 1, 0, 0, 2.3, 3.0, -0.9, 0.95, 0, 1.4, BARK_SHADOW, BARK_DARK, 0, { omitBottom: true }),
-    cardinalBoxSpan(box, 2, 0, 0, 2.3, 3.0, -0.95, 0.95, 0, 1.55, BARK_DARK, BARK_MAIN, 0, { omitBottom: true }),
-    cardinalBoxSpan(box, 3, 0, 0, 2.3, 3.0, -0.9, 0.95, 0, 1.35, BARK_SHADOW, BARK_DARK, 0, { omitBottom: true }),
+  const out: FoliageCuboid[] = []
+  addPineStage3RootBase(out)
+  out.push(
     box(-1.85, 1.85, 2.5, 4.6, -1.85, 1.85, BARK_DARK, BARK_MAIN, 0, { omitBottom: true }),
     box(-1.48, 1.48, 4.6, 11.2, -1.48, 1.48, BARK_MAIN, BARK_DARK, 0, { omitBottom: true, omitTop: true }),
     cardinalBoxSpan(box, 0, 0, 0, 1.48, 1.8, -0.65, 0.45, 5.2, 9.2, BARK_LIGHT, BARK_MAIN, 0),
     cardinalBoxSpan(box, 1, 0, 0, 1.48, 1.8, -0.45, 0.65, 5.8, 9.3, BARK_SHADOW, BARK_DARK, 0),
     cardinalBoxSpan(box, 2, 0, 0, 1.48, 1.8, -0.55, 0.55, 5.0, 9.1, BARK_LIGHT, BARK_MAIN, 0),
-  ]
+  )
   addPineTiersAndSpire(
     out,
     [
