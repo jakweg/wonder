@@ -62,17 +62,17 @@ export const getSteveAnimationDuration = (value: SteveAnimationId) => {
     case SteveAnimationId.CarryOneHandWalk:
     case SteveAnimationId.CarryTwoHandsWalk:
     case SteveAnimationId.CarryShoulderWalk:
-      return 20
+      return 17
     case SteveAnimationId.WalkUp:
     case SteveAnimationId.CarryOneHandWalkUp:
     case SteveAnimationId.CarryTwoHandsWalkUp:
     case SteveAnimationId.CarryShoulderWalkUp:
-      return 25
+      return 21
     case SteveAnimationId.WalkDown:
     case SteveAnimationId.CarryOneHandWalkDown:
     case SteveAnimationId.CarryTwoHandsWalkDown:
     case SteveAnimationId.CarryShoulderWalkDown:
-      return 18
+      return 15
     case SteveAnimationId.WavingHandRight:
     case SteveAnimationId.WavingHandLeft:
       return 50

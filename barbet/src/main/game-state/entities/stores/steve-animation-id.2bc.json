@@ -10,17 +10,17 @@
     },
     "Walk": {
       "#comment": "Flat-ground 1-tile walking stride",
-      "duration-ticks": 20,
+      "duration-ticks": 17,
       "loop": false
     },
     "WalkUp": {
       "#comment": "Ascending +1 block terrain step with ballistic hop",
-      "duration-ticks": 25,
+      "duration-ticks": 21,
       "loop": false
     },
     "WalkDown": {
       "#comment": "Descending -1 block terrain step with landing knee absorption",
-      "duration-ticks": 18,
+      "duration-ticks": 15,
       "loop": false
     },
     "WavingHandRight": {
@@ -40,17 +40,17 @@
     },
     "CarryOneHandWalk": {
       "#comment": "Flat-ground 1-tile walking stride while carrying an item in one hand",
-      "duration-ticks": 20,
+      "duration-ticks": 17,
       "loop": false
     },
     "CarryOneHandWalkUp": {
       "#comment": "Ascending +1 block terrain step while carrying an item in one hand",
-      "duration-ticks": 25,
+      "duration-ticks": 21,
       "loop": false
     },
     "CarryOneHandWalkDown": {
       "#comment": "Descending -1 block terrain step while carrying an item in one hand",
-      "duration-ticks": 18,
+      "duration-ticks": 15,
       "loop": false
     },
     "CarryTwoHandsIdle": {
@@ -60,17 +60,17 @@
     },
     "CarryTwoHandsWalk": {
       "#comment": "Flat-ground 1-tile walking stride while carrying an item with both hands",
-      "duration-ticks": 20,
+      "duration-ticks": 17,
       "loop": false
     },
     "CarryTwoHandsWalkUp": {
       "#comment": "Ascending +1 block terrain step while carrying an item with both hands",
-      "duration-ticks": 25,
+      "duration-ticks": 21,
       "loop": false
     },
     "CarryTwoHandsWalkDown": {
       "#comment": "Descending -1 block terrain step while carrying an item with both hands",
-      "duration-ticks": 18,
+      "duration-ticks": 15,
       "loop": false
     },
     "CarryShoulderIdle": {
@@ -80,17 +80,17 @@
     },
     "CarryShoulderWalk": {
       "#comment": "Flat-ground 1-tile walking stride while carrying an item on the right shoulder",
-      "duration-ticks": 20,
+      "duration-ticks": 17,
       "loop": false
     },
     "CarryShoulderWalkUp": {
       "#comment": "Ascending +1 block terrain step while carrying an item on the right shoulder",
-      "duration-ticks": 25,
+      "duration-ticks": 21,
       "loop": false
     },
     "CarryShoulderWalkDown": {
       "#comment": "Descending -1 block terrain step while carrying an item on the right shoulder",
-      "duration-ticks": 18,
+      "duration-ticks": 15,
       "loop": false
     },
     "ReachDown": {
