@@ -1,6 +1,6 @@
 import { GameState } from '@game'
 import { canSteveReachTile } from '@game/entities/activities/steve/item-interaction'
-import { canSteveStandOn, canSteveStepFrom } from '@game/entities/activities/steve/walk'
+import { canSteveStandOn, getSteveStepCost } from '@game/entities/activities/steve/walk'
 import { Direction } from '@utils/direction'
 import { findPathDirectionsToArea } from '@utils/path-finder'
 import { PathRequest, RequestType } from '../request'
@@ -17,7 +17,7 @@ export default (req: PathRequest, game: GameState): PathResult => {
 
   const directions = findPathDirectionsToArea(
     req,
-    (fromX, fromZ, direction) => canSteveStepFrom(game, fromX, fromZ, direction),
+    (fromX, fromZ, direction) => getSteveStepCost(game, fromX, fromZ, direction),
     isValidGoalTile,
   )
 

@@ -69,6 +69,8 @@ export const push = (game: GameStateImplementation, self: EntityId): void => {
 }
 
 export const perform = (game: GameStateImplementation, self: EntityId, _state: unknown): void => {
+  // TODO: If Steve ends up trapped on an unwalkable tile (e.g. a tree grew on him and all neighbors block),
+  // escape by ignoring walkability / using high-cost tolerance to reach the nearest walkable tile.
   pickIdleHeadLook(game, self)
   game.entities.setWakeTick(self, computeNextIdleWakeTick(game))
 }

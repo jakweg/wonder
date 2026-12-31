@@ -8,13 +8,15 @@ import { MinHeap } from './min-heap'
 export type WalkableTester = (x: number, z: number) => boolean
 
 /**
- * Checks if an entity can step from (fromX, fromZ) in the given 8-way direction.
+ * Returns the non-negative total traversal cost to step from (fromX, fromZ) in the given 8-way direction,
+ * or a negative value when the step is blocked. Costs must be >= CARDINAL_STEP_COST (cardinal) or
+ * >= DIAGONAL_STEP_COST (diagonal) to keep the octile heuristic admissible and consistent.
  */
-export type StepWalkableTester = (fromX: number, fromZ: number, direction: Direction) => boolean
+export type StepCostEvaluator = (fromX: number, fromZ: number, direction: Direction) => number
 
 export const MAX_EXPANDED_NODES = 2048
-const CARDINAL_STEP_COST = 10
-const DIAGONAL_STEP_COST = 14
+export const CARDINAL_STEP_COST = 10
+export const DIAGONAL_STEP_COST = 14
 
 interface PathNode {
   readonly x: number
@@ -83,7 +85,7 @@ const reconstructPath = (goalNode: PathNode): Direction[] => {
 
 export const findPathDirectionsToArea = (
   req: PathRequest,
-  canStep: StepWalkableTester,
+  getStepCost: StepCostEvaluator,
   isValidGoalTile: WalkableTester,
 ): Direction[] | null => {
   if (isGoalTile(req.startX, req.startZ, req, isValidGoalTile)) {
@@ -131,7 +133,8 @@ export const findPathDirectionsToArea = (
 
     for (let direction = 0; direction < 8; direction++) {
       const dir = direction as Direction
-      if (!canStep(current.x, current.z, dir)) continue
+      const stepCost = getStepCost(current.x, current.z, dir)
+      if (stepCost < 0) continue
 
       const deltaX = getChangeInXByRotation(dir)
       const deltaZ = getChangeInZByRotation(dir)
@@ -140,7 +143,6 @@ export const findPathDirectionsToArea = (
       const nextKey = calculateTileKey(nextX, nextZ)
       if (closedNodes.has(nextKey)) continue
 
-      const stepCost = deltaX !== 0 && deltaZ !== 0 ? DIAGONAL_STEP_COST : CARDINAL_STEP_COST
       const nextCostG = current.costG + stepCost
       const previousBestG = bestCostG.get(nextKey)
       if (previousBestG !== undefined && nextCostG >= previousBestG) continue

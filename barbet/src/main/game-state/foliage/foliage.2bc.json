@@ -8,6 +8,8 @@
       "#comment": "No foliage",
       "display-name": "None",
       "is-tree": false,
+      "walkable": true,
+      "walk-cost": 0,
       "max-growth-stage": 0,
       "@stage-mode": {
         "from": "./stage-mode",
@@ -26,6 +28,8 @@
       "#comment": "Wild grass variants (short sparse, short patchy, classic, tall lush)",
       "display-name": "Grass",
       "is-tree": false,
+      "walkable": true,
+      "walk-cost": 0,
       "max-growth-stage": 3,
       "@stage-mode": {
         "from": "./stage-mode",
@@ -44,6 +48,8 @@
       "#comment": "Oak tree providing wood",
       "display-name": "Oak Tree",
       "is-tree": true,
+      "walkable": false,
+      "walk-cost": 0,
       "max-growth-stage": 3,
       "@stage-mode": {
         "from": "./stage-mode",
@@ -62,6 +68,8 @@
       "#comment": "Wild mushroom variants",
       "display-name": "Mushroom",
       "is-tree": false,
+      "walkable": true,
+      "walk-cost": 0,
       "max-growth-stage": 7,
       "@stage-mode": {
         "from": "./stage-mode",
@@ -80,6 +88,8 @@
       "#comment": "Desert cactus variants",
       "display-name": "Cactus",
       "is-tree": false,
+      "walkable": false,
+      "walk-cost": 0,
       "max-growth-stage": 4,
       "@stage-mode": {
         "from": "./stage-mode",
@@ -98,6 +108,8 @@
       "#comment": "Winter snowman",
       "display-name": "Snowman",
       "is-tree": false,
+      "walkable": false,
+      "walk-cost": 0,
       "max-growth-stage": 0,
       "@stage-mode": {
         "from": "./stage-mode",
@@ -116,6 +128,8 @@
       "#comment": "Growable wheat crop (stages 0..3)",
       "display-name": "Wheat",
       "is-tree": false,
+      "walkable": true,
+      "walk-cost": 11,
       "max-growth-stage": 3,
       "@stage-mode": {
         "from": "./stage-mode",
@@ -134,6 +148,8 @@
       "#comment": "Fruiting berry bush providing food (stages 0..2)",
       "display-name": "Berry Bush",
       "is-tree": false,
+      "walkable": true,
+      "walk-cost": 14,
       "max-growth-stage": 2,
       "@stage-mode": {
         "from": "./stage-mode",
@@ -152,6 +168,8 @@
       "#comment": "Evergreen pine tree providing wood (stages 0..3)",
       "display-name": "Pine Tree",
       "is-tree": true,
+      "walkable": false,
+      "walk-cost": 0,
       "max-growth-stage": 3,
       "@stage-mode": {
         "from": "./stage-mode",
@@ -170,6 +188,8 @@
       "#comment": "White-barked birch tree providing wood (stages 0..3)",
       "display-name": "Birch Tree",
       "is-tree": true,
+      "walkable": false,
+      "walk-cost": 0,
       "max-growth-stage": 3,
       "@stage-mode": {
         "from": "./stage-mode",
@@ -188,6 +208,8 @@
       "#comment": "Red wildflower variants",
       "display-name": "Red Flower",
       "is-tree": false,
+      "walkable": true,
+      "walk-cost": 0,
       "max-growth-stage": 3,
       "@stage-mode": {
         "from": "./stage-mode",
@@ -206,6 +228,8 @@
       "#comment": "Yellow wildflower variants",
       "display-name": "Yellow Flower",
       "is-tree": false,
+      "walkable": true,
+      "walk-cost": 0,
       "max-growth-stage": 3,
       "@stage-mode": {
         "from": "./stage-mode",
@@ -224,6 +248,8 @@
       "#comment": "Small ground stones and pebbles",
       "display-name": "Small Stones",
       "is-tree": false,
+      "walkable": true,
+      "walk-cost": 3,
       "max-growth-stage": 3,
       "@stage-mode": {
         "from": "./stage-mode",
@@ -242,6 +268,8 @@
       "#comment": "Large crushable granite boulder (growthStage 0..3 = 1..4 extractable stones)",
       "display-name": "Stone",
       "is-tree": false,
+      "walkable": false,
+      "walk-cost": 0,
       "max-growth-stage": 3,
       "@stage-mode": {
         "from": "./stage-mode",
@@ -260,6 +288,8 @@
       "#comment": "Woodland shade fern variants",
       "display-name": "Fern",
       "is-tree": false,
+      "walkable": true,
+      "walk-cost": 0,
       "max-growth-stage": 3,
       "@stage-mode": {
         "from": "./stage-mode",
@@ -278,6 +308,8 @@
       "#comment": "Decorative harvest pumpkin variants",
       "display-name": "Pumpkin",
       "is-tree": false,
+      "walkable": true,
+      "walk-cost": 14,
       "max-growth-stage": 3,
       "@stage-mode": {
         "from": "./stage-mode",
@@ -296,6 +328,8 @@
       "#comment": "Blue and purple wildflower variants",
       "display-name": "Blue Flower",
       "is-tree": false,
+      "walkable": true,
+      "walk-cost": 0,
       "max-growth-stage": 3,
       "@stage-mode": {
         "from": "./stage-mode",
@@ -314,6 +348,8 @@
       "#comment": "Waterside cattail and marsh reed variants",
       "display-name": "Cattail",
       "is-tree": false,
+      "walkable": true,
+      "walk-cost": 3,
       "max-growth-stage": 3,
       "@stage-mode": {
         "from": "./stage-mode",
@@ -332,6 +368,8 @@
       "#comment": "Waterside banded terracotta and pale-marl clay deposit (growthStage 0..3 = 1..4 extractable clay)",
       "display-name": "Clay",
       "is-tree": false,
+      "walkable": true,
+      "walk-cost": 32,
       "max-growth-stage": 3,
       "@stage-mode": {
         "from": "./stage-mode",
@@ -350,6 +388,8 @@
       "#comment": "Felled tree stump variants (0 = Oak, 1 = Pine, 2 = Birch)",
       "display-name": "Tree Stump",
       "is-tree": false,
+      "walkable": true,
+      "walk-cost": 26,
       "max-growth-stage": 2,
       "@stage-mode": {
         "from": "./stage-mode",
@@ -383,6 +423,12 @@
     },
     "foliageIsTree": {
       "field": "is-tree"
+    },
+    "isFoliageWalkable": {
+      "field": "walkable"
+    },
+    "getFoliageWalkCost": {
+      "field": "walk-cost"
     }
   }
 }

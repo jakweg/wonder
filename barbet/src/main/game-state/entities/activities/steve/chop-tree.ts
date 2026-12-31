@@ -83,13 +83,13 @@ const selectFallDirection = (
 
     let score = 0
     if (canSteveStandOn(game, lx, lz) && canSteveReachTile(game, stumpX, stumpZ, lx, lz)) {
-      score = hasFallenTreeAt(lx, lz) ? 1 : foliageIsTree(game.foliage.getFoliageType(lx, lz)) ? 2 : 3
+      score = hasFallenTreeAt(lx, lz) ? 1 : 2
     }
 
     if (score > bestScore) {
       bestScore = score
       bestDirection = direction
-      if (score === 3) break
+      if (score === 2) break
     }
   }
 

@@ -7,11 +7,16 @@ import { InterruptionResolution } from '@game/entities/activities/types'
 import EntityId from '@game/entities/id'
 import { Interruption, InterruptionType } from '@game/entities/stores/interruptions'
 import { getSteveAnimationDuration } from '@game/entities/stores/steve-animation-id'
+import { getFoliageWalkCost, isFoliageWalkable } from '@game/foliage'
 import { getItemCarryStyle } from '@game/items'
 import { BlockId } from '@game/world/block'
 import { Direction, getChangeInXByRotation, getChangeInZByRotation } from '@utils/direction'
+import { CARDINAL_STEP_COST, DIAGONAL_STEP_COST } from '@utils/path-finder'
 
 export { onAbort, onChildFinished } from '@game/entities/activities/defaults'
+
+const UPHILL_STEP_PENALTY = 16
+const GROUND_ITEM_STEP_PENALTY = 14
 
 export interface WalkState {
   stepsRemaining: number
@@ -24,7 +29,8 @@ export const canSteveStandOn = (game: GameState, x: number, z: number): boolean 
   const block = game.terrain.getBlock_unsafe(x, z)
   if (block === BlockId.Air || block === BlockId.Water) return false
 
-  // TODO: foliage is currently walkable; check blocking foliage types via game.foliage later
+  // TODO: All tree growth stages currently block equally; revisit if trees split into Sapling / SmallTree / Tree types.
+  if (!isFoliageWalkable(game.foliage.getFoliageType(x, z))) return false
   return game.tileMetaDataIndex.canWalkOnTile(x, z)
 }
 
@@ -58,6 +64,33 @@ export const canSteveStepFrom = (game: GameState, fromX: number, fromZ: number, 
   const currentHeight = game.terrain.getHighestBlockHeight_orElse(fromX, fromZ, -1)
   if (currentHeight <= 0) return false
   return canSteveStepAtHeight(game, fromX, fromZ, currentHeight, direction)
+}
+
+/**
+ * Returns the A* step cost from (fromX, fromZ) in `direction`, or `-1` when blocked.
+ * All penalties are non-negative so the pathfinder's octile heuristic stays admissible.
+ */
+export const getSteveStepCost = (game: GameState, fromX: number, fromZ: number, direction: Direction): number => {
+  const currentHeight = game.terrain.getHighestBlockHeight_orElse(fromX, fromZ, -1)
+  if (currentHeight <= 0) return -1
+  if (!canSteveStepAtHeight(game, fromX, fromZ, currentHeight, direction)) return -1
+
+  const deltaX = getChangeInXByRotation(direction)
+  const deltaZ = getChangeInZByRotation(direction)
+  const nextX = fromX + deltaX
+  const nextZ = fromZ + deltaZ
+  const nextHeight = game.terrain.getHighestBlockHeight_unsafe(nextX, nextZ)
+
+  let cost = deltaX !== 0 && deltaZ !== 0 ? DIAGONAL_STEP_COST : CARDINAL_STEP_COST
+  cost += getFoliageWalkCost(game.foliage.getFoliageType(nextX, nextZ))
+  if (game.groundItems.hasItem(nextX, nextZ)) {
+    cost += GROUND_ITEM_STEP_PENALTY
+  }
+  if (nextHeight > currentHeight) {
+    cost += UPHILL_STEP_PENALTY
+  }
+  // TODO: Consider avoiding FallenTree entities (e.g. via TileMetaDataIndex) once it can be queried cheaply.
+  return cost
 }
 
 const findWalkDirection = (

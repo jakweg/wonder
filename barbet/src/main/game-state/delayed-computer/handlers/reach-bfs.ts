@@ -1,6 +1,6 @@
 import { GameState } from '@game'
 import { canSteveReachTile } from '@game/entities/activities/steve/item-interaction'
-import { canSteveStandOn, canSteveStepFrom } from '@game/entities/activities/steve/walk'
+import { canSteveStepFrom } from '@game/entities/activities/steve/walk'
 import { Direction, getChangeInXByRotation, getChangeInZByRotation } from '@utils/direction'
 
 const MAX_VISITED_TILES = 2048
@@ -28,7 +28,8 @@ export const findNearestReachableTarget = <T>(
   maxRadius: number,
   matchTile: (tileX: number, tileZ: number) => T | undefined,
 ): T | undefined => {
-  if (maxRadius <= 0 || !canSteveStandOn(game, startX, startZ)) return undefined
+  // Allow starting on an unwalkable tile (e.g. a tree grew on Steve) so BFS can still step off it.
+  if (maxRadius <= 0 || game.terrain.getHighestBlockHeight_orElse(startX, startZ, -1) <= 0) return undefined
 
   const maxRadiusSq = maxRadius * maxRadius
   const expandedRadiusSq = (maxRadius + 1) * (maxRadius + 1)
