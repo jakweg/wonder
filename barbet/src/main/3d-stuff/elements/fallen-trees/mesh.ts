@@ -34,7 +34,7 @@ import { TreeSpecies } from '@game/foliage/tree-species'
 /** Part ID layout in colorAndPart.a: 1..4 = log segments, 6..199 = canopy/branch lobes, 200+ = impact flecks. */
 export const FALLEN_TREE_PART_CANOPY_FIRST = 6
 export const FALLEN_TREE_PART_FLECK_FIRST = 200
-export const FALLEN_TREE_IMPACT_FLECK_COUNT = 18
+const IMPACT_FLECK_COUNT = 18
 
 const box = /* @__PURE__ */ createBoxBuilder(0.12)
 
@@ -121,7 +121,7 @@ export const FALLEN_TREE_SPECIES_SPECS = SPECIES_MESH_CONFIGS.map(c => ({
   trunkHalfWidthBlocks: c.trunkR * c.unit,
 }))
 
-export interface FallenTreePartGeometry {
+interface FallenTreePartGeometry {
   readonly partId: number
   readonly partCenter: Vec3
   readonly geometry: BakedFoliageGeometry
@@ -183,7 +183,7 @@ const addCanopyLobes = (parts: FallenTreePartGeometry[], c: SpeciesMeshConfig): 
 
 // TODO: Move falling-tree impact flecks into a dedicated particle system once available
 const addImpactFlecks = (parts: FallenTreePartGeometry[], c: SpeciesMeshConfig): void => {
-  for (let k = 0; k < FALLEN_TREE_IMPACT_FLECK_COUNT; k++) {
+  for (let k = 0; k < IMPACT_FLECK_COUNT; k++) {
     const isBark = k >= 12
     const frac = isBark ? (k - 12 + 0.5) / 6 : (k + 0.5) / 12
     const yBlocks = isBark
@@ -204,7 +204,7 @@ const addImpactFlecks = (parts: FallenTreePartGeometry[], c: SpeciesMeshConfig):
   }
 }
 
-export const buildFallenTreeSpeciesParts = (species: TreeSpecies): readonly FallenTreePartGeometry[] => {
+const buildFallenTreeSpeciesParts = (species: TreeSpecies): readonly FallenTreePartGeometry[] => {
   const c = SPECIES_MESH_CONFIGS[species]!
   const parts: FallenTreePartGeometry[] = []
   addTrunkLogSegments(parts, c)

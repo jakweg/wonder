@@ -54,6 +54,19 @@
         "from": "@game/entities/activities/steve/occupations/extractor-clay",
         "property": "job.push"
       }
+    },
+    "ExtractorWood": {
+      "#comment": "Collects logs from fallen trees or fells mature trees with an axe and hauls logs to their work center",
+      "display-name": "Wood Extractor",
+      "has-work-center": true,
+      "@activity-id": {
+        "from": "@game/entities/activities",
+        "property": "ActivityId.OccupationJob_ExtractorWood"
+      },
+      "@push-activity": {
+        "from": "@game/entities/activities/steve/occupations/extractor-wood",
+        "property": "push"
+      }
     }
   },
   "getters": {

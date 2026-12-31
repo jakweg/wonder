@@ -10,3 +10,6 @@ export const GATHERER_IDLE_RETRY_TICKS = 60
 export const STONE_CRUSH_EXTRACT_CHANCE_DENOMINATOR = 5
 /** 1-in-N chance per shovel scoop (`nextInt(N) === 0`) to dig loose one Clay item. */
 export const CLAY_DIG_EXTRACT_CHANCE_DENOMINATOR = 4
+/** Inclusive bounded random axe swings required to fell a mature tree. */
+export const TREE_CHOP_MIN_SWINGS = 6
+export const TREE_CHOP_MAX_SWINGS = 9

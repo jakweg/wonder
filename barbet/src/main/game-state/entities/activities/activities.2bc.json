@@ -244,6 +244,42 @@
             "from": "dig-clay",
             "property": "activity.onAbort"
           }
+        },
+        "ChopTree": {
+          "@perform": {
+            "from": "chop-tree",
+            "property": "perform"
+          },
+          "@onInterruption": {
+            "from": "chop-tree",
+            "property": "onInterruption"
+          },
+          "@onChildFinished": {
+            "from": "chop-tree",
+            "property": "onChildFinished"
+          },
+          "@onAbort": {
+            "from": "chop-tree",
+            "property": "onAbort"
+          }
+        },
+        "ExtractFallenTree": {
+          "@perform": {
+            "from": "extract-fallen-tree",
+            "property": "perform"
+          },
+          "@onInterruption": {
+            "from": "extract-fallen-tree",
+            "property": "onInterruption"
+          },
+          "@onChildFinished": {
+            "from": "extract-fallen-tree",
+            "property": "onChildFinished"
+          },
+          "@onAbort": {
+            "from": "extract-fallen-tree",
+            "property": "onAbort"
+          }
         }
       }
     },
@@ -302,6 +338,24 @@
           "@onAbort": {
             "from": "extractor-clay",
             "property": "job.onAbort"
+          }
+        },
+        "ExtractorWood": {
+          "@perform": {
+            "from": "extractor-wood",
+            "property": "perform"
+          },
+          "@onInterruption": {
+            "from": "extractor-wood",
+            "property": "onInterruption"
+          },
+          "@onChildFinished": {
+            "from": "extractor-wood",
+            "property": "onChildFinished"
+          },
+          "@onAbort": {
+            "from": "extractor-wood",
+            "property": "onAbort"
           }
         }
       }

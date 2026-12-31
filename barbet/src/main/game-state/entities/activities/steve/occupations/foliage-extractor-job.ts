@@ -45,14 +45,18 @@ export interface FoliageExtractorJobConfig {
   readonly tryStartExtract: (game: GameStateImplementation, self: EntityId, targetX: number, targetZ: number) => boolean
 }
 
-const enterIdleCooldown = (game: GameStateImplementation, self: EntityId, state: FoliageExtractorJobState): void => {
-  state.phase = FoliageExtractorPhase.IdleCooldown
-  state.requestId = 0
+export const setGathererIdleCooldownPose = (game: GameStateImplementation, self: EntityId): void => {
   const carryStyle = getItemCarryStyle(game.entities.getCarriedItem(self))
   game.entities.setSkeletalAnimation(self, selectSteveIdleAnimation(carryStyle), game.currentTick)
   game.entities.resetHeadLook(self, game.currentTick)
   const sleepTicks = game.seededRandom.nextIntRange(1, GATHERER_IDLE_RETRY_TICKS) + GATHERER_IDLE_RETRY_TICKS
   game.entities.setWakeTick(self, (game.currentTick + sleepTicks) >>> 0)
+}
+
+const enterIdleCooldown = (game: GameStateImplementation, self: EntityId, state: FoliageExtractorJobState): void => {
+  state.phase = FoliageExtractorPhase.IdleCooldown
+  state.requestId = 0
+  setGathererIdleCooldownPose(game, self)
 }
 
 export function createFoliageExtractorJob(config: FoliageExtractorJobConfig) {

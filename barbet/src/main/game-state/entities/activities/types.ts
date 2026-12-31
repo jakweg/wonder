@@ -23,6 +23,8 @@ export interface ActivityResultById {
   [ActivityId.Steve_HarvestFoliage]: boolean
   [ActivityId.Steve_CrushStone]: boolean
   [ActivityId.Steve_DigClay]: boolean
+  [ActivityId.Steve_ChopTree]: boolean
+  [ActivityId.Steve_ExtractFallenTree]: boolean
 }
 
 export type ActivityResult<Id extends ActivityId> = Id extends keyof ActivityResultById ? ActivityResultById[Id] : null

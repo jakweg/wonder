@@ -67,11 +67,6 @@ const Creator = (init: StoreInitializer) => {
       return (fallenTreeMetadata.getValueForEntity_orThrow(entityId, MetadataFields.Packed) &
         SPECIES_MASK) as TreeSpecies
     },
-    getFallenTreeDirection(entityId: EntityId): Direction | null {
-      if (!isEntitySupported(entityId)) return null
-      const packed = fallenTreeMetadata.getValueForEntity_orThrow(entityId, MetadataFields.Packed)
-      return (((packed >>> DIRECTION_SHIFT) & DIRECTION_MASK) << 1) as Direction
-    },
     getFallenTreeLogsRemaining,
     getFallenTreeFallStartTick(entityId: EntityId): number {
       return fallenTreeFallStartTicks.getValueForEntity_orElse(entityId, TickFields.FallStartTick, 0)

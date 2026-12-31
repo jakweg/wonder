@@ -258,41 +258,19 @@ const placeDebugFeatures = (game: GameStateImplementation) => {
   placeFoliageStages(foliage, FoliageType.PineTree, [5, 8, 11, 15], 26)
   foliage.setFoliage(25, 26, FoliageType.PineTree, 3)
 
-  // TreeStump variants (0 = Oak, 1 = Pine, 2 = Birch) paired with FallenTree showcase (falling + resting states)
+  // TreeStump showcase (0 = Oak, 1 = Pine, 2 = Birch), one resting FallenTree, and mature Oak/Birch/Pine grove for Wood Extractor demo
   placeFoliageStages(foliage, FoliageType.TreeStump, [21, 23, 25], 24)
-  spawnFallenTreeEntity(game, {
-    x: 21,
-    z: 25,
-    species: TreeSpecies.Oak,
-    direction: Direction.PositiveZ,
-    logsRemaining: 4,
-    fallStartTick: 30,
-  })
   spawnFallenTreeEntity(game, {
     x: 23,
     z: 25,
     species: TreeSpecies.Pine,
     direction: Direction.PositiveZ,
-    logsRemaining: 3,
-    fallStartTick: 0,
-  })
-  spawnFallenTreeEntity(game, {
-    x: 26,
-    z: 24,
-    species: TreeSpecies.Birch,
-    direction: Direction.PositiveX,
     logsRemaining: 2,
     fallStartTick: 0,
   })
-  foliage.setFoliage(27, 27, FoliageType.TreeStump, TreeSpecies.Birch)
-  spawnFallenTreeEntity(game, {
-    x: 27,
-    z: 26,
-    species: TreeSpecies.Birch,
-    direction: Direction.NegativeZ,
-    logsRemaining: 4,
-    fallStartTick: 55,
-  })
+  foliage.setFoliage(26, 23, FoliageType.OakTree, 3)
+  foliage.setFoliage(28, 24, FoliageType.BirchTree, 3)
+  foliage.setFoliage(28, 27, FoliageType.OakTree, 3)
 
   // Cattail variants (0..3) along north water bank + small clustered stand on west shore
   placeFoliageStages(foliage, FoliageType.Cattail, [5, 7, 9, 11], 2)
@@ -349,6 +327,12 @@ const placeDebugFeatures = (game: GameStateImplementation) => {
     z: 20,
     facing: Direction.PositiveX,
     occupation: OccupationType.ExtractorClay,
+  })
+  spawnSteveEntity(game, {
+    x: 24,
+    z: 26,
+    facing: Direction.NegativeZ,
+    occupation: OccupationType.ExtractorWood,
   })
   spawnSteveEntity(game, {
     x: 20,

@@ -107,6 +107,11 @@
       "#comment": "Two-handed shovel plunge, pry, and scoop for digging riverside clay deposits",
       "duration-ticks": 30,
       "loop": false
+    },
+    "ChopTree": {
+      "#comment": "Two-handed side-diagonal lumberjack axe chop for felling trees",
+      "duration-ticks": 26,
+      "loop": false
     }
   },
   "getters": {

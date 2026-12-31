@@ -46,6 +46,8 @@ export const enum SteveAnimationId {
   CrushStone,
   /** Two-handed shovel plunge, pry, and scoop for digging riverside clay deposits */
   DigClay,
+  /** Two-handed side-diagonal lumberjack axe chop for felling trees */
+  ChopTree,
   SIZE,
 }
 export const getSteveAnimationDuration = (value: SteveAnimationId) => {
@@ -80,6 +82,8 @@ export const getSteveAnimationDuration = (value: SteveAnimationId) => {
       return 28
     case SteveAnimationId.DigClay:
       return 30
+    case SteveAnimationId.ChopTree:
+      return 26
     default:
       throw new Error()
   }
@@ -109,6 +113,7 @@ export const isSteveAnimationLooping = (value: SteveAnimationId) => {
     case SteveAnimationId.ReachDown:
     case SteveAnimationId.CrushStone:
     case SteveAnimationId.DigClay:
+    case SteveAnimationId.ChopTree:
       return false
     default:
       throw new Error()

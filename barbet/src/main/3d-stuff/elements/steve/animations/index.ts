@@ -6,6 +6,7 @@ import {
 } from '@game/entities/stores/steve-animation-id'
 import { steveSkeleton } from '../mesh'
 import { carryOneHandClips, carryShoulderClips, carryTwoHandsClips } from './carry'
+import { chopTreeClip } from './chop-tree'
 import { crushStoneClip } from './crush-stone'
 import { digClayClip } from './dig-clay'
 import { idleClip } from './idle'
@@ -38,6 +39,7 @@ export const stevePoseAtlasAllocation = registerClipRecord(
     [SteveAnimationId.ReachDown]: reachDownClip,
     [SteveAnimationId.CrushStone]: crushStoneClip,
     [SteveAnimationId.DigClay]: digClayClip,
+    [SteveAnimationId.ChopTree]: chopTreeClip,
   },
   getSteveAnimationDuration,
   isSteveAnimationLooping,

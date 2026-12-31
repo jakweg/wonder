@@ -6,6 +6,7 @@ export const enum RequestType {
   FindItem,
   FindFoliage,
   FindDropTile,
+  FindFallenTree,
 }
 
 export interface PathRequest {
@@ -36,6 +37,7 @@ export interface FoliageRequest {
   readonly searchCenterZ: number
   readonly maxRadius: number
   readonly foliageType: FoliageType
+  readonly anyTree?: boolean
 }
 
 export interface DropTileRequest {
@@ -46,7 +48,16 @@ export interface DropTileRequest {
   readonly itemType: ItemType
 }
 
-export type RequestPayload = PathRequest | ItemRequest | FoliageRequest | DropTileRequest
+export interface FallenTreeRequest {
+  readonly type: RequestType.FindFallenTree
+  readonly startX: number
+  readonly startZ: number
+  readonly searchCenterX: number
+  readonly searchCenterZ: number
+  readonly maxRadius: number
+}
+
+export type RequestPayload = PathRequest | ItemRequest | FoliageRequest | DropTileRequest | FallenTreeRequest
 export type Request = { readonly id: number } & RequestPayload
 
 export const encode = (req: Request, destination: Int32Array, offset: number): number => {
@@ -80,6 +91,7 @@ export const encode = (req: Request, destination: Int32Array, offset: number): n
       destination[offset++] = req.searchCenterZ
       destination[offset++] = req.maxRadius
       destination[offset++] = req.foliageType
+      destination[offset++] = req.anyTree ? 1 : 0
       break
     }
     case RequestType.FindDropTile: {
@@ -87,6 +99,14 @@ export const encode = (req: Request, destination: Int32Array, offset: number): n
       destination[offset++] = req.searchCenterZ
       destination[offset++] = req.maxRadius
       destination[offset++] = req.itemType
+      break
+    }
+    case RequestType.FindFallenTree: {
+      destination[offset++] = req.startX
+      destination[offset++] = req.startZ
+      destination[offset++] = req.searchCenterX
+      destination[offset++] = req.searchCenterZ
+      destination[offset++] = req.maxRadius
       break
     }
   }
@@ -136,6 +156,7 @@ export const decode = (source: Int32Array, offset: number): [Request, number] =>
         searchCenterZ: source[offset++]!,
         maxRadius: source[offset++]!,
         foliageType: source[offset++]!,
+        anyTree: source[offset++]! === 1,
       }
       break
     }
@@ -147,6 +168,18 @@ export const decode = (source: Int32Array, offset: number): [Request, number] =>
         searchCenterZ: source[offset++]!,
         maxRadius: source[offset++]!,
         itemType: source[offset++]!,
+      }
+      break
+    }
+    case RequestType.FindFallenTree: {
+      object = {
+        id,
+        type,
+        startX: source[offset++]!,
+        startZ: source[offset++]!,
+        searchCenterX: source[offset++]!,
+        searchCenterZ: source[offset++]!,
+        maxRadius: source[offset++]!,
       }
       break
     }
