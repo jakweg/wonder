@@ -43,6 +43,11 @@ description: >-
    - `GameState` (`RO = true`) and `GameStateImplementation` (`RO = false`) are inferred via `Unpack<ReturnType<typeof createGameState<true/false>>>` — never duplicate parallel interfaces.
    - All readonly workers (`new-render-context.ts`, `render-helper-worker.ts`, `work-scheduler.ts`, `update-helper-worker.ts`) construct readonly state via `createGameState(true, { rendererReceived })` — never add per-piece `fromReceived` APIs.
    - Use dot-access (`options.rendererReceived`, `options.serializedState`), never `'prop' in options` (breaks under `mangleProps: /./`).
+6. **ECS entity safety, bit-packing & capability checks:**
+   - Always check `game.entities.isEntityAlive(entityId)` explicitly right before reading or mutating an `EntityId` across ticks, async `delayed-computer` results, or activity callbacks (do not bury the liveness check inside an unrelated helper).
+   - For bit-packed store/storage fields, always document the exact binary bit pattern in a compact field comment (e.g. `0bLLLL_DDSS` with per-group meanings).
+   - Prefer generic store capability checks (e.g. `game.entities.supportsInterruptions(id)` in `kill-entities.ts`) over branching on specific `EntityKind` values.
+   - `seededRandom.nextIntRange(min, max)` is half-open `[min, max)`; for inclusive integer ranges use `min + game.seededRandom.nextInt(max - min + 1)`.
 
 ## Runbook: Adding a New `GameState` Piece
 

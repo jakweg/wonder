@@ -17,14 +17,15 @@ description: >-
 - **Override cycling (non-`3d-stuff`):** `barbet/src/main/util/persistence/observable-settings.ts` — `'debug/lod-override'` + `nextLodOverride()` (reused by `barbet/src/main/ui/preferences/debug-section.ts` and `barbet/src/main/util/keyboard-mappings.ts`: `F5` toggles `debug/disable-culling`, `F6` cycles `debug/lod-override`).
 - **Foliage registry & storage:**
   - `barbet/src/main/game-state/foliage/stage-mode.ts` — `FoliageStageMode` (`Growth | Variant | Yield`).
-  - `barbet/src/main/game-state/foliage/foliage.2bc.json` → `index.ts` — `FoliageType` (`bit-size: 5`, `export-all-values: ALL_FOLIAGE_TYPES`; `19/32` used), `foliageIsTree`, `getFoliageStageMode`, `@stage-lod-geometries`, `@variation-profile`.
+  - `barbet/src/main/game-state/foliage/tree-species.2bc.json` → `tree-species.ts` — `TreeSpecies` (`Oak | Pine | Birch`, `treeSpeciesToFoliageType`, `getTreeSpeciesByFoliageType`).
+  - `barbet/src/main/game-state/foliage/foliage.2bc.json` → `index.ts` — `FoliageType` (`bit-size: 5`, `export-all-values: ALL_FOLIAGE_TYPES`; `20/32` used), `foliageIsTree`, `getFoliageStageMode`, `@stage-lod-geometries`, `@variation-profile`.
   - `barbet/src/main/game-state/pieces/foliage.ts` — `createFoliagePiece`, `FoliagePieceReadonly` (1 B/tile chunk-major via `storage.ts`: low 5 bits `FoliageType` `0x1f`, high 3 bits `growthStage` `0..7`; tracks `chunkOccupiedCounts` and `globalChangeId` via `getLastChangeId()`; read `game.terrain.sizeLevel` rather than a duplicate `foliage.sizeLevel`; startup enum checks wrapped in `if (DEBUG)`). Debug cycling: `KeyF`/`KeyR` in `barbet/src/main/ui/root.ts` → `barbet/src/main/game-state/scheduled-actions/executors/debug-toggle-foliage.ts`.
 - **Worldgen:** `barbet/src/main/game-state/world/generator/example-world-creator.ts` (`placeDebugFeatures`, `placeBiomeFoliage`).
 - **Pure-TS foliage models:**
   - `barbet/src/main/3d-stuff/foliage/model.ts` — `FoliageCuboid`, `BakedFoliageGeometry`, `FoliageStageLodGeometries`, `resolveFoliageStageGeometry`, `buildFoliageMegaVbo` (reference-equality slot deduplication before `registerSlot`).
   - `barbet/src/main/3d-stuff/foliage/vertex-format.ts` — `FOLIAGE_TILE_*`, `FOLIAGE_INSTANCE_META_*`, `FOLIAGE_WIND_WEIGHT_MAX`, `FOLIAGE_NORMAL_*`, `packFoliageInstanceTile`.
   - `barbet/src/main/3d-stuff/foliage/models/helpers.ts` — `oppositeDir`, `createBoxBuilder`, `createWindRamp`, `cardinalBoxSpan`, `addCardinalRing`, `addSteppedStemLeaf`, `addSplitStemWithLeaf`, `addSimpleBloom`, `FLOWER_VARIATION_PROFILE`.
-  - `barbet/src/main/3d-stuff/foliage/models/*.ts` — 18 non-`None` pure-TS multi-LOD foliage definitions.
+  - `barbet/src/main/3d-stuff/foliage/models/*.ts` — 19 non-`None` pure-TS multi-LOD foliage definitions (Stage 3 root bases, cut heights, bark strips, and canopies in `{oak,pine,birch}-tree.ts` are shared with `tree-stump.ts` and `elements/fallen-trees/mesh.ts`).
 - **Rendering element:** `barbet/src/main/3d-stuff/elements/foliage/{foliage,shaders}.ts` — single `spec.programs.foliage` program and flat instanced draw loop.
 
 ## 1. Chunk Frustum Culling & Multi-Tier Visibility Invariants
@@ -48,10 +49,10 @@ description: >-
   - `null` explicitly omits the asset at that tier.
 - `collectRegisteredFoliageModelEntries()` requires `lodGeometries.near.length === maxStage + 1` with non-empty `near` geometries; `resolveFoliageStageGeometry()` enforces matching stage count for any non-null `mid`/`far` array.
 - `buildFoliageMegaVbo` deduplicates identical `BakedFoliageGeometry` references within each `(foliageType, rawByte)` entry via explicit reference-equality checks (`mid === near`, `far === near`, `far === mid`) before appending with `registerSlot()`, emitting 256-entry LUTs (`slotByRawByteNear`, `slotByRawByteMid`, `slotByRawByteFar`; `-1` = omitted).
-- **Current 17 non-`None` model tiers:**
+- **Current 19 non-`None` model tiers:**
   - Custom `mid` + `far` (5): `berry-bush`, `wheat`, and trees `birch-tree` / `oak-tree` / `pine-tree` (stage 0 sapling has `far: null`).
   - Custom `mid`, `far` omitted/inherited from `mid` (4): `cactus`, `clay`, `snowman`, `stone` (`Mid === Far` slot merge).
-  - Custom `mid`, `far: null` (8): `blue-flower`, `cattail`, `fern`, `grass`, `mushroom`, `pumpkin`, `red-flower`, `yellow-flower`.
+  - Custom `mid`, `far: null` (9): `blue-flower`, `cattail`, `fern`, `grass`, `mushroom`, `pumpkin`, `red-flower`, `tree-stump`, `yellow-flower`.
   - `mid` omitted/inherited from `near`, `far: null` (1): `small-stones` (`Near === Mid` slot merge).
 
 ## 3. Single-Program, Single-Pass Foliage Pipeline
@@ -67,7 +68,7 @@ description: >-
 - **Radial clutter fade (`elements/foliage/shaders.ts`):** Uses `CameraEyeUniform` (`u_cameraEye.xyz`) with `CLUTTER_FADE_START = LOD_NEAR_DISTANCE + LOD_NEAR_HYSTERESIS + 25` (`120.0`) and `CLUTTER_FADE_END = Math.max(CLUTTER_FADE_START + 10, LOD_MID_DISTANCE - 8)` (`192.0`). When `0.0 < clutterFade < 1.0`, scales `localPosition.y *= clutterFade`, blends `worldNormal` toward `vec3(0.0, 1.0, 0.0)`, and scales wind sway by `clutterFade`. When `clutterFade == 0.0`, skips `GlobalRenderFlag.FoliageVariations` hashing and wind sway entirely.
 - **Wind, variations & species-agnostic `foliage` piece:**
   - `foliage` mutators (`setFoliage`, `setGrowthStage`, `clearTile`) validate coords & growth stages and return `boolean` (`false` on failure; never throw); terrain block/height checks (`Air`, `Water`, `Ice`, `height <= 0`) live in exported helpers `isTerrainValidForFoliage(terrain, x, z)` and `canPlaceFoliageOnTile(terrain, foliage, x, z, type)`. Drive maturity (`isFoliageMature`) and HUD wording purely from `getFoliageStageMode(type)` (`Growth` mature at `max`, `Variant` always mature, `Yield` always harvestable) — never hardcode `FoliageType` values inside `pieces/foliage.ts` or UI.
-  - Wind uses `RenderTimeUniform` (`u_gameTimes.x`, keeps swaying while paused) wrapped via `mod(..., 40.0 * PI)`. Variation profiles compile into GLSL `const` tables indexed by `FoliageType`, hashed on `(tileX, tileZ, foliageType)` (never `growthStage`), and toggle live via `GlobalRenderFlag.FoliageVariations` (`'debug/foliage-variations'`).
+  - Wind uses `RenderTimeUniform` (`u_gameTimes.x`, keeps swaying while paused) wrapped via `mod(..., 40.0 * PI)`. Variation profiles compile into GLSL `const` tables indexed by `FoliageType`, hashed on `(tileX, tileZ, foliageType)` (never `growthStage`), and toggle live via `GlobalRenderFlag.FoliageVariations` (`'debug/foliage-variations'`). `TreeStump` bakes its source tree's `FoliageType` (`treeSpeciesToFoliageType(stage)`) into `normalAndType.w` in `elements/foliage/foliage.ts` so stumps inherit the felled tree's exact yaw/offset/scale/tint variation hash (also reused by `elements/fallen-trees/`).
 
 ## 4. Runbook: Authoring Foliage Models & LODs
 
