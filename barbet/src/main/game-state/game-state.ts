@@ -1,7 +1,6 @@
 import { DelayedComputerEngine } from '@game/delayed-computer'
 import { createEntityActivitiesRunner } from '@game/entities/activities/runner'
 import { createEntityStore, INTERNAL_REMOVE_MARKED_ENTITIES } from '@game/entities/store'
-import { PASS, SERIALIZE } from '@game/game-state-piece'
 import { createDelayedComputerPiece } from '@game/pieces/delayed-computer'
 import { createFoliagePiece } from '@game/pieces/foliage'
 import { createGroundItemsPiece } from '@game/pieces/ground-items'
@@ -41,24 +40,10 @@ type GameStateInitOptions<RO extends boolean> = RO extends true
   : { readonly worldSizeLevel: WorldSizeLevel } | { readonly serializedState: any }
 
 export const createGameState = <RO extends boolean>(readonly: RO, options: GameStateInitOptions<RO>) => {
-  const rawOptions = options as { worldSizeLevel?: WorldSizeLevel; serializedState?: any; rendererReceived?: any }
-
-  let storageInitOptions!: Parameters<typeof createGameStateStorageFactory>[0]
-  let entityInitOptions: Parameters<typeof createEntityStore>[1] = null
-
-  if (readonly) {
-    storageInitOptions = { rendererReceived: rawOptions.rendererReceived.storage }
-    entityInitOptions = { rendererReceived: rawOptions.rendererReceived.entities }
-  } else {
-    UPDATE_ONLY: if (rawOptions.serializedState) {
-      storageInitOptions = { serializedState: rawOptions.serializedState['storage'] }
-      entityInitOptions = { serializedState: rawOptions.serializedState['entities'] }
-    } else {
-      storageInitOptions = { worldSizeLevel: rawOptions.worldSizeLevel }
-    }
-  }
-
-  const init = createGameStateStorageFactory(storageInitOptions)
+  const storage = createGameStateStorageFactory(
+    options as { worldSizeLevel?: WorldSizeLevel; serializedState?: any; rendererReceived?: any },
+  )
+  const { init } = storage
 
   const { currentTick: currentTickBuffer } = init.prepareStorage({
     buffers: {
@@ -72,7 +57,7 @@ export const createGameState = <RO extends boolean>(readonly: RO, options: GameS
   const foliage = mergePiece(readonly, createFoliagePiece(init))
   const tileMetaDataIndex = mergePiece(readonly, createTileMetaDataPiece(init))
   const tileReservations = mergePiece(readonly, createTileReservationsPiece(init, getCurrentTick))
-  const entities = createEntityStore(readonly, entityInitOptions)
+  const entities = createEntityStore(readonly, init)
   const seededRandom = mergePiece(readonly, createSeededRandomPiece(init))
   const delayedComputer = mergePiece(readonly, createDelayedComputerPiece(init, getCurrentTick))
 
@@ -82,18 +67,8 @@ export const createGameState = <RO extends boolean>(readonly: RO, options: GameS
     let isRunningLogic = false
 
     writeMethods = {
-      passForRenderer() {
-        return {
-          storage: init[PASS](),
-          entities: entities[PASS](),
-        }
-      },
-      serialize() {
-        return {
-          'storage': init[SERIALIZE](),
-          'entities': entities[SERIALIZE](),
-        }
-      },
+      passForRenderer: storage.pass,
+      serialize: storage.serialize,
       advanceActivities(
         additionalActions: ScheduledAction[],
         stats: UpdateDebugDataCollector,

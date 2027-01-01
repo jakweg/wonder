@@ -1,4 +1,3 @@
-import GameStatePiece, { PASS, SERIALIZE } from '@game/game-state-piece'
 import EntityId, { INVALID_ENTITY_ID } from '@game/entities/id'
 import { EntityKind, listAllStores } from '@game/entities/kind'
 import {
@@ -8,17 +7,10 @@ import {
   StoreLifecycle,
 } from '@game/entities/stores/factory'
 import GenerationStoreCreator from '@game/entities/stores/generation'
+import { GameStateStorageInitializer, Unpack } from '@game/storage'
 
 /** Invoked by GameState at the end of a tick to run removal callbacks and free slots */
 export const INTERNAL_REMOVE_MARKED_ENTITIES = Symbol()
-
-type Unpack<T> = {
-  [K in keyof T]: T[K] extends (...args: any[]) => any
-    ? T[K] // If it's a function, keep it
-    : T[K] extends object
-      ? Unpack<T[K]> // If it's an object, recurse
-      : T[K] // Otherwise, it's a primitive
-}
 
 const mergeStores = <T extends StoreDescription<any, any>[], RO extends boolean>(
   readonly: RO,
@@ -65,11 +57,8 @@ const mergeStores = <T extends StoreDescription<any, any>[], RO extends boolean>
   return { combined, lifecycle }
 }
 
-export const createEntityStore = <RO extends boolean>(
-  readonly: RO,
-  initArgs: Unpack<Parameters<typeof createEntitiesStorageFactory>[0]>,
-) => {
-  const init = createEntitiesStorageFactory(initArgs)
+export const createEntityStore = <RO extends boolean>(readonly: RO, gameStorage: GameStateStorageInitializer) => {
+  const init = createEntitiesStorageFactory(gameStorage)
 
   const generationStore = GenerationStoreCreator(init)
   let lifecycleWrite
@@ -128,15 +117,7 @@ export const createEntityStore = <RO extends boolean>(
 
   const { combined, lifecycle } = mergeStores(readonly, lifecycleStore, generationStore, ...restOfTheStores)
 
-  return Object.freeze({
-    [PASS]() {
-      return init[PASS]()
-    },
-    [SERIALIZE]() {
-      return init[SERIALIZE]()
-    },
-    ...combined,
-  }) satisfies GameStatePiece
+  return Object.freeze(combined)
 }
 
 export type GeneralEntityStoreReadonly = Unpack<ReturnType<typeof createEntityStore<true>>>

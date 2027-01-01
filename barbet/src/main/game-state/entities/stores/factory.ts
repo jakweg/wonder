@@ -1,8 +1,6 @@
 import EntityId, { entityId_extractIndex, entityId_extractKind } from '@game/entities/id'
 import { EntityKind, getMaxEntitiesByKind } from '@game/entities/kind'
-import GameStatePiece, { PASS, SERIALIZE } from '@game/game-state-piece'
-import { decodeArray, encodeArray } from '@utils/persistence/serializers'
-import { createNewBuffer } from '@utils/shared-memory'
+import { BufferSpec, GameStateStorageInitializer, StorageSize, TypedArrayConstructor } from '@game/storage'
 
 export interface StoreLifecycle {
   onEntityAllocated?: (entityId: EntityId) => void
@@ -26,24 +24,11 @@ export type FlattenedMergedStore<
 > = UnionToIntersection<StoreRead<T[number]>> &
   ([RO] extends [true] ? unknown : UnionToIntersection<StoreWrite<T[number]>>)
 
-type TypedArrayConstructor =
-  | typeof Float32Array
-  | typeof Uint16Array
-  | typeof Uint32Array
-  | typeof Int32Array
-  | typeof Uint8Array
-  | typeof Int8Array
-
 type DataBufferSpec = { internalType: TypedArrayConstructor; fieldsPerEntity: number }
 
-type DataMapCodec<T> = {
-  encode: (value: T) => unknown
-  decode: (encoded: unknown) => T
-}
+type DataMapSpec<T = unknown> = { readonly value?: T }
 
-type DataMapSpec<T = unknown> = DataMapCodec<T> | { value: T }
-
-type ExtractDataMapValue<S> = S extends DataMapCodec<infer T> ? T : S extends { value: infer T } ? T : unknown
+type ExtractDataMapValue<S> = S extends { readonly value?: infer T } ? T : unknown
 
 type DataBufferImplementationSpec = {
   getValueForEntity_orThrow(entityId: EntityId, field: number): number
@@ -52,7 +37,7 @@ type DataBufferImplementationSpec = {
   setValueForEntity_orThrow(entityId: EntityId, field: number, newValue: number): void
 }
 
-export interface StoreInitializer extends GameStatePiece {
+export interface StoreInitializer {
   prepareStorage<
     D extends Record<string, DataBufferSpec> = {},
     M extends Record<string, DataMapSpec<any>> = {},
@@ -123,42 +108,8 @@ const createDataBufferImplementation = (
   } satisfies DataBufferImplementationSpec
 }
 
-export const createEntitiesStorageFactory = (
-  options: { serializedState?: any; rendererReceived?: any } | null,
-): StoreInitializer => {
-  const isRenderer = Boolean(options?.rendererReceived)
-  let incomingBuffers: SharedArrayBuffer[] = []
-  let incomingMaps: [EntityId, unknown][][] = []
-  if (options?.rendererReceived) {
-    incomingBuffers = [...options.rendererReceived.buffers]
-  } else {
-    UPDATE_ONLY: if (options?.serializedState) {
-      incomingBuffers = options.serializedState['buffers'].map(
-        (b: any) => decodeArray(b, true, Uint8Array)['buffer'] as unknown as SharedArrayBuffer,
-      )
-      if (Array.isArray(options.serializedState['maps'])) {
-        incomingMaps = [...options.serializedState['maps']]
-      }
-    }
-  }
-
-  const ownedBuffers: SharedArrayBuffer[] = []
-  const ownedMaps: { serialize: () => [EntityId, unknown][] }[] = []
-
+export const createEntitiesStorageFactory = (gameStorage: GameStateStorageInitializer): StoreInitializer => {
   return {
-    [PASS]() {
-      return {
-        buffers: ownedBuffers,
-      }
-    },
-    [SERIALIZE]() {
-      UPDATE_ONLY: {
-        return {
-          'buffers': ownedBuffers.map(b => encodeArray(new Uint8Array(b))),
-          'maps': ownedMaps.map(entry => entry.serialize()),
-        }
-      }
-    },
     prepareStorage(options) {
       const supportedKindsMask = buildSupportedKindsMask(options.supportedKinds)
 
@@ -176,84 +127,53 @@ export const createEntitiesStorageFactory = (
         }
       }
 
-      const storage: Record<string, unknown> = {}
       const bufferEntries = Object.entries(options.dataBuffers ?? {})
       const mapEntries = Object.entries(options.dataMaps ?? {})
+      const offsets = bufferEntries.length > 0 ? calculateOffsetsForEntityKinds(supportedKindsMask) : null
 
-      if (bufferEntries.length > 0) {
-        const offsets = calculateOffsetsForEntityKinds(supportedKindsMask)
-
-        for (const [key, value_] of bufferEntries) {
-          const value = value_ as DataBufferSpec
-          if (value.fieldsPerEntity !== (value.fieldsPerEntity | 0) || value.fieldsPerEntity === 0) throw new Error()
-
-          const bytesSize = value.internalType['BYTES_PER_ELEMENT'] * value.fieldsPerEntity * offsets[EntityKind.SIZE]
-          let internalBuffer = incomingBuffers.shift()
-          if (!internalBuffer) {
-            UPDATE_ONLY: {
-              internalBuffer = createNewBuffer(bytesSize)
-            }
-            if (!internalBuffer) throw new Error(`Missing buffer of ${bytesSize} bytes`)
-          } else if (internalBuffer.byteLength !== bytesSize) {
-            throw new Error(`Expected buffer of ${bytesSize} bytes, got ${internalBuffer.byteLength}`)
-          }
-          ownedBuffers.push(internalBuffer)
-          // Invoking constructor of the array
-          const array = new value.internalType(internalBuffer as unknown as ArrayBuffer)
-
-          const mappedOffsets = new Uint32Array(EntityKind.SIZE)
-          for (let i = 0; i < EntityKind.SIZE; ++i) {
-            mappedOffsets[i] = (offsets as any)[i] * value.fieldsPerEntity
-          }
-
-          storage[key] = createDataBufferImplementation(array, mappedOffsets, value.fieldsPerEntity, supportedKindsMask)
+      const buffers: Record<string, BufferSpec> = {}
+      for (const [key, value_] of bufferEntries) {
+        const value = value_ as DataBufferSpec
+        if (value.fieldsPerEntity !== (value.fieldsPerEntity | 0) || value.fieldsPerEntity === 0) throw new Error()
+        buffers[key] = {
+          type: value.internalType,
+          size: StorageSize.Fixed,
+          count: value.fieldsPerEntity * offsets![EntityKind.SIZE],
         }
       }
 
-      for (const [key, value_] of mapEntries) {
-        if (storage[key] !== undefined) {
-          throw new Error(`Duplicate storage key "${key}" in dataBuffers and dataMaps`)
+      const rawStorage: Record<string, unknown> = gameStorage.prepareStorage({
+        buffers,
+        maps: options.dataMaps,
+      })
+
+      const storage: Record<string, unknown> = {}
+
+      for (const [key, value_] of bufferEntries) {
+        const value = value_ as DataBufferSpec
+        const mappedOffsets = new Uint32Array(EntityKind.SIZE)
+        for (let i = 0; i < EntityKind.SIZE; ++i) {
+          mappedOffsets[i] = (offsets as any)[i] * value.fieldsPerEntity
         }
+        storage[key] = createDataBufferImplementation(
+          rawStorage[key] as InstanceType<TypedArrayConstructor>,
+          mappedOffsets,
+          value.fieldsPerEntity,
+          supportedKindsMask,
+        )
+      }
+
+      for (const [key] of mapEntries) {
         UPDATE_ONLY: {
-          const spec = value_ as DataMapSpec<unknown> & { encode: any; decode: any }
-          if (Boolean(spec.encode) !== Boolean(spec.decode)) {
-            throw new Error(`Data map "${key}" must provide both encode and decode, or neither`)
-          }
-
-          if (isRenderer) {
-            storage[key] = Symbol('not supported in renderer')
-            continue
-          }
-
-          const map = new Map<EntityId, unknown>()
-          const incomingEntries = incomingMaps.shift()
-          if (incomingEntries) {
-            for (const [rawEntityId, rawValue] of incomingEntries) {
-              const entityId = rawEntityId as EntityId
+          const map = rawStorage[key]
+          if (map instanceof Map) {
+            for (const entityId of map.keys()) {
               const kind = entityId_extractKind(entityId)
               if (!isKindSupported(kind)) {
                 throw new Error(`Kind ${kind} not supported in this data store`)
               }
-              const decodedValue = spec.decode ? spec.decode(rawValue) : rawValue
-              map.set(entityId, decodedValue)
             }
           }
-
-          ownedMaps.push({
-            serialize() {
-              const entries: [EntityId, unknown][] = []
-              for (const [entityId, value] of map.entries()) {
-                const encodedValue = spec.encode
-                  ? spec.encode(value)
-                  : value === undefined
-                    ? undefined
-                    : JSON.parse(JSON.stringify(value))
-                entries.push([entityId, encodedValue])
-              }
-              return entries
-            },
-          })
-
           storage[key] = map
         }
       }

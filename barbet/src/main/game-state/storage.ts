@@ -1,4 +1,3 @@
-import { PASS, SERIALIZE } from '@game/game-state-piece'
 import { GENERIC_CHUNK_SIZE, TILES_PER_CHUNK, WorldSizeLevel } from '@game/world/size'
 import { decodeArray, encodeArray } from '@utils/persistence/serializers'
 import { createNewBuffer } from '@utils/shared-memory'
@@ -10,10 +9,10 @@ export const enum StorageSize {
   OnePerTile,
 }
 
-type TypedArrayConstructor =
+export type TypedArrayConstructor =
   typeof Uint8Array | typeof Uint8ClampedArray | typeof Uint16Array | typeof Uint32Array | typeof Int32Array
 
-type BufferSpec<T extends TypedArrayConstructor = TypedArrayConstructor> =
+export type BufferSpec<T extends TypedArrayConstructor = TypedArrayConstructor> =
   | {
       readonly type: T
       readonly size: StorageSize.One | StorageSize.OnePerChunk | StorageSize.OnePerTile
@@ -48,9 +47,6 @@ export interface GameStateStorageInitializer {
   }): { [K in keyof B]: InstanceType<B[K]['type']> } & {
     [K in keyof M]: Map<ExtractMapKey<M[K]>, ExtractMapValue<M[K]>>
   }
-
-  [PASS](): { worldSizeLevel: WorldSizeLevel; buffers: SharedArrayBuffer[] }
-  [SERIALIZE](): any
 }
 
 export interface GameStatePieceDescription<R extends object, W extends object = Record<never, never>> {
@@ -89,10 +85,10 @@ const computeElementCount = (spec: BufferSpec, chunksCount: number, tilesCount: 
 }
 
 export const createGameStateStorageFactory = (options: {
-  worldSizeLevel?: WorldSizeLevel
-  serializedState?: any
-  rendererReceived?: any
-}): GameStateStorageInitializer => {
+  readonly worldSizeLevel?: WorldSizeLevel
+  readonly serializedState?: any
+  readonly rendererReceived?: any
+}) => {
   const isRenderer = Boolean(options.rendererReceived)
   let worldSizeLevel!: WorldSizeLevel
   let incomingBuffers: SharedArrayBuffer[] = []
@@ -143,7 +139,7 @@ export const createGameStateStorageFactory = (options: {
     return (chunkIndex * TILES_PER_CHUNK + withinChunkIndex) | 0
   }
 
-  return {
+  const init: GameStateStorageInitializer = {
     worldSizeLevel,
 
     areCoordsValid,
@@ -159,26 +155,6 @@ export const createGameStateStorageFactory = (options: {
     calculateTileIndexInChunk_unsafe,
     calculateTileIndex_unsafe(x: number, z: number): number {
       return calculateTileIndexInChunk_unsafe(x, z, calculateChunkIndex_unsafe(x, z))
-    },
-
-    [PASS]() {
-      return {
-        worldSizeLevel,
-        buffers: ownedBuffers,
-      }
-    },
-
-    [SERIALIZE]() {
-      UPDATE_ONLY: {
-        return {
-          'worldSizeLevel': worldSizeLevel,
-          'buffers': ownedBuffers.map(b => encodeArray(new Uint8Array(b))),
-          'maps': ownedMaps.map(map =>
-            [...map.entries()].map(([k, v]) => [k, v === undefined ? undefined : JSON.parse(JSON.stringify(v))]),
-          ),
-        }
-      }
-      throw new Error('serialize is not available in readonly builds')
     },
 
     prepareStorage(storageOptions) {
@@ -197,7 +173,7 @@ export const createGameStateStorageFactory = (options: {
         } else if (rawBuffer.byteLength !== byteSize) {
           throw new Error(`Expected buffer "${key}" of ${byteSize} bytes, got ${rawBuffer.byteLength}`)
         }
-        ownedBuffers.push(rawBuffer)
+        UPDATE_ONLY: ownedBuffers.push(rawBuffer)
         storage[key] = new spec.type(rawBuffer as unknown as ArrayBuffer)
       }
 
@@ -221,6 +197,29 @@ export const createGameStateStorageFactory = (options: {
       }
 
       return storage as any
+    },
+  }
+
+  return {
+    init,
+    pass(): { worldSizeLevel: WorldSizeLevel; buffers: SharedArrayBuffer[] } {
+      UPDATE_ONLY: {
+        return {
+          worldSizeLevel,
+          buffers: ownedBuffers,
+        }
+      }
+    },
+    serialize(): any {
+      UPDATE_ONLY: {
+        return {
+          'worldSizeLevel': worldSizeLevel,
+          'buffers': ownedBuffers.map(b => encodeArray(new Uint8Array(b))),
+          'maps': ownedMaps.map(map =>
+            [...map.entries()].map(([k, v]) => [k, v === undefined ? undefined : JSON.parse(JSON.stringify(v))]),
+          ),
+        }
+      }
     },
   }
 }
