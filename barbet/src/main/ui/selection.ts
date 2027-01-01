@@ -1,4 +1,4 @@
-import { CreateGameResult } from '@entry/feature-environments/loader'
+import { GameInstance } from '@entry/feature-environments/loader'
 import { ScheduledAction, ScheduledActionId } from '@game/scheduled-actions'
 import EntityId, { entityId_extractKind } from 'src/main/game-state/entities/id'
 import { EntityKind } from 'src/main/game-state/entities/kind'
@@ -15,7 +15,7 @@ export const enum MouseButton {
 }
 
 export interface EntitySelectionDependencies {
-  readonly activeGame: RoSignal<CreateGameResult | null>
+  readonly activeGame: RoSignal<GameInstance | null>
   readonly queryManager: QueriesMappedIntoResults
   readonly dispatchAction: (action: ScheduledAction) => void
 }

@@ -48,91 +48,65 @@ export type CreateGroundItemsChunkMeshResult = {
 export type TaskResult = Create2dChunkMeshResult | CreateGroundItemsChunkMeshResult
 
 export default interface RenderHelperWorkScheduler {
-  setGame(game: any): void
   scheduleTask(task: Task): Promise<TaskResult>
   terminate(): void
 }
 
-class WorkerImplementation implements RenderHelperWorkScheduler {
-  private constructor(private readonly workers: Awaited<ReturnType<typeof spawnNew>>[]) {
-    this.idleWorkers = [...this.workers]
-  }
+const createWorkerScheduler = async (mutex: GameMutex, passedGame: unknown): Promise<RenderHelperWorkScheduler> => {
+  const count = Math.max(1, (navigator['hardwareConcurrency'] / 4) | 0)
 
-  private readonly tasksWaitingForExecution: { task: Task; resolve: (t: TaskResult) => void }[] = []
-  private readonly idleWorkers: Awaited<ReturnType<typeof spawnNew>>[]
+  let i = 0
+  const workers = await Promise['all'](
+    createArray(count, async () => {
+      const worker = await spawnNew({})
+      await worker.rpc.init({ mutex: mutex.pass(), id: i++, game: passedGame })
+      return worker
+    }),
+  )
 
-  public static async createNew(mutex: GameMutex, workersCount?: number): Promise<RenderHelperWorkScheduler> {
-    const count = workersCount === undefined ? Math.max(1, (navigator['hardwareConcurrency'] / 4) | 0) : +workersCount
+  const idleWorkers = [...workers]
+  const tasksWaitingForExecution: { task: Task; resolve: (t: TaskResult) => void }[] = []
 
-    let i = 0
-    const workers = await Promise['all'](
-      createArray(count, async () => {
-        const worker = await spawnNew({})
-        await worker.rpc.setInitials({ mutex: mutex.pass(), id: i++ })
-        return worker
-      }),
-    )
+  const considerExecutingNextJob = () => {
+    const worker = idleWorkers.pop()
+    if (!worker) return
 
-    return new WorkerImplementation(workers)
-  }
-
-  public setGame(game: any): void {
-    this.workers.forEach(e => e.rpc.setGame(game))
-  }
-
-  public scheduleTask(task: Task): Promise<TaskResult> {
-    return new Promise<TaskResult>(resolve => {
-      this.tasksWaitingForExecution.push({ task, resolve })
-      this.considerExecutingNextJob()
-    })
-  }
-
-  public terminate(): void {
-    this.workers.forEach(e => e.terminate())
-  }
-
-  private considerExecutingNextJob() {
-    const worker = this.idleWorkers.pop()
-    if (!worker) {
-      return
-    }
-
-    const task = this.tasksWaitingForExecution.pop()
+    const task = tasksWaitingForExecution.pop()
     if (!task) {
-      this.idleWorkers.push(worker)
+      idleWorkers.push(worker)
       return
     }
 
-    // we have both worker and task
     worker.rpc.executeTask(task.task).then(result => {
-      this.idleWorkers.push(worker)
-      this.considerExecutingNextJob()
-
+      idleWorkers.push(worker)
+      considerExecutingNextJob()
       task.resolve(result)
     })
   }
+
+  return {
+    scheduleTask: task =>
+      new Promise<TaskResult>(resolve => {
+        tasksWaitingForExecution.push({ task, resolve })
+        considerExecutingNextJob()
+      }),
+    terminate: () => workers.forEach(e => e.terminate()),
+  }
 }
 
-class InstantImplementation implements RenderHelperWorkScheduler {
-  private env: Environment = {
+const createInstantScheduler = (passedGame: unknown): RenderHelperWorkScheduler => {
+  const env: Environment = {
     mutexEnter: () => void 0,
     mutexExit: () => void 0,
-    game: null as any,
+    game: createGameState(true, { rendererReceived: passedGame }),
   }
-
-  setGame(game: any): void {
-    this.env.game = createGameState(true, { rendererReceived: game })
-  }
-  scheduleTask(task: Task): Promise<TaskResult> {
-    return dispatch(this.env, task)
-  }
-  terminate(): void {
-    // nothing to do
+  return {
+    scheduleTask: task => dispatch(env, task),
+    terminate: () => void 0,
   }
 }
 
-export const newHelperScheduler = (mutex: GameMutex): Promise<RenderHelperWorkScheduler> => {
-  return sharedMemoryIsAvailable && CONFIG.get('other/preferred-environment') !== LoaderEnvironment.SingleThreaded
-    ? WorkerImplementation.createNew(mutex)
-    : Promise.resolve(new InstantImplementation())
-}
+export const newHelperScheduler = (mutex: GameMutex, passedGame: unknown): Promise<RenderHelperWorkScheduler> =>
+  sharedMemoryIsAvailable && CONFIG.get('other/preferred-environment') !== LoaderEnvironment.SingleThreaded
+    ? createWorkerScheduler(mutex, passedGame)
+    : Promise.resolve(createInstantScheduler(passedGame))

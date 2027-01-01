@@ -1,12 +1,12 @@
-import { CreateGameArguments, CreateGameResult } from '@entry/feature-environments/loader'
+import { GameInstance } from '@entry/feature-environments/loader'
 import { ScheduledAction } from '@game/scheduled-actions'
 
 export type Operation = { type: 'start'; tps: number } | { type: 'pause' }
 
 export interface GameSession {
-  isMultiplayer(): boolean
+  readonly game: GameInstance
 
-  createNewGame(args: CreateGameArguments): Promise<void>
+  isMultiplayer(): boolean
 
   resume(tps: number): void
 
@@ -15,8 +15,6 @@ export interface GameSession {
   isPaused(): boolean
 
   terminate(): void
-
-  getCurrentGame(): CreateGameResult | null
 
   dispatchAction(action: ScheduledAction): void
 }

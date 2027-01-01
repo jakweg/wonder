@@ -2,7 +2,6 @@ import { Task, TaskResult } from '@3d/pipeline/work-scheduler'
 import {
   bind as genericBind,
   call,
-  emit,
   spawnNew as genericSpawnNew,
   WorkerSpecification,
 } from '@utils/worker/worker-instance'
@@ -10,9 +9,8 @@ import {
 const spec = {
   scriptName: 'render-helper-worker',
   to: {
+    init: call<{ mutex: any; id: number; game: any }>(),
     executeTask: call<Task, TaskResult>(),
-    setInitials: call<{ mutex: any; id: number }>(),
-    setGame: emit<any>(),
   },
   from: {},
 } as const satisfies WorkerSpecification<any, any>

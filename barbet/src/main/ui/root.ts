@@ -1,4 +1,4 @@
-import { CreateGameResult } from '@entry/feature-environments/loader'
+import { GameInstance } from '@entry/feature-environments/loader'
 import EntityId from '@game/entities/id'
 import { ScheduledAction, ScheduledActionId } from '@game/scheduled-actions'
 import { initRoot, SideEffect, Variable } from 'src/main/ui/framework'
@@ -30,11 +30,11 @@ interface Props {
 }
 
 export const createUi = (props: Props) => {
-  let activeGame!: ReturnType<typeof Variable<CreateGameResult | null>>
+  let activeGame!: ReturnType<typeof Variable<GameInstance | null>>
   let canvas!: ReturnType<typeof CanvasBackground>
 
   const root = initRoot(() => {
-    activeGame = Variable<CreateGameResult | null>(null)
+    activeGame = Variable<GameInstance | null>(null)
     const queryManager = createQueryManager(activeGame)
     const selection = createEntitySelection({
       activeGame,
@@ -161,7 +161,7 @@ export const createUi = (props: Props) => {
   props.root['appendChild'](root)
 
   return {
-    attachGame(game: CreateGameResult | null | undefined) {
+    attachGame(game: GameInstance | null | undefined) {
       activeGame.set(game ?? null)
     },
     canvas,

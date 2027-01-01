@@ -1,4 +1,4 @@
-import { CreateGameResult } from '@entry/feature-environments/loader'
+import { GameInstance } from '@entry/feature-environments/loader'
 import type { createQueryExecutor, QuerySnapshotRequest, QuerySnapshotResult } from 'src/main/game-state/state-query'
 import { onDispose, RoSignal, SideEffect, Variable } from 'src/main/ui/framework'
 
@@ -10,11 +10,11 @@ export type QueriesMappedIntoResults = {
   [K in keyof PossibleQueries]: () => CompiledQuery<ReturnType<PossibleQueries[K]>, Parameters<PossibleQueries[K]>[0]>
 }
 
-export const createQueryManager = (activeGame: RoSignal<CreateGameResult | null>): QueriesMappedIntoResults => {
+export const createQueryManager = (activeGame: RoSignal<GameInstance | null>): QueriesMappedIntoResults => {
   type QueryHandler = { name: string; params: any; updateHandler: (value: any) => void }
   const activeQueries = new Map<number, QueryHandler>()
   let nextQueryId = 1
-  let currentGame: CreateGameResult | null = null
+  let currentGame: GameInstance | null = null
 
   const backendListener = (results: QuerySnapshotResult[]) => {
     for (const [id, value] of results) {

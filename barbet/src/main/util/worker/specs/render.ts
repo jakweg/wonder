@@ -1,5 +1,4 @@
-import { RenderingSessionStartArgs } from '@3d/new-render-context'
-import { TerminateGameArguments } from '@entry/feature-environments/loader'
+import type { RenderingSessionStartArgs } from '@3d/new-render-context'
 import {
   call,
   emit,
@@ -12,10 +11,9 @@ import {
 const spec = {
   scriptName: 'render-worker',
   to: {
-    setGameMutex: emit<any>(),
     setNewSettings: emit<any>(),
     startRenderingSession: emitWithTransfer<RenderingSessionStartArgs>(),
-    terminateGame: emit<TerminateGameArguments>(),
+    terminate: emit<void>(),
     queryEntityAtPosition: call<{ x: number; y: number }, number /* raw hover result */>(),
   },
   from: {},

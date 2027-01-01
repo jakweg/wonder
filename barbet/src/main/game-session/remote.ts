@@ -1,25 +1,18 @@
 import { CreateGameArguments } from '@entry/feature-environments/loader'
-import { Status } from '@game/state-updater'
 import { SaveMethod } from '@game/world/world-saver'
 import { can, MemberPermissions } from '@seampan/room-snapshot'
 import IndexedState from '@utils/state/indexed-state'
 import { spawnNew } from '@utils/worker/specs/network'
 import { UICanvas } from 'src/main/ui/canvas-background'
-import { Operation } from '.'
-import ActionsBroadcastHelper from '../network/actions-broadcast-helper'
+import { GameSession, Operation } from '.'
 import { ConnectionStatus, defaults, NetworkStateField } from '../network/state'
 import { createGenericSession } from './generic'
 
-interface Props {
-  canvasProvider: () => UICanvas
-}
-
-type NetworkWorker = Awaited<ReturnType<typeof spawnNew>>
 type GenericSession = Awaited<ReturnType<typeof createGenericSession>>
 
-interface SessionHolder {
-  ws: NetworkWorker | null
-  generic: GenericSession | null
+export interface RemoteSession extends GameSession {
+  broadcastGameToOthers(): Promise<void>
+  listenForOperations(): Promise<void>
 }
 
 const createAsyncQueue = <T>() => {
@@ -38,12 +31,14 @@ const createAsyncQueue = <T>() => {
   }
 }
 
-export type RemoteSession = Awaited<ReturnType<typeof createRemoteSession>>
-
-const loadWebsocket = async (holder: SessionHolder) => {
+export const createRemoteConnection = async () => {
   const state = IndexedState.fromObject(defaults)
   const gameStates = createAsyncQueue<string>()
   const operations = createAsyncQueue<Operation | null>()
+
+  let activeGeneric: GenericSession | null = null
+  let unsubscribeLatency: (() => void) | null = null
+  let sessionUsed = false
 
   const ws = await spawnNew({
     onStateUpload(data) {
@@ -56,46 +51,76 @@ const loadWebsocket = async (holder: SessionHolder) => {
       gameStates.push(serializedState)
     },
     onPlayerActions({ tick, from, actions }) {
-      holder.generic?.forwardPlayerActions(tick, from, actions)
+      activeGeneric?.forwardPlayerActions(tick, from, actions)
     },
     onGotOperation(operation) {
       operations.push(operation)
     },
   })
 
-  return { ws, state, gameStates, operations }
-}
-
-const loadGenericSession = async (props: Props, holder: SessionHolder) => {
-  const sendActionsCallback: ConstructorParameters<typeof ActionsBroadcastHelper>[0] = (tick, actions) => {
-    void holder.ws?.rpc.broadcastMyActions({ tick, actions })
+  const terminate = (): void => {
+    sessionUsed = true
+    unsubscribeLatency?.()
+    unsubscribeLatency = null
+    operations.push(null)
+    ws.terminate()
+    activeGeneric?.terminate()
+    activeGeneric = null
   }
 
-  const generic = await createGenericSession({
-    canvasProvider: props.canvasProvider,
-    sendActionsCallback,
-  })
+  const createSession = async (gameArgs: CreateGameArguments, canvas: UICanvas): Promise<RemoteSession> => {
+    if (sessionUsed) throw new Error('Game already started')
+    sessionUsed = true
 
-  return generic
-}
+    const generic = (activeGeneric = await createGenericSession({
+      gameArgs,
+      canvas,
+      sendActionsCallback: (tick, actions) => ws.rpc.broadcastMyActions({ tick, actions }),
+    }))
 
-export const createRemoteSession = async (props: Props) => {
-  const holder: SessionHolder = { ws: null, generic: null }
-  const [{ ws, state, gameStates, operations }, generic] = await Promise['all']([
-    loadWebsocket(holder),
-    loadGenericSession(props, holder),
-  ])
-  holder.ws = ws
-  holder.generic = generic
+    unsubscribeLatency = state.observe(NetworkStateField.LatencyMilliseconds, ms => generic.setLatencyMilliseconds(ms))
 
-  state.observe(NetworkStateField.LatencyMilliseconds, ticks => generic.setLatencyMilliseconds(ticks))
+    return {
+      game: generic.game,
+      isMultiplayer: () => true,
+      async broadcastGameToOthers() {
+        const result = await generic.game.saveGame({ method: SaveMethod.ToString2 })
+        if (result.method !== SaveMethod.ToString2) throw new Error()
+        ws.rpc.broadcastGameState({ serializedState: result.serializedState })
+      },
+      resume: tps => ws.rpc.broadcastOperation({ type: 'start', tps }),
+      pause(): boolean {
+        const wasRunning = generic.isRunning()
+        ws.rpc.broadcastOperation({ type: 'pause' })
+        return wasRunning
+      },
+      async listenForOperations() {
+        while (state.get(NetworkStateField.ConnectionStatus) === ConnectionStatus.Connected) {
+          const operation = await operations.next()
+          if (!operation) break
 
-  const broadcastOperation = (operation: Operation): void => {
-    void ws.rpc.broadcastOperation(operation)
+          switch (operation.type) {
+            case 'start': {
+              const playerIds = Object.entries(state.get(NetworkStateField.PlayersInRoom) ?? {})
+                .filter(p => can(p[1]['role'], MemberPermissions.SendInputActions))
+                .map(e => e[0])
+
+              generic.start(playerIds, operation.tps)
+              break
+            }
+            case 'pause':
+              generic.stop()
+              break
+          }
+        }
+      },
+      isPaused: () => !generic.isRunning(),
+      terminate,
+      dispatchAction: generic.dispatchAction,
+    }
   }
 
   return {
-    isMultiplayer: () => true,
     getState: () => state,
     async connect(to: string): Promise<void> {
       const connectionStatus = state.get(NetworkStateField.ConnectionStatus)
@@ -109,63 +134,16 @@ export const createRemoteSession = async (props: Props) => {
 
       if (!(await ws.rpc.joinRoom({ roomId: id })).ok) throw new Error('failed to join room')
     },
-    async createNewGame(args: CreateGameArguments): Promise<void> {
-      await generic.createNewGame(args)
-    },
-    async waitForGameFromNetwork(): Promise<void> {
-      const serializedState = await gameStates.next()
-      await generic.createNewGame({ stringToRead: serializedState })
-    },
-    async lockRoom(lock: boolean) {
+    lockRoom(lock: boolean) {
       if (state.get(NetworkStateField.ConnectionStatus) !== ConnectionStatus.Connected) throw new Error('not connected')
       ws.rpc.setPreventJoins({ prevent: !!lock })
     },
-    async broadcastGameToOthers() {
-      const result = await generic.getEnvironment().saveGame({ method: SaveMethod.ToString2 })
-
-      if (result.method !== SaveMethod.ToString2) throw new Error()
-      ws.rpc.broadcastGameState({ serializedState: result.serializedState })
+    setRoomLatencyMilliseconds: (ms: number) => ws.rpc.setLatencyMilliseconds({ ms }),
+    createSession,
+    async waitForGameFromNetwork(canvas: UICanvas): Promise<RemoteSession> {
+      const serializedState = await gameStates.next()
+      return await createSession({ stringToRead: serializedState }, canvas)
     },
-    resume(tps: number) {
-      broadcastOperation({ type: 'start', tps })
-    },
-    pause(): boolean {
-      const previousStatus = generic.getCurrentGame()?.updater.getCurrentStatus()
-
-      broadcastOperation({ type: 'pause' })
-
-      return previousStatus === Status.Running
-    },
-    setRoomLatencyMilliseconds(ticks: number) {
-      void ws.rpc.setLatencyMilliseconds({ ms: ticks })
-    },
-    async listenForOperations() {
-      while (state.get(NetworkStateField.ConnectionStatus) === ConnectionStatus.Connected) {
-        const operation = await operations.next()
-        if (!operation) break
-
-        switch (operation.type) {
-          case 'start':
-            const playerIds = Object.entries(state.get(NetworkStateField.PlayersInRoom) ?? {})
-              .filter(p => can(p[1]['role'], MemberPermissions.SendInputActions))
-              .map(e => e[0])
-
-            generic.start(playerIds, operation.tps)
-            break
-          case 'pause':
-            generic.stop()
-            break
-        }
-      }
-    },
-    isPaused() {
-      return !generic.isRunning()
-    },
-    terminate(): void {
-      ws.terminate()
-      generic.terminate()
-    },
-    getCurrentGame: generic.getCurrentGame,
-    dispatchAction: generic.dispatchAction,
+    terminate,
   }
 }

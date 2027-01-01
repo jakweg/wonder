@@ -414,7 +414,7 @@ function finalizeDisplay(
   gl.drawArrays(gl.TRIANGLES, 0, 3)
 }
 
-export const newContextWrapper = async ({ element: canvas, frontendVariables }: UICanvas, camera: Camera) => {
+export const newContextWrapper = ({ element: canvas, frontendVariables }: UICanvas, camera: Camera) => {
   const gl = obtainWebGl2ContextFromCanvas(canvas)
   const state = initializeRendering(gl)
   const entityIdReader = new AsyncEntityIdReader(gl)
@@ -582,13 +582,13 @@ export const waitForAllGPUOperationsToFinish = async (gl: WebGL2RenderingContext
   }
 }
 
-export const newAnimationFrameCaller = (
+export const startAnimationFrameLoop = (
   shouldRender: (elapsedSeconds: number) => boolean,
   actualRender: (elapsedSeconds: number, secondsSinceFirstRender: number) => void,
-) => {
+): (() => void) => {
+  const firstFrameTime = performance.now()
+  let lastFrameTime = firstFrameTime
   let nextFrameRequest = 0
-  let firstFrameTime = 0
-  let lastFrameTime = 0
 
   const internalRenderFunction = () => {
     const now = performance.now()
@@ -603,18 +603,12 @@ export const newAnimationFrameCaller = (
     if (nextFrameRequest !== 0) nextFrameRequest = requestAnimationFrame(internalRenderFunction)
   }
 
-  return {
-    start() {
-      if (nextFrameRequest !== 0) return
+  nextFrameRequest = requestAnimationFrame(internalRenderFunction)
 
-      firstFrameTime = lastFrameTime = performance.now()
-
-      nextFrameRequest = requestAnimationFrame(internalRenderFunction)
-    },
-    stop() {
-      // safari doesn't support - check before call
-      if (!!globalThis.cancelAnimationFrame) cancelAnimationFrame(nextFrameRequest)
-      nextFrameRequest = 0
-    },
+  return () => {
+    if (nextFrameRequest === 0) return
+    // safari doesn't support - check before call
+    if (!!globalThis.cancelAnimationFrame) cancelAnimationFrame(nextFrameRequest)
+    nextFrameRequest = 0
   }
 }

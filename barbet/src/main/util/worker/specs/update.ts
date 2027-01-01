@@ -1,6 +1,6 @@
-import { CreateGameArguments, TerminateGameArguments } from '@entry/feature-environments/loader'
-import { SaveGameArguments, SaveGameResult } from '@game/world/world-saver'
-import { SharedUpdateStats } from '@utils/worker/debug-stats/update'
+import type { CreateGameArguments } from '@entry/feature-environments/loader'
+import type { SaveGameArguments, SaveGameResult } from '@game/world/world-saver'
+import type { SharedUpdateStats } from '@utils/worker/debug-stats/update'
 import {
   call,
   emit,
@@ -8,26 +8,25 @@ import {
   spawnNew as genericSpawnNew,
   WorkerSpecification,
 } from '@utils/worker/worker-instance'
-import { QuerySnapshotRequest, QuerySnapshotResult } from 'src/main/game-state/state-query'
-import { TickQueueAction, UpdaterAction } from '../../../network/tick-queue-action'
+import type { QuerySnapshotRequest, QuerySnapshotResult } from 'src/main/game-state/state-query'
+import type { TickQueueAction } from '../../../network/tick-queue-action'
 
 const spec = {
   scriptName: 'update-worker',
   to: {
-    setGameMutex: emit<any>(),
     setNewSettings: emit<any>(),
     createGame: call<
-      { gameArgs: CreateGameArguments; sharedStats: SharedUpdateStats },
+      { gameArgs: CreateGameArguments; sharedStats: SharedUpdateStats; passedMutex: any },
       { game: unknown; updater: unknown }
     >(),
-    saveGame: call<SaveGameArguments, SaveGameResult | false>(),
-    terminateGame: emit<TerminateGameArguments>(),
+    saveGame: call<SaveGameArguments, SaveGameResult>(),
+    terminate: emit<void>(),
     appendToTickQueue: emit<{ actions: TickQueueAction[]; playerId: string; forTick: number }>(),
     setPlayerIds: emit<{ playerIds: string[] }>(),
     setQueries: emit<QuerySnapshotRequest[]>(),
   },
   from: {
-    markTickCompleted: emit<{ tick: number; updaterActions: UpdaterAction[] }>(),
+    markTickCompleted: emit<number>(),
     emitQueriesSnapshot: emit<QuerySnapshotResult[]>(),
   },
 } as const satisfies WorkerSpecification<any, any>

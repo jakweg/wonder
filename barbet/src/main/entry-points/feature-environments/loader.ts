@@ -9,18 +9,9 @@ import type { QuerySnapshotRequest, QuerySnapshotResult } from 'src/main/game-st
 import { UICanvas } from 'src/main/ui/canvas-background'
 import { TickQueueAction } from '../../network/tick-queue-action'
 
-export interface ConnectArguments {
-  camera: SharedArrayBuffer
-  settings: typeof CONFIG
-}
-
 export const enum Environment {
   SingleThreaded = 'single-threaded',
   MultiThreaded = 'multi-threaded',
-}
-
-export interface StartRenderArguments {
-  canvas: UICanvas
 }
 
 export interface CreateGameArguments {
@@ -29,55 +20,30 @@ export interface CreateGameArguments {
   stringToRead?: string
 }
 
-export interface TerminateGameArguments {
-  terminateEverything?: boolean
+export interface BindEnvironmentArguments {
+  camera: SharedArrayBuffer
+  settings: typeof CONFIG
+  gameArgs: CreateGameArguments
+  canvas: UICanvas
+  onTickCompleted: (tick: number) => void
 }
 
-export type SetActionsCallback = (forTick: number, playerId: string, actions: TickQueueAction[]) => void
-
-export interface GameListeners {
-  onTickCompleted(tick: number): void
-}
-
-export interface CreateGameResult {
-  renderDebugStats: RenderDebugStats
-  updateDebugStats: UpdateDebugStats
-  updater: StateUpdater
-  setPlayerIdsCallback: (ids: string[]) => void
-  setActionsCallback: SetActionsCallback
-  setGameListeners: (listeners: GameListeners) => void
-  setGameQueries: (listener: (results: QuerySnapshotResult[]) => void, queries: QuerySnapshotRequest[]) => void
-  readEntityAtPosition: (x: number, y: number) => Promise<number>
-}
-
-export interface EnvironmentConnection {
-  name: string
-
-  createNewGame(gameArgs: CreateGameArguments, renderArgs: StartRenderArguments): Promise<CreateGameResult>
-
+export interface GameInstance {
+  readonly renderDebugStats: RenderDebugStats
+  readonly updateDebugStats: UpdateDebugStats
+  readonly updater: StateUpdater
+  setPlayerIds(ids: string[]): void
+  appendPlayerActions(forTick: number, playerId: string, actions: TickQueueAction[]): void
+  setGameQueries(listener: (results: QuerySnapshotResult[]) => void, queries: QuerySnapshotRequest[]): void
+  readEntityAtPosition(x: number, y: number): Promise<number>
   saveGame<T extends SaveMethod>(args: SaveGameArguments<T>): Promise<SaveGameResult<T>>
-
-  terminate(args: TerminateGameArguments): void
+  terminate(): void
 }
 
-export const getSuggestedEnvironmentName = (preferredEnvironment: Environment) => {
-  let usedEnvironment: Environment = Environment.SingleThreaded
-
-  const offscreenCanvasIsAvailable = !!(window as any).OffscreenCanvas
-  if (sharedMemoryIsAvailable && offscreenCanvasIsAvailable && preferredEnvironment !== Environment.SingleThreaded) {
-    usedEnvironment = Environment.MultiThreaded
-  }
-  return usedEnvironment
-}
-
-export const loadEnvironment = async (name: Environment): Promise<Readonly<EnvironmentConnection>> => {
-  const connect = (await import(`${JS_ROOT}/feature-environments/${name}.js`))['bind']
-  const args: ConnectArguments = {
-    camera: getCameraBuffer(),
-    settings: CONFIG,
-  }
-  return Object.freeze((await connect(args)) as EnvironmentConnection)
-}
+const getSuggestedEnvironmentName = (preferredEnvironment: Environment): Environment =>
+  sharedMemoryIsAvailable && !!(window as any).OffscreenCanvas && preferredEnvironment !== Environment.SingleThreaded
+    ? Environment.MultiThreaded
+    : Environment.SingleThreaded
 
 const addWorkerPrefetch = (name: string) => {
   const link = document['createElement']('link')
@@ -87,17 +53,31 @@ const addWorkerPrefetch = (name: string) => {
   document['head']['appendChild'](link)
 }
 
+let workersPreloaded = false
 const preloadWorkers = () => {
-  if (DEBUG) return
+  if (DEBUG || workersPreloaded) return
+  workersPreloaded = true
   addWorkerPrefetch('update')
   addWorkerPrefetch('render')
   addWorkerPrefetch('render-helper')
   addWorkerPrefetch('update-helper')
 }
 
-export const createNewEnvironment = async (): Promise<EnvironmentConnection> => {
+export const createGameInEnvironment = async (args: {
+  gameArgs: CreateGameArguments
+  canvas: UICanvas
+  onTickCompleted: (tick: number) => void
+}): Promise<Readonly<GameInstance>> => {
   const suggestedName = getSuggestedEnvironmentName(CONFIG.get('other/preferred-environment') as Environment)
   if (suggestedName === Environment.MultiThreaded) preloadWorkers()
 
-  return await loadEnvironment(suggestedName)
+  const create = (await import(`${JS_ROOT}/feature-environments/${suggestedName}.js`))['bind']
+  const bindArgs: BindEnvironmentArguments = {
+    camera: getCameraBuffer(),
+    settings: CONFIG,
+    gameArgs: args.gameArgs,
+    canvas: args.canvas,
+    onTickCompleted: args.onTickCompleted,
+  }
+  return Object.freeze((await create(bindArgs)) as GameInstance)
 }

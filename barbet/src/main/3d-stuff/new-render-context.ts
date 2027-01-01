@@ -4,7 +4,7 @@ import { GlobalRenderFlag } from '@3d/common-shader'
 import { createElements } from '@3d/elements'
 import { makeShaderGlobals, ShaderGlobals } from '@3d/global-gpu-resources'
 import RenderHelperWorkScheduler, { newHelperScheduler } from '@3d/pipeline/work-scheduler'
-import { newAnimationFrameCaller, newContextWrapper, newFramesLimiter } from '@3d/pipeline/wrappers'
+import { newContextWrapper, newFramesLimiter, startAnimationFrameLoop } from '@3d/pipeline/wrappers'
 import { createWorldTerrainSnapshot, WorldTerrainSnapshot } from '@3d/world-terrain-snapshot'
 import { createGameState, GameState } from '@game'
 import { createStateUpdaterControllerFromReceived, STANDARD_GAME_TICK_RATE } from '@game/state-updater'
@@ -49,49 +49,50 @@ export type NewRenderingPipelineElementCreator = (
 
 export const createRenderingSession = async (args: RenderingSessionStartArgs) => {
   const stats = new RenderDebugDataCollector(args.sharedStats)
-  const cancelShowInfoObserve = CONFIG.observe('debug/show-info', show => stats.timeMeter.setEnabled(show))
-  const cancelShowGraphsObserve = CONFIG.observe('debug/show-graphs', show => stats.frames.setEnabled(show))
   const mutex = gameMutexFrom(args.passedMutex)
   const decodedGame = createGameState(true, { rendererReceived: args.passedGame })
   const worldSizeLevel = decodedGame.terrain.sizeLevel
   const decodedUpdater = createStateUpdaterControllerFromReceived(args.updater)
   const gameTickEstimation = () => decodedUpdater.estimateCurrentGameTickTime()
-  const scheduler = await newHelperScheduler(mutex)
+  const scheduler = await newHelperScheduler(mutex, args.passedGame)
   const visibility = ChunkVisibilityIndex.create(worldSizeLevel)
   let forceWorldSync = false
-  const cancelDisableCullingObserve = CONFIG.observe('debug/disable-culling', disabled => {
-    visibility.setCullingDisabled(disabled)
-    forceWorldSync = true
-  })
-  const cancelLodOverrideObserve = CONFIG.observe('debug/lod-override', override => {
-    visibility.setLodOverride(override)
-    forceWorldSync = true
-  })
   let renderFlags = 0
-  const cancelFoliageVariationsObserve = CONFIG.observe('debug/foliage-variations', enabled => {
-    renderFlags = enabled
-      ? renderFlags | GlobalRenderFlag.FoliageVariations
-      : renderFlags & ~GlobalRenderFlag.FoliageVariations
-  })
-  const cancelShowTileBordersObserve = CONFIG.observe('rendering/show-tile-borders', enabled => {
-    renderFlags = enabled
-      ? renderFlags | GlobalRenderFlag.ShowTileBorders
-      : renderFlags & ~GlobalRenderFlag.ShowTileBorders
-  })
-  const cancelAmbientOcclusionObserve = CONFIG.observe('rendering/ambient-occlusion', enabled => {
-    renderFlags = enabled
-      ? renderFlags | GlobalRenderFlag.AmbientOcclusion
-      : renderFlags & ~GlobalRenderFlag.AmbientOcclusion
-  })
+  const cleanups = [
+    CONFIG.observe('debug/show-info', show => stats.timeMeter.setEnabled(show)),
+    CONFIG.observe('debug/show-graphs', show => stats.frames.setEnabled(show)),
+    CONFIG.observe('debug/disable-culling', disabled => {
+      visibility.setCullingDisabled(disabled)
+      forceWorldSync = true
+    }),
+    CONFIG.observe('debug/lod-override', override => {
+      visibility.setLodOverride(override)
+      forceWorldSync = true
+    }),
+    CONFIG.observe('debug/foliage-variations', enabled => {
+      renderFlags = enabled
+        ? renderFlags | GlobalRenderFlag.FoliageVariations
+        : renderFlags & ~GlobalRenderFlag.FoliageVariations
+    }),
+    CONFIG.observe('rendering/show-tile-borders', enabled => {
+      renderFlags = enabled
+        ? renderFlags | GlobalRenderFlag.ShowTileBorders
+        : renderFlags & ~GlobalRenderFlag.ShowTileBorders
+    }),
+    CONFIG.observe('rendering/ambient-occlusion', enabled => {
+      renderFlags = enabled
+        ? renderFlags | GlobalRenderFlag.AmbientOcclusion
+        : renderFlags & ~GlobalRenderFlag.AmbientOcclusion
+    }),
+  ]
   const terrainSnapshot = createWorldTerrainSnapshot(worldSizeLevel)
   const camera = Camera.newUsingBuffer(args.cameraBuffer)
-  const context = await newContextWrapper(args.canvas, camera)
+  const context = newContextWrapper(args.canvas, camera)
   const globals = makeShaderGlobals(context.rawContext)
 
   let requestedPositionRead: { x: number; y: number; resolve: (value: number) => void } | null = null
 
   stats.setRendererName(context.getRendererName())
-  scheduler.setGame(args.passedGame)
 
   const pipeline: NewRenderingPipeline = {
     gl: context.rawContext,
@@ -204,29 +205,20 @@ export const createRenderingSession = async (args: RenderingSessionStartArgs) =>
   }
 
   const limiter = newFramesLimiter(args.canvas.frontendVariables)
-  const caller = newAnimationFrameCaller(dt => limiter.shouldRender(dt), performRender)
-
-  caller?.start()
+  const stopAnimationLoop = startAnimationFrameLoop(dt => limiter.shouldRender(dt), performRender)
 
   return {
-    stats,
     terminate() {
-      cancelShowInfoObserve()
-      cancelShowGraphsObserve()
-      cancelDisableCullingObserve()
-      cancelLodOverrideObserve()
-      cancelFoliageVariationsObserve()
-      cancelShowTileBordersObserve()
-      cancelAmbientOcclusionObserve()
-      caller.stop()
+      for (const cleanup of cleanups) cleanup()
+      stopAnimationLoop()
       limiter.cleanUp()
       scheduler.terminate()
       globals.cleanUp()
       requestedPositionRead?.resolve(0)
     },
     requestPositionalRead(x: number, y: number): Promise<number> {
-      // resolve old prommise if exists with NO_VALUE
-      requestedPositionRead?.resolve?.(0)
+      // resolve old promise if exists with NO_VALUE
+      requestedPositionRead?.resolve(0)
       return new Promise(resolve => {
         const self = (requestedPositionRead = {
           x,

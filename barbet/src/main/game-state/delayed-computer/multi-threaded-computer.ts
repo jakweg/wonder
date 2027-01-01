@@ -129,34 +129,33 @@ export const createSharedJobQueue = (buffer: SharedArrayBuffer = createQueueBuff
   }
 }
 
-export const createMultiThreadedEngine = async (): Promise<DelayedComputerEngine> => {
+export const createMultiThreadedEngine = async (
+  game: GameStateImplementation,
+): Promise<DelayedComputerEngine & { terminate(): void }> => {
   const count = Math.ceil(Math.max(2, (navigator['hardwareConcurrency'] || 2) / 2))
-  const workers = await Promise['all'](createArray(count, () => spawnNew({})))
   const buffer = createQueueBuffer()
   const jobQueue = createSharedJobQueue(buffer)
-  let activeGame: GameStateImplementation | null = null
+  const pass = game.passForRenderer()
+  const workers = await Promise['all'](
+    createArray(count, async () => {
+      const worker = await spawnNew({})
+      worker.rpc.startHandlingRequests({
+        game: pass,
+        sharedEngineBuffer: buffer,
+      })
+      return worker
+    }),
+  )
 
   return {
-    setGame(game) {
-      activeGame = game
-      const pass = game.passForRenderer()
-      for (const w of workers) {
-        w.rpc.startHandlingRequests({
-          game: pass,
-          sharedEngineBuffer: buffer,
-        })
-      }
-    },
     process(requests) {
-      if (!activeGame) throw new Error()
       if (requests.length === 0) return []
       if (requests.length === 1) {
-        return [executeDelayedComputerRequest(activeGame, requests[0]!)]
+        return [executeDelayedComputerRequest(game, requests[0]!)]
       }
       return jobQueue.enqueueJobsAndConsumeResults(requests)
     },
     terminate() {
-      activeGame = null
       for (const w of workers) w.terminate()
     },
   }

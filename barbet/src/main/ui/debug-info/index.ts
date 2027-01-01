@@ -1,4 +1,4 @@
-import { CreateGameResult } from '@entry/feature-environments/loader'
+import { GameInstance } from '@entry/feature-environments/loader'
 import CONFIG from '@utils/persistence/observable-settings'
 import { MeasurementType } from '@utils/worker/debug-stats/requested-measurements'
 import { HeaderFields } from '@utils/worker/debug-stats/time-meter'
@@ -8,7 +8,7 @@ import { observeField } from '../signals'
 import Render from './render'
 import Update from './update'
 
-export default (activeGame: RoSignal<CreateGameResult | null>) => {
+export default (activeGame: RoSignal<GameInstance | null>) => {
   const visible = observeField(CONFIG, 'debug/show-info')
   let renderStats!: ReturnType<typeof Render>
   let updateStats!: ReturnType<typeof Update>

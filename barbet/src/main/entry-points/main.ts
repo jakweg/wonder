@@ -11,7 +11,7 @@ import { addSaveCallback, registerSaveSettingsCallback } from '@utils/persistenc
 import IndexedState from '@utils/state/indexed-state'
 import { GameSession } from '../game-session'
 import { createLocalSession } from '../game-session/local'
-import { createRemoteSession } from '../game-session/remote'
+import { createRemoteConnection } from '../game-session/remote'
 import { defaults, NetworkStateField } from '../network/state'
 import { createUi } from '../ui/root'
 
@@ -63,33 +63,31 @@ const waitForOtherPlayers = async (state: IndexedState<typeof defaults>, minCoun
 }
 
 const startRemote = async () => {
-  const remote = (session = await createRemoteSession({
-    canvasProvider: uiHandlers.canvas.recreate,
-  }))
+  const connection = await createRemoteConnection()
 
-  await remote.connect('localhost:3719')
+  await connection.connect('localhost:3719')
 
-  await remote.joinRoom('default')
+  await connection.joinRoom('default')
 
-  CONFIG.observe('multiplayer/latency', v => remote.setRoomLatencyMilliseconds(v))
+  CONFIG.observe('multiplayer/latency', v => connection.setRoomLatencyMilliseconds(v))
 
-  await waitForOtherPlayers(remote.getState(), 1)
+  await waitForOtherPlayers(connection.getState(), 1)
 
-  const myRole = (remote.getState().get(NetworkStateField.PlayersInRoom) ?? {})[
-    remote.getState().get(NetworkStateField.MyId) ?? ''
+  const myRole = (connection.getState().get(NetworkStateField.PlayersInRoom) ?? {})[
+    connection.getState().get(NetworkStateField.MyId) ?? ''
   ]?.['role']
   if (can(myRole, MemberPermissions.SendGameState)) {
     console['info']("I'm the owner, waiting for other players")
 
-    await remote.createNewGame({})
-    uiHandlers.attachGame(remote.getCurrentGame())
+    const remote = (session = await connection.createSession({}, uiHandlers.canvas.recreate()))
+    uiHandlers.attachGame(remote.game)
 
-    await waitForOtherPlayers(remote.getState(), 2)
-    await remote.lockRoom(true)
+    await waitForOtherPlayers(connection.getState(), 2)
+    connection.lockRoom(true)
 
     await sleep(100)
 
-    remote.broadcastGameToOthers()
+    await remote.broadcastGameToOthers()
     console['info']('Game broadcasted')
 
     await sleep(1000)
@@ -98,19 +96,19 @@ const startRemote = async () => {
   } else {
     console['info']("I'm not the owner, wait for map to be sent")
 
-    await remote.waitForGameFromNetwork()
-    uiHandlers.attachGame(remote.getCurrentGame())
+    const remote = (session = await connection.waitForGameFromNetwork(uiHandlers.canvas.recreate()))
+    uiHandlers.attachGame(remote.game)
     remote.listenForOperations()
   }
 }
 
 const startLocal = async () => {
   const local = (session = await createLocalSession({
-    canvasProvider: uiHandlers.canvas.recreate,
+    gameArgs: {},
+    canvas: uiHandlers.canvas.recreate(),
   }))
 
-  await local.createNewGame({})
-  uiHandlers.attachGame(local.getCurrentGame())
+  uiHandlers.attachGame(local.game)
 
   local.resume(CONFIG.get('other/tps'))
 }

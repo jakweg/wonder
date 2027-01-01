@@ -1,22 +1,18 @@
 import { dispatch, Environment } from '@3d/pipeline/scheduler-tasks'
 import { createGameState } from '@game'
-import { GameMutex, gameMutexFrom } from '@utils/game-mutex'
+import { gameMutexFrom } from '@utils/game-mutex'
 import { bind } from '@utils/worker/specs/render-helper'
 
 let env: Environment | null = null
-let mutex: GameMutex
-let id: any
 
 bind({
-  setInitials({ mutex: mutexMaterial, id: gotId }) {
-    mutex = gameMutexFrom(mutexMaterial)
-    id = gotId
-  },
-  setGame(received) {
+  init({ mutex: mutexMaterial, id, game }) {
+    if (env !== null) throw new Error('already initialized')
+    const mutex = gameMutexFrom(mutexMaterial)
     env = {
-      game: createGameState(true, { rendererReceived: received }),
-      mutexEnter: () => mutex!.enterForRenderHelper(id),
-      mutexExit: () => mutex!.exitRenderHelper(id),
+      game: createGameState(true, { rendererReceived: game }),
+      mutexEnter: () => mutex.enterForRenderHelper(id),
+      mutexExit: () => mutex.exitRenderHelper(id),
     }
   },
   executeTask(task) {

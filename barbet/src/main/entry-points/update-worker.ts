@@ -1,11 +1,9 @@
 import { GameStateImplementation } from '@game'
-import { DelayedComputerEngine } from '@game/delayed-computer'
 import { createMultiThreadedEngine } from '@game/delayed-computer/multi-threaded-computer'
 import { createNewStateUpdater } from '@game/state-updater'
-import { StateUpdaterImplementation } from '@game/state-updater/implementation'
 import { loadGameFromArgs } from '@game/world/world-loader'
 import { performGameSave } from '@game/world/world-saver'
-import { GameMutex, gameMutexFrom } from '@utils/game-mutex'
+import { gameMutexFrom } from '@utils/game-mutex'
 import CONFIG from '@utils/persistence/observable-settings'
 import { UpdateDebugDataCollector } from '@utils/worker/debug-stats/update'
 import { UpdatePhase } from '@utils/worker/debug-stats/update-phase'
@@ -13,89 +11,66 @@ import { bind } from '@utils/worker/specs/update'
 import { createQueryExecutorCoordinator, QuerySnapshotRequest } from 'src/main/game-state/state-query'
 import TickQueue from '../network/tick-queue'
 
-let mutex: GameMutex | null = null
 let gameState: GameStateImplementation | null = null
-let delayedComputerEngine: DelayedComputerEngine | null = null
-let stateUpdater: StateUpdaterImplementation | null = null
-let tickQueue: TickQueue | null = null
 let queryCoordinator: ReturnType<typeof createQueryExecutorCoordinator> | null = null
-let cleanupStatsObservers: (() => void) | null = null
-const lastQueries: QuerySnapshotRequest[] = []
+let tickQueue: TickQueue | null = null
+let lastQueries: QuerySnapshotRequest[] = []
+let onTerminate: (() => void) | null = null
 
 const functions = bind({
-  setNewSettings: settings => CONFIG.update(settings),
-  terminateGame(args) {
-    cleanupStatsObservers?.()
-    cleanupStatsObservers = null
-    stateUpdater?.terminate()
-    delayedComputerEngine?.terminate()
-    lastQueries.length = 0
-    queryCoordinator = gameState = delayedComputerEngine = stateUpdater = null
-    if (args.terminateEverything) close()
+  setNewSettings(settings) {
+    CONFIG.update(settings)
   },
-  async createGame({ gameArgs, sharedStats }) {
-    if (gameState !== null) {
-      cleanupStatsObservers?.()
-      cleanupStatsObservers = null
-      stateUpdater?.terminate()
-      delayedComputerEngine?.terminate()
-      lastQueries.length = 0
-      queryCoordinator = gameState = delayedComputerEngine = stateUpdater = null
-    }
+  terminate() {
+    onTerminate?.()
+    close()
+  },
+  async createGame({ gameArgs, sharedStats, passedMutex }) {
+    if (gameState !== null) throw new Error('Game already created')
+
+    const mutex = gameMutexFrom(passedMutex)
     const stats = new UpdateDebugDataCollector(sharedStats)
-    const unsubscribeShowInfo = CONFIG.observe('debug/show-info', show => stats.timeMeter.setEnabled(show))
-    const unsubscribeShowGraphs = CONFIG.observe('debug/show-graphs', show => stats.frames.setEnabled(show))
-    cleanupStatsObservers = () => {
-      unsubscribeShowInfo()
-      unsubscribeShowGraphs()
-    }
+    CONFIG.observe('debug/show-info', show => stats.timeMeter.setEnabled(show))
+    CONFIG.observe('debug/show-graphs', show => stats.frames.setEnabled(show))
 
-    gameState = await loadGameFromArgs(gameArgs, stats)
-    delayedComputerEngine = await createMultiThreadedEngine()
-    delayedComputerEngine.setGame(gameState)
+    const game = (gameState = await loadGameFromArgs(gameArgs, stats))
+    const delayedComputerEngine = await createMultiThreadedEngine(game)
+    const coordinator = (queryCoordinator = createQueryExecutorCoordinator(game))
+    const queue = (tickQueue = TickQueue.createEmpty())
 
-    queryCoordinator = createQueryExecutorCoordinator(gameState)
+    const stateUpdater = createNewStateUpdater(
+      gameActions => {
+        game.advanceActivities(gameActions, stats, mutex, delayedComputerEngine)
 
-    tickQueue = TickQueue.createEmpty()
-
-    stateUpdater = createNewStateUpdater(
-      (gameActions, updaterActions) => {
-        gameState!.advanceActivities(gameActions, stats, mutex!, delayedComputerEngine!)
-
-        const currentTick = gameState!.currentTick
-
-        functions.markTickCompleted({ tick: currentTick, updaterActions })
+        functions.markTickCompleted(game.currentTick)
 
         stats.timeMeter.nowStart(UpdatePhase.StateQueries)
-        functions.emitQueriesSnapshot(queryCoordinator!.computeNewSnapshot(lastQueries))
+        functions.emitQueriesSnapshot(coordinator.computeNewSnapshot(lastQueries))
         stats.endTick()
       },
-      gameState.currentTick,
-      tickQueue,
+      game.currentTick,
+      queue,
     )
 
+    onTerminate = () => {
+      stateUpdater.terminate()
+      delayedComputerEngine.terminate()
+    }
+
     return {
-      game: gameState!.passForRenderer(),
-      updater: stateUpdater!.pass(),
+      game: game.passForRenderer(),
+      updater: stateUpdater.pass(),
     }
   },
-  async saveGame(args) {
-    const result = gameState ? await performGameSave(gameState, args) : false
-    return result
-  },
+  saveGame: args => performGameSave(gameState!, args),
   appendToTickQueue({ actions, playerId, forTick }) {
-    tickQueue?.setForTick(forTick, playerId, actions)
+    tickQueue!.setForTick(forTick, playerId, actions)
   },
   setPlayerIds({ playerIds }) {
-    tickQueue?.setRequiredPlayers(playerIds)
-  },
-  setGameMutex(arg) {
-    mutex = gameMutexFrom(arg)
+    tickQueue!.setRequiredPlayers(playerIds)
   },
   setQueries(queries) {
-    lastQueries.length = 0
-    lastQueries.push(...queries)
-    const result = queryCoordinator?.computeNewSnapshot(queries)
-    if (result != null) functions.emitQueriesSnapshot(result)
+    lastQueries = queries
+    functions.emitQueriesSnapshot(queryCoordinator!.computeNewSnapshot(queries))
   },
 })

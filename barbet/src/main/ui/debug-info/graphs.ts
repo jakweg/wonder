@@ -1,4 +1,4 @@
-import { CreateGameResult } from '@entry/feature-environments/loader'
+import { GameInstance } from '@entry/feature-environments/loader'
 import CONFIG from '@utils/persistence/observable-settings'
 import { FRAMES_COUNT_RENDERING, FRAMES_COUNT_UPDATE } from '@utils/worker/debug-stats/frames-meter'
 import { ConditionalElement, Div, Element, RoSignal, SideEffect, Span } from 'src/main/ui/framework'
@@ -146,7 +146,7 @@ const createGraphCard = (title: string, unitLabel: string, samplesCount: number,
   }
 }
 
-export default (activeGame: RoSignal<CreateGameResult | null>) => {
+export default (activeGame: RoSignal<GameInstance | null>) => {
   const showGraphs = observeField(CONFIG, 'debug/show-graphs')
 
   ConditionalElement(showGraphs, () => {

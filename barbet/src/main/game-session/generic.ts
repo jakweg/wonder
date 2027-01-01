@@ -1,9 +1,4 @@
-import {
-  CreateGameArguments,
-  CreateGameResult,
-  createNewEnvironment,
-  GameListeners,
-} from '@entry/feature-environments/loader'
+import { CreateGameArguments, createGameInEnvironment } from '@entry/feature-environments/loader'
 import { ScheduledAction } from '@game/scheduled-actions'
 import { Status } from '@game/state-updater'
 import { UICanvas } from 'src/main/ui/canvas-background'
@@ -11,21 +6,21 @@ import ActionsBroadcastHelper from '../network/actions-broadcast-helper'
 import { TickQueueAction, TickQueueActionType } from '../network/tick-queue-action'
 
 interface Props {
-  canvasProvider: () => UICanvas
+  gameArgs: CreateGameArguments
+  canvas: UICanvas
   sendActionsCallback: ConstructorParameters<typeof ActionsBroadcastHelper>[0]
 }
 
 export const createGenericSession = async (props: Props) => {
-  const environment = await createNewEnvironment()
-
   const actionsHelper = new ActionsBroadcastHelper(props.sendActionsCallback)
-  let currentGame: CreateGameResult | null = null
 
-  const gameListener: GameListeners = {
-    onTickCompleted: tick => {
-      actionsHelper.tickDone(tick)
-    },
-  }
+  const game = await createGameInEnvironment({
+    gameArgs: props.gameArgs,
+    canvas: props.canvas,
+    onTickCompleted: tick => actionsHelper.tickDone(tick),
+  })
+
+  actionsHelper.initializeFromTick(game.updater.getExecutedTicksCount())
 
   let latencyMilliseconds = 0
   let tpsForLatency = 0
@@ -40,58 +35,29 @@ export const createGenericSession = async (props: Props) => {
   }
 
   return {
-    isMultiplayer: () => {
-      throw new Error()
-    },
-    forwardPlayerActions(tick: number, player: string, actions: TickQueueAction[]) {
-      currentGame?.setActionsCallback(tick, player, actions)
-    },
-    async createNewGame(args: CreateGameArguments): Promise<CreateGameResult> {
-      if (currentGame !== null) throw new Error('already loaded')
-      const result = (currentGame = await environment.createNewGame(args, { canvas: props.canvasProvider() }))
-      actionsHelper.initializeFromTick(result.updater.getExecutedTicksCount())
-
-      result.setGameListeners(gameListener)
-
-      return result
-    },
+    game,
+    forwardPlayerActions: (tick: number, player: string, actions: TickQueueAction[]) =>
+      game.appendPlayerActions(tick, player, actions),
     setLatencyMilliseconds(ms: number) {
       latencyMilliseconds = ms
       calculateAndSetLatencyTicks()
     },
     start(playerIds: string[], tps: number): void {
-      if (!currentGame) throw new Error('no game')
-
-      currentGame.setPlayerIdsCallback(playerIds)
-
-      const ticksCount = currentGame.updater.getExecutedTicksCount()
-      actionsHelper.tickDone(ticksCount)
-
-      currentGame.updater.start(tps)
+      game.setPlayerIds(playerIds)
+      actionsHelper.tickDone(game.updater.getExecutedTicksCount())
+      game.updater.start(tps)
 
       tpsForLatency = tps
       calculateAndSetLatencyTicks()
     },
     stop(): boolean {
-      const previousStatus = currentGame?.updater.getCurrentStatus()
-      currentGame?.updater.stop()
-
+      const previousStatus = game.updater.getCurrentStatus()
+      game.updater.stop()
       return previousStatus === Status.Running
     },
-    isRunning(): boolean {
-      return currentGame?.updater.getCurrentStatus() === Status.Running
-    },
-    terminate(): void {
-      environment.terminate({ terminateEverything: true })
-    },
-    getEnvironment() {
-      return environment
-    },
-    getCurrentGame() {
-      return currentGame
-    },
+    isRunning: (): boolean => game.updater.getCurrentStatus() === Status.Running,
+    terminate: () => game.terminate(),
     dispatchAction(action: ScheduledAction): void {
-      if (!currentGame) return
       actionsHelper.enqueueAction({
         type: TickQueueActionType.GameAction,
         action,
